@@ -313,8 +313,23 @@ html.light .tile.dis,html.light .tile:disabled{border-color:#e2e2e8;color:#999}
 .cloud-pill i{width:8px;height:8px;border-radius:50%;background:#888;display:inline-block}
 .cloud-pill.ok{color:#4caf50;border-color:rgba(76,175,80,.4)}
 .cloud-pill.ok i{background:#4caf50}
-.cloud-pill.warn{color:#f59e0b;border-color:rgba(245,158,11,.4)}
+.cloud-pill.warn{color:#f59e0b;border-color:rgba(245,158,11,.4);cursor:pointer}
 .cloud-pill.warn i{background:#f59e0b}
+#s-sys.sheet,#s-updater.sheet{width:min(460px,92vw);height:auto;max-height:88vh;aspect-ratio:auto}
+.wa-sys-box{border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--card);margin-bottom:14px}
+.wa-sys-box h3{margin:0 0 8px;font-size:15px;font-weight:700;color:var(--txt)}
+.wa-sys-stat{padding:8px 11px;border-radius:10px;font-size:13px;font-weight:600;background:var(--input);color:var(--txt);margin-bottom:10px}
+.wa-sys-stat.ok{background:rgba(76,175,80,.16);color:#4caf50}
+.wa-sys-stat.err{background:rgba(239,68,68,.16);color:#f87171}
+.wa-sys-note{font-size:12.5px;color:var(--mut);line-height:1.45;margin-bottom:10px}
+.wa-sys-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.wa-sys-btn-sec{flex:1 1 140px;padding:11px 12px;border-radius:30px;border:1.5px solid var(--line);background:var(--card);color:var(--txt);font-size:13.5px;font-weight:600;text-align:center}
+.wa-sys-btn-sec:hover{border-color:var(--red);color:var(--red)}
+.wa-pw-wrap{position:relative;display:flex;align-items:center}
+.wa-pw-wrap input{padding-right:44px}
+.wa-eye-btn{position:absolute;right:8px;width:32px;height:32px;display:grid;place-items:center;border-radius:50%;color:var(--mut)}
+.wa-eye-btn:hover{color:var(--txt);background:rgba(255,255,255,.08)}
+.wa-sys-msg{font-size:12.5px;font-weight:600;min-height:18px;margin-top:8px}
 .u-av img{width:100%;height:100%;object-fit:cover;border-radius:50%}
 .avatar img.av-img{width:100%;height:100%;object-fit:cover;border-radius:50%}
 .m-sender{display:block;font-size:12px;font-weight:700;opacity:.85;margin-bottom:3px}
@@ -2214,6 +2229,7 @@ html.light .exp-orbit-bubble{background:#fff;color:#111}
   <div class="sheet-body">
     <button class="li" data-open="s-appearance">Erscheinungsbild</button>
     <button class="li" data-open="s-notif">Benachrichtigungen</button>
+    <button class="li" data-open="s-updater">Cloud-Key &amp; App-Updater</button>
     <button class="li" data-open="s-sys">System &amp; Daten</button>
     <button class="li" style="border:0" data-open="s-help">Hilfe &amp; Informationen</button>
   </div>
@@ -2236,10 +2252,67 @@ html.light .exp-orbit-bubble{background:#fff;color:#111}
   <div class="sheet-body"></div>
 </div>
 
-<!-- System & Daten PopUp (Inhalt im WebApp geleert) -->
+<!-- System & Daten PopUp -->
 <div class="sheet" id="s-sys" aria-label="System & Daten" role="dialog" aria-modal="true">
   <div class="ph c"><h2>System &amp; Daten</h2><button class="x" data-close aria-label="Schließen"><svg viewBox="0 0 24 24"><use href="#i-x"/></svg></button></div>
-  <div class="sheet-body"></div>
+  <div class="sheet-body">
+    <div class="wa-sys-box">
+      <h3>Installierte App &amp; Laufzeit</h3>
+      <div class="wa-sys-stat" id="waSysEnvInfo">Browser-/Desktop-Status wird geprüft…</div>
+      <div class="wa-sys-note" id="waSysPathInfo"></div>
+      <div class="wa-sys-row">
+        <button type="button" class="wa-sys-btn-sec" data-open="s-updater">Cloud-Key &amp; Updater öffnen</button>
+        <button type="button" class="wa-sys-btn-sec" id="btnWaOpenDataFolder" style="display:none;">App-Datenordner öffnen</button>
+      </div>
+    </div>
+    <div class="wa-sys-box" style="margin-bottom:0">
+      <h3>Cache &amp; Aktualisierung</h3>
+      <div class="wa-sys-row">
+        <button type="button" class="wa-sys-btn-sec" id="btnWaReloadApp">Ansicht neu laden</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- App-Updater & Cloud-Key PopUp -->
+<div class="sheet" id="s-updater" aria-label="Cloud-Key & App-Updater" role="dialog" aria-modal="true">
+  <div class="ph c"><h2>Cloud-Key &amp; App-Updater</h2><button class="x" data-close aria-label="Schließen"><svg viewBox="0 0 24 24"><use href="#i-x"/></svg></button></div>
+  <div class="sheet-body">
+    <div class="wa-sys-box">
+      <h3>Cloud-Verbindung &amp; API-Key</h3>
+      <div class="wa-sys-stat" id="waCloudStatBox">Cloud-Status wird geprüft…</div>
+      <label class="flabel" for="waCloudApiKeyInput">Firebase Web API-Key</label>
+      <div class="wa-pw-wrap">
+        <input class="finput" type="password" id="waCloudApiKeyInput" placeholder="Firebase API-Key eingeben (AIza...)" autocomplete="off">
+        <button type="button" class="wa-eye-btn" id="btnWaToggleCloudKeyEye" aria-label="API-Key anzeigen" aria-pressed="false" title="API-Key anzeigen">
+          <svg class="wa-eye-open" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/>
+          </svg>
+          <svg class="wa-eye-closed" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none">
+            <path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-7 0-11-7-11-7a21.77 21.77 0 0 1 5.06-5.94"/>
+            <path d="M9.9 4.24A10.94 10.94 0 0 1 12 5c7 0 11 7 11 7a21.8 21.8 0 0 1-3.17 4.35"/>
+            <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>
+          </svg>
+        </button>
+      </div>
+      <div class="wa-sys-row">
+        <button type="button" class="btn-primary" id="btnWaSaveCloudKey" style="flex:1 1 160px">Key speichern &amp; verbinden</button>
+        <button type="button" class="wa-sys-btn-sec" id="btnWaImportCloudFile" style="display:none;">cloud-config.local.js laden…</button>
+      </div>
+      <div class="wa-sys-msg" id="waCloudKeyMsg"></div>
+    </div>
+
+    <div class="wa-sys-box" style="margin-bottom:0">
+      <h3>App-Updater</h3>
+      <div class="wa-sys-stat" id="waUpdaterVersionBox">Version wird ermittelt…</div>
+      <div class="wa-sys-note" id="waUpdaterStatusNote">Tippe auf „Nach Updates suchen“, um den aktuellen GitHub-Stand zu prüfen.</div>
+      <div class="wa-sys-row">
+        <button type="button" class="wa-sys-btn-sec" id="btnWaCheckUpdates">Nach Updates suchen</button>
+        <button type="button" class="btn-primary" id="btnWaInstallUpdate" style="display:none;flex:1 1 160px">Update installieren</button>
+      </div>
+      <div class="wa-sys-msg" id="waUpdaterMsg"></div>
+    </div>
+  </div>
 </div>
 
 <!-- Map Einstellungen PopUp (Inhalt im WebApp geleert) -->
@@ -2502,6 +2575,7 @@ Handelsregister: AG Koblenz HRB 6791; St-Nr: 22/651/2396/4</div></details>
   <div class="ph c"><h2>Menü</h2><button class="x" data-close aria-label="Schließen"><svg viewBox="0 0 24 24"><use href="#i-x"/></svg></button></div>
   <button class="li" data-open="s-appearance">Erscheinungsbild</button>
   <button class="li" id="mNotif" data-open="s-notif">Benachrichtigungen:</button>
+  <button class="li" data-open="s-updater">Cloud-Key &amp; App-Updater</button>
   <button class="li" data-open="s-sys">System &amp; Daten</button>
   <button class="li" data-open="s-map">Map</button>
   <button class="li" data-open="s-help">Hilfe &amp; Informationen</button>
@@ -3768,7 +3842,7 @@ Hier findest du Informationen zu deinem Studio – also genau dem Standort, an d
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-storage-compat.js"></script>
 <script src="cloud-config.local.js"></script>
-<script src="cloud-sync.js?v=20261217p"></script>
+<script src="cloud-sync.js?v=20261217q"></script>
 <script src="webapp-experience.js?v=20261217a"></script>
 
 <script>
@@ -3962,7 +4036,7 @@ function initCloudConnection() {
     cloudConnected = false;
     const st = window.FKCloud ? window.FKCloud.getStatus() : "offline";
     pill.className = "cloud-pill warn";
-    txt.textContent = st === "missing_key" ? "Cloud-Key fehlt (cloud-config.local.js)" : "Offline-Modus";
+    txt.textContent = st === "missing_key" ? "Cloud-Key fehlt (Klicken für Setup)" : "Offline-Modus";
     if (hint) hint.innerHTML = "Offline-Fallback aktiv · Demo: <b>max</b> oder <b>erik12</b> / <b>1234</b>";
   }
 }
@@ -4249,12 +4323,209 @@ function closeAll() {
 function openOverlay(el) {
   closeOverlays();
   if (!el) return;
+  if ((el.id === "s-updater" || el.id === "s-sys") && typeof refreshWebAppUpdaterSheet === "function") {
+    refreshWebAppUpdaterSheet();
+  }
   const body = el.querySelector(".sheet-body");
   if (body) body.scrollTop = 0;
   el.classList.add("on");
   scrim.classList.add("on");
   document.body.style.overflow = "hidden";
 }
+
+function refreshWebAppUpdaterSheet() {
+  const ready = Boolean(window.FKCloud && window.FKCloud.init());
+  const cBox = document.getElementById("waCloudStatBox");
+  const keyIn = document.getElementById("waCloudApiKeyInput");
+  const impBtn = document.getElementById("btnWaImportCloudFile");
+  const verBox = document.getElementById("waUpdaterVersionBox");
+  const envInfo = document.getElementById("waSysEnvInfo");
+  const pathInfo = document.getElementById("waSysPathInfo");
+  const dataBtn = document.getElementById("btnWaOpenDataFolder");
+
+  if (cBox) {
+    cBox.className = "wa-sys-stat " + (ready ? "ok" : "err");
+    cBox.textContent = ready
+      ? ("Verbunden mit Projekt " + window.FKCloud.getProjectId())
+      : ((window.FKCloud && window.FKCloud.getLastError()) || "Cloud-Key fehlt");
+  }
+  if (keyIn && !keyIn.value) {
+    const cfgKey = window.FITNESSKIND_CLOUD_CONFIG && window.FITNESSKIND_CLOUD_CONFIG.apiKey;
+    const stored = localStorage.getItem("fk_cloud_api_key") || sessionStorage.getItem("fk_cloud_api_key") || "";
+    const candidate = (cfgKey && cfgKey !== "YOUR_FIREBASE_WEB_API_KEY") ? cfgKey : stored;
+    if (candidate) keyIn.value = candidate;
+  }
+
+  const bridge = window.FKAppDesktop || window.FKDesktop;
+  const isDesk = Boolean(bridge && bridge.isNativeDesktop);
+  if (impBtn) impBtn.style.display = isDesk ? "" : "none";
+  if (dataBtn) dataBtn.style.display = isDesk ? "" : "none";
+
+  if (isDesk && typeof bridge.getStatus === "function") {
+    bridge.getStatus().then(st => {
+      if (!st) return;
+      const cPart = st.currentCommit ? (" · Stand " + String(st.currentCommit).slice(0, 7)) : "";
+      const vTxt = "Windows-App v" + (st.appVersion || "1.0.0") + cPart;
+      if (verBox) verBox.textContent = vTxt;
+      if (envInfo) envInfo.textContent = vTxt;
+      if (pathInfo) pathInfo.textContent = "Datenordner: " + (st.userDataDir || "—");
+    }).catch(() => {});
+  } else {
+    const txt = (document.getElementById("appVersionPill") && document.getElementById("appVersionPill").textContent) || "Browser-WebApp";
+    if (verBox) verBox.textContent = txt + " (Browser)";
+    if (envInfo) envInfo.textContent = txt + " (Browser)";
+    if (pathInfo) pathInfo.textContent = "Im Browser werden lokale Einstellungen im Gerätespeicher gesichert.";
+  }
+}
+
+(function setupWebAppUpdaterAndCloudKeyUI() {
+  const pill = document.getElementById("cloudStatusPill");
+  if (pill) {
+    pill.addEventListener("click", () => {
+      if (!cloudConnected) openOverlay(document.getElementById("s-updater"));
+    });
+  }
+  const eyeBtn = document.getElementById("btnWaToggleCloudKeyEye");
+  const keyIn = document.getElementById("waCloudApiKeyInput");
+  if (eyeBtn && keyIn) {
+    eyeBtn.onclick = () => {
+      const show = keyIn.type === "password";
+      keyIn.type = show ? "text" : "password";
+      const o = eyeBtn.querySelector(".wa-eye-open");
+      const c = eyeBtn.querySelector(".wa-eye-closed");
+      if (o) o.style.display = show ? "none" : "";
+      if (c) c.style.display = show ? "" : "none";
+      eyeBtn.setAttribute("aria-pressed", show ? "true" : "false");
+    };
+  }
+  const saveKeyBtn = document.getElementById("btnWaSaveCloudKey");
+  if (saveKeyBtn) {
+    saveKeyBtn.onclick = async () => {
+      const msgEl = document.getElementById("waCloudKeyMsg");
+      const val = (keyIn && keyIn.value ? keyIn.value : "").trim();
+      if (!val) {
+        if (msgEl) { msgEl.style.color = "#f87171"; msgEl.textContent = "Bitte API-Key eingeben."; }
+        return;
+      }
+      saveKeyBtn.disabled = true;
+      try {
+        if (!window.FKCloud || typeof window.FKCloud.saveAndConnectApiKey !== "function") {
+          throw new Error("Cloud-Bridge fehlt.");
+        }
+        const res = await window.FKCloud.saveAndConnectApiKey(val);
+        initCloudConnection();
+        refreshWebAppUpdaterSheet();
+        if (msgEl) {
+          msgEl.style.color = res.connected ? "#4caf50" : "#f87171";
+          msgEl.textContent = res.connected
+            ? "✓ Cloud-Key gespeichert und verbunden."
+            : ("Key gespeichert, Status: " + (res.lastError || res.status));
+        }
+      } catch (err) {
+        if (msgEl) { msgEl.style.color = "#f87171"; msgEl.textContent = err && err.message ? err.message : String(err); }
+      } finally {
+        saveKeyBtn.disabled = false;
+      }
+    };
+  }
+  const impBtn = document.getElementById("btnWaImportCloudFile");
+  if (impBtn) {
+    impBtn.onclick = async () => {
+      const bridge = window.FKAppDesktop || window.FKDesktop;
+      const msgEl = document.getElementById("waCloudKeyMsg");
+      if (!bridge || typeof bridge.importCloudConfig !== "function") return;
+      const res = await bridge.importCloudConfig();
+      if (res && res.error && msgEl) {
+        msgEl.style.color = "#f87171"; msgEl.textContent = res.error;
+      } else if (res && res.ok && msgEl) {
+        msgEl.style.color = "#4caf50"; msgEl.textContent = "✓ cloud-config.local.js übernommen.";
+      }
+    };
+  }
+  const openDataBtn = document.getElementById("btnWaOpenDataFolder");
+  if (openDataBtn) {
+    openDataBtn.onclick = () => {
+      const bridge = window.FKAppDesktop || window.FKDesktop;
+      if (bridge && typeof bridge.openFolder === "function") bridge.openFolder("data");
+    };
+  }
+  const reloadBtn = document.getElementById("btnWaReloadApp");
+  if (reloadBtn) reloadBtn.onclick = () => window.location.reload();
+
+  const checkBtn = document.getElementById("btnWaCheckUpdates");
+  const instBtn = document.getElementById("btnWaInstallUpdate");
+  if (checkBtn) {
+    checkBtn.onclick = async () => {
+      const noteEl = document.getElementById("waUpdaterStatusNote");
+      const msgEl = document.getElementById("waUpdaterMsg");
+      if (msgEl) msgEl.textContent = "";
+      const bridge = window.FKAppDesktop || window.FKDesktop;
+      if (!bridge || typeof bridge.checkForUpdates !== "function") {
+        if (noteEl) noteEl.textContent = "Im Browser ist stets die aktuell ausgelieferte WebApp aktiv.";
+        if (instBtn) {
+          instBtn.textContent = "Seite neu laden";
+          instBtn.style.display = "";
+          instBtn.onclick = () => window.location.reload();
+        }
+        return;
+      }
+      checkBtn.disabled = true;
+      if (noteEl) noteEl.textContent = "Prüfe GitHub auf neue Versionen…";
+      try {
+        const res = await bridge.checkForUpdates();
+        if (!res || !res.ok) {
+          if (noteEl) noteEl.textContent = (res && res.error) ? res.error : "Update-Prüfung fehlgeschlagen.";
+          return;
+        }
+        const curVer = res.currentVersion || "1.0.0";
+        const remVer = res.remoteVersion || curVer;
+        const remSha = res.remoteShortSha ? (" (" + res.remoteShortSha + ")") : "";
+        const msgPart = res.remoteMessage ? (" · " + res.remoteMessage) : "";
+        if (res.hasUpdate) {
+          if (noteEl) noteEl.textContent = "Neues Update verfügbar: v" + remVer + remSha + msgPart;
+          if (instBtn) {
+            instBtn.textContent = res.canAutoUpdate ? "Update jetzt installieren" : "Auf GitHub öffnen";
+            instBtn.style.display = "";
+          }
+        } else {
+          if (noteEl) noteEl.textContent = "Aktuellster Stand installiert (v" + curVer + remSha + msgPart + ").";
+          if (instBtn) {
+            instBtn.style.display = res.canAutoUpdate ? "" : "none";
+            instBtn.textContent = "Setup / Sync erneut ausführen";
+          }
+        }
+      } catch (err) {
+        if (noteEl) noteEl.textContent = "Fehler bei Update-Prüfung: " + (err && err.message ? err.message : String(err));
+      } finally {
+        checkBtn.disabled = false;
+      }
+    };
+  }
+  if (instBtn) {
+    instBtn.onclick = async () => {
+      const bridge = window.FKAppDesktop || window.FKDesktop;
+      const msgEl = document.getElementById("waUpdaterMsg");
+      if (!bridge || typeof bridge.installAppUpdate !== "function") return;
+      instBtn.disabled = true;
+      if (msgEl) { msgEl.style.color = "var(--mut)"; msgEl.textContent = "Update wird vorbereitet und geladen…"; }
+      try {
+        const res = await bridge.installAppUpdate();
+        if (res && res.ok) {
+          if (msgEl) { msgEl.style.color = "#4caf50"; msgEl.textContent = res.message || "✓ Setup-Installer wurde gestartet."; }
+        } else if (res && res.fallbackUrl) {
+          if (msgEl) { msgEl.style.color = "#f59e0b"; msgEl.textContent = res.error || "GitHub-Seite wird geöffnet…"; }
+          if (typeof bridge.openExternal === "function") await bridge.openExternal(res.fallbackUrl);
+        } else {
+          if (msgEl) { msgEl.style.color = "#f87171"; msgEl.textContent = (res && res.error) || "Update konnte nicht installiert werden."; }
+        }
+      } catch (err) {
+        if (msgEl) { msgEl.style.color = "#f87171"; msgEl.textContent = err && err.message ? err.message : String(err); }
+      } finally {
+        instBtn.disabled = false;
+      }
+    };
+  }
+})();
 function openPage(id, keepParent) {
   closeOverlays();
   if (!keepParent) document.querySelectorAll(".pg.on").forEach(e => e.classList.remove("on"));

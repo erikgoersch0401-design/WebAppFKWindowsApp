@@ -165,7 +165,45 @@ html.dark-mode, body.dark-mode {
 .cloud-status-badge.is-online .cloud-status-dot { background: #16a34a; }
 .cloud-status-badge.is-online { color: #15803d; }
 .cloud-status-badge.is-offline .cloud-status-dot { background: #dc2626; }
-.cloud-status-badge.is-offline { color: #b91c1c; }
+.cloud-status-badge.is-offline { color: #b91c1c; cursor: pointer; text-decoration: underline dotted; }
+.sys-section-box {
+    border: 1px solid #e2e2ea; border-radius: 14px; padding: 14px; background: #fafafd;
+}
+.dark-mode .sys-section-box {
+    border-color: #2c2c38; background: #23232d;
+}
+.sys-section-title {
+    margin: 0 0 10px; font-size: 14px; font-weight: 700; color: #111116;
+}
+.dark-mode .sys-section-title { color: #ffffff; }
+.sys-status-box {
+    padding: 9px 12px; border-radius: 10px; font-size: 13px; font-weight: 600;
+    background: #eeeeff; color: #222230; margin-bottom: 10px;
+}
+.dark-mode .sys-status-box { background: #191922; color: #e4e4f0; }
+.sys-status-box.is-ok { background: rgba(22, 163, 74, 0.14); color: #15803d; }
+.dark-mode .sys-status-box.is-ok { background: rgba(74, 222, 128, 0.16); color: #4ade80; }
+.sys-status-box.is-err { background: rgba(220, 38, 38, 0.14); color: #b91c1c; }
+.dark-mode .sys-status-box.is-err { background: rgba(248, 113, 113, 0.16); color: #f87171; }
+.sys-update-detail {
+    font-size: 12.5px; color: #4b5563; line-height: 1.45; margin-bottom: 10px;
+}
+.dark-mode .sys-update-detail { color: #c4c4d4; }
+.sys-btn-row {
+    display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px;
+}
+.sys-inline-btn {
+    margin-top: 0 !important; flex: 1 1 160px; padding: 11px 14px !important; font-size: 14px !important;
+}
+.sys-secondary-btn {
+    flex: 1 1 150px; padding: 11px 14px; border-radius: 30px; font-size: 13.5px; font-weight: 700;
+    border: 1.5px solid #cbd5e1; background: #ffffff; color: #111116; cursor: pointer;
+}
+.sys-secondary-btn:hover { border-color: red; color: red; }
+.dark-mode .sys-secondary-btn {
+    border-color: #3f3f52; background: #181820; color: #ffffff;
+}
+.dark-mode .sys-secondary-btn:hover { border-color: #ff4444; color: #ff6666; }
 .login-btn {
     background-color: gray; color: white; border: none; padding: 12px;
     border-radius: 8px; cursor: pointer; font-size: 16px; transition: background 0.3s;

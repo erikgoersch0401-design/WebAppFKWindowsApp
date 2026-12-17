@@ -1797,13 +1797,50 @@
     getStatus() { return status; },
     getLastError() { return lastError; },
     getProjectId() { return DEFAULT_PROJECT_META.projectId; },
+    hasApiKey() { return !!resolveConfig(); },
 
     setManualApiKey(key) {
-      const trimmed = (key || "").trim();
-      if (!trimmed) return false;
+      const trimmed = String(key || "").trim().replace(/^["']+|["']+$/g, "").trim();
+      if (!trimmed || trimmed === "YOUR_FIREBASE_WEB_API_KEY") return false;
       try { sessionStorage.setItem("fk_cloud_api_key", trimmed); } catch (_) {}
+      try { localStorage.setItem("fk_cloud_api_key", trimmed); } catch (_) {}
+      global.FITNESSKIND_CLOUD_CONFIG = Object.assign({}, DEFAULT_PROJECT_META, global.FITNESSKIND_CLOUD_CONFIG || {}, { apiKey: trimmed });
       db = null;
+      status = "uninitialized";
+      lastError = null;
       return init();
+    },
+
+    async saveAndConnectApiKey(key) {
+      const trimmed = String(key || "").trim().replace(/^["']+|["']+$/g, "").trim();
+      if (!trimmed || trimmed === "YOUR_FIREBASE_WEB_API_KEY") {
+        throw new Error("Bitte einen gültigen Firebase Web API-Key eingeben.");
+      }
+      try { sessionStorage.setItem("fk_cloud_api_key", trimmed); } catch (_) {}
+      try { localStorage.setItem("fk_cloud_api_key", trimmed); } catch (_) {}
+      global.FITNESSKIND_CLOUD_CONFIG = Object.assign({}, DEFAULT_PROJECT_META, global.FITNESSKIND_CLOUD_CONFIG || {}, { apiKey: trimmed });
+
+      const bridge = global.FKDesktop || global.FKAppDesktop;
+      if (bridge && typeof bridge.saveCloudApiKey === "function") {
+        const saved = await bridge.saveCloudApiKey(trimmed);
+        if (saved && saved.ok === false && saved.error) {
+          throw new Error(saved.error);
+        }
+      }
+
+      if (global.firebase && Array.isArray(global.firebase.apps) && global.firebase.apps.length) {
+        const currentOpts = (global.firebase.apps[0] && global.firebase.apps[0].options) || {};
+        if (currentOpts.apiKey !== trimmed) {
+          await Promise.all(global.firebase.apps.map(a => {
+            try { return a.delete(); } catch (_) { return Promise.resolve(); }
+          })).catch(() => {});
+        }
+      }
+      db = null;
+      status = "uninitialized";
+      lastError = null;
+      const connected = init();
+      return { connected, status, lastError: lastError || "" };
     },
 
     // ---- AUTH & USER PROFILE ----

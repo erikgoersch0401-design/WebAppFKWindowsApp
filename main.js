@@ -2,13 +2,17 @@
 
 const http = require("http");
 const fs = require("fs");
+const os = require("os");
 const path = require("path");
+const { execFile, spawn } = require("child_process");
 const { app, BrowserWindow, Menu, Notification, dialog, ipcMain, nativeImage, screen, session, shell } = require("electron");
 
 const IS_SMOKE_TEST = process.argv.includes("--smoke-test");
 const RENDERER_DIR = path.join(__dirname, "renderer");
 const UNPACKED_RENDERER_DIR = RENDERER_DIR.replace("app.asar", "app.asar.unpacked");
 const APP_ICON_PNG = path.join(__dirname, "build", "icon.png");
+const REPO_SLUG = "erikgoersch0401-design/WebAppFKWindowsApp";
+const SETUP_PREFIX = "FitnessKind-App-Setup-";
 const PREFERRED_PORT = 47820;
 
 const MIME_TYPES = {
@@ -88,16 +92,49 @@ function getWindowStatePath() {
   return path.join(app.getPath("userData"), "window-state.json");
 }
 
+function getWebtoolRootCandidates() {
+  const candidates = [path.resolve(__dirname, "..", "WebToolFK")];
+  try {
+    candidates.push(path.join(app.getPath("desktop"), "WebToolFK"));
+  } catch (_) {}
+  return Array.from(new Set(candidates));
+}
+
+function getLocalDesktopRepoCandidates() {
+  const candidates = [];
+  if (!app.isPackaged) candidates.push(__dirname);
+  try {
+    candidates.push(path.join(app.getPath("desktop"), "WebAppFKWindowsApp"));
+  } catch (_) {}
+  return Array.from(new Set(candidates));
+}
+
+function getResolvedLocalRepoDir() {
+  return getLocalDesktopRepoCandidates().find(dir => {
+    try { return fs.existsSync(path.join(dir, ".git")) && fs.existsSync(path.join(dir, "package.json")); } catch (_) { return false; }
+  }) || "";
+}
+
 function resolveLocalCloudConfigPath() {
+  const userCfg = path.join(app.getPath("userData"), "cloud-config.local.js");
   const candidates = [
-    path.join(app.getPath("userData"), "cloud-config.local.js"),
+    userCfg,
     path.join(getAppInstallDir(), "cloud-config.local.js"),
     path.join(RENDERER_DIR, "cloud-config.local.js"),
-    path.resolve(__dirname, "..", "WebToolFK", "app", "cloud-config.local.js")
+    ...getWebtoolRootCandidates().map(dir => path.join(dir, "app", "cloud-config.local.js"))
   ];
-  return candidates.find(p => {
+  const found = candidates.find(p => {
     try { return fs.existsSync(p); } catch (_) { return false; }
   }) || "";
+  if (found && found !== userCfg) {
+    try {
+      if (!fs.existsSync(userCfg)) {
+        fs.mkdirSync(path.dirname(userCfg), { recursive: true });
+        fs.copyFileSync(found, userCfg);
+      }
+    } catch (_) {}
+  }
+  return found;
 }
 
 function resolveSafeRendererFile(relPath) {
@@ -258,6 +295,248 @@ function createStaticServer() {
       resolve({ server, url: `http://127.0.0.1:${addr.port}` });
     });
   });
+}
+
+function buildCloudConfigFileContent(apiKey) {
+  const cfg = {
+    apiKey: String(apiKey || "").trim(),
+    authDomain: "fitnessapp-c2e81.firebaseapp.com",
+    projectId: "fitnessapp-c2e81",
+    storageBucket: "fitnessapp-c2e81.firebasestorage.app",
+    messagingSenderId: "528142173067",
+    appId: "1:528142173067:web:fitnesskind-webapp"
+  };
+  return "window.FITNESSKIND_CLOUD_CONFIG = " + JSON.stringify(cfg, null, 2) + ";\n";
+}
+
+function saveCloudApiKey(rawKey) {
+  const clean = String(rawKey || "").trim().replace(/^["']+|["']+$/g, "").trim();
+  if (!clean || clean === "YOUR_FIREBASE_WEB_API_KEY" || /[\r\n]/.test(clean)) {
+    return { ok: false, error: "Bitte einen gültigen Firebase Web API-Key eingeben." };
+  }
+  const dstDir = app.getPath("userData");
+  fs.mkdirSync(dstDir, { recursive: true });
+  const dst = path.join(dstDir, "cloud-config.local.js");
+  fs.writeFileSync(dst, buildCloudConfigFileContent(clean), "utf8");
+  return { ok: true, path: dst };
+}
+
+function execFilePromise(file, args, options = {}) {
+  return new Promise(resolve => {
+    execFile(file, args, Object.assign({ windowsHide: true, timeout: 60000, maxBuffer: 4 * 1024 * 1024 }, options), (err, stdout, stderr) => {
+      resolve({
+        ok: !err,
+        code: err && typeof err.code === "number" ? err.code : (err ? 1 : 0),
+        stdout: String(stdout || ""),
+        stderr: String(stderr || "")
+      });
+    });
+  });
+}
+
+function resolveGhCli() {
+  const candidates = [
+    "C:\\Program Files\\GitHub CLI\\gh.exe",
+    "C:\\Program Files (x86)\\GitHub CLI\\gh.exe",
+    "gh"
+  ];
+  for (const c of candidates) {
+    if (c === "gh" || fs.existsSync(c)) return c;
+  }
+  return "";
+}
+
+function readLocalBuildMeta() {
+  let meta = { version: app.getVersion(), commit: "", webtoolCommit: "", builtAt: "" };
+  try {
+    const raw = fs.readFileSync(path.join(__dirname, "build-meta.json"), "utf8");
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === "object") meta = Object.assign(meta, parsed);
+  } catch (_) {}
+  if (!meta.commit) {
+    const repoDir = getResolvedLocalRepoDir();
+    if (repoDir) {
+      try {
+        const headRef = fs.readFileSync(path.join(repoDir, ".git", "HEAD"), "utf8").trim();
+        if (headRef.startsWith("ref: ")) {
+          const refPath = path.join(repoDir, ".git", headRef.slice(5).trim());
+          if (fs.existsSync(refPath)) meta.commit = fs.readFileSync(refPath, "utf8").trim();
+        } else if (/^[0-9a-f]{40}$/i.test(headRef)) {
+          meta.commit = headRef;
+        }
+      } catch (_) {}
+    }
+  }
+  return meta;
+}
+
+async function checkForUpdates() {
+  const meta = readLocalBuildMeta();
+  const localRepoDir = getResolvedLocalRepoDir();
+  const ghExe = resolveGhCli();
+  let remoteCommit = "";
+  let remoteMessage = "";
+  let remoteDate = "";
+  let remoteVersion = meta.version || app.getVersion();
+  let hasReleaseExe = false;
+  let releaseTag = "";
+
+  if (ghExe) {
+    const commitRes = await execFilePromise(ghExe, ["api", `repos/${REPO_SLUG}/commits/main`]);
+    if (commitRes.ok && commitRes.stdout.trim()) {
+      try {
+        const cData = JSON.parse(commitRes.stdout);
+        remoteCommit = String(cData.sha || "").trim();
+        remoteMessage = String((cData.commit && cData.commit.message) || "").split("\n")[0].trim();
+        remoteDate = String((cData.commit && cData.commit.committer && cData.commit.committer.date) || "").trim();
+      } catch (_) {}
+    }
+    const pkgRes = await execFilePromise(ghExe, ["api", `repos/${REPO_SLUG}/contents/package.json`]);
+    if (pkgRes.ok && pkgRes.stdout.trim()) {
+      try {
+        const pData = JSON.parse(pkgRes.stdout);
+        if (pData && pData.content) {
+          const decoded = JSON.parse(Buffer.from(pData.content, "base64").toString("utf8"));
+          if (decoded && decoded.version) remoteVersion = String(decoded.version);
+        }
+      } catch (_) {}
+    }
+    const relRes = await execFilePromise(ghExe, ["release", "list", "--repo", REPO_SLUG, "--limit", "1", "--json", "tagName"]);
+    if (relRes.ok && relRes.stdout.trim()) {
+      try {
+        const relArr = JSON.parse(relRes.stdout);
+        if (Array.isArray(relArr) && relArr[0] && relArr[0].tagName) {
+          releaseTag = String(relArr[0].tagName);
+          hasReleaseExe = true;
+        }
+      } catch (_) {}
+    }
+  }
+
+  if (!remoteCommit && localRepoDir) {
+    const lsRes = await execFilePromise("git", ["ls-remote", "origin", "refs/heads/main"], { cwd: localRepoDir });
+    if (lsRes.ok && lsRes.stdout.trim()) {
+      remoteCommit = lsRes.stdout.trim().split(/\s+/)[0] || "";
+    }
+  }
+
+  if (!remoteCommit) {
+    return {
+      ok: false,
+      currentVersion: app.getVersion(),
+      currentCommit: meta.commit || "",
+      error: "GitHub konnte nicht abgefragt werden (gh CLI oder Internet prüfen).",
+      releaseUrl: `https://github.com/${REPO_SLUG}`
+    };
+  }
+
+  let hasUpdate = Boolean(remoteVersion && remoteVersion !== app.getVersion());
+  if (!hasUpdate && meta.commit && remoteCommit && meta.commit !== remoteCommit) {
+    let codeChanged = true;
+    if (ghExe) {
+      const cmpRes = await execFilePromise(ghExe, ["api", `repos/${REPO_SLUG}/compare/${meta.commit}...${remoteCommit}`]);
+      if (cmpRes.ok && cmpRes.stdout.trim()) {
+        try {
+          const cmpData = JSON.parse(cmpRes.stdout);
+          const files = Array.isArray(cmpData.files) ? cmpData.files : [];
+          codeChanged = files.some(f => f && f.filename && !/^(README\.md|\.github\/)/i.test(String(f.filename)));
+        } catch (_) {}
+      }
+    }
+    hasUpdate = codeChanged;
+  }
+
+  return {
+    ok: true,
+    repo: REPO_SLUG,
+    currentVersion: app.getVersion(),
+    currentCommit: meta.commit || "",
+    currentBuiltAt: meta.builtAt || "",
+    remoteVersion,
+    remoteCommit,
+    remoteShortSha: remoteCommit.slice(0, 7),
+    remoteDate,
+    remoteMessage,
+    hasUpdate,
+    hasReleaseExe,
+    releaseTag,
+    canAutoUpdate: Boolean(localRepoDir || hasReleaseExe),
+    localRepoDir,
+    releaseUrl: `https://github.com/${REPO_SLUG}`
+  };
+}
+
+async function installAppUpdate() {
+  const localRepoDir = getResolvedLocalRepoDir();
+  const ghExe = resolveGhCli();
+  const check = await checkForUpdates();
+
+  if (localRepoDir) {
+    const wtDir = getWebtoolRootCandidates().find(d => {
+      try { return fs.existsSync(path.join(d, ".git")); } catch (_) { return false; }
+    });
+    if (wtDir) {
+      const stWt = await execFilePromise("git", ["status", "--porcelain"], { cwd: wtDir });
+      if (stWt.ok && !stWt.stdout.trim()) {
+        await execFilePromise("git", ["pull", "--ff-only", "origin", "master"], { cwd: wtDir });
+      }
+    }
+    const stRepo = await execFilePromise("git", ["status", "--porcelain"], { cwd: localRepoDir });
+    if (stRepo.ok && !stRepo.stdout.trim()) {
+      const pullRes = await execFilePromise("git", ["pull", "--ff-only", "origin", "main"], { cwd: localRepoDir });
+      if (!pullRes.ok) {
+        return {
+          ok: false,
+          error: "Git-Pull fehlgeschlagen: " + (pullRes.stderr || pullRes.stdout || "Bitte manuell prüfen."),
+          fallbackUrl: `https://github.com/${REPO_SLUG}`
+        };
+      }
+    }
+    const npmCmd = process.platform === "win32" ? "npm.cmd" : "npm";
+    const buildRes = await execFilePromise(npmCmd, ["run", "build:win"], {
+      cwd: localRepoDir,
+      shell: true,
+      timeout: 300000
+    });
+    if (!buildRes.ok) {
+      return {
+        ok: false,
+        error: "Build fehlgeschlagen: " + (buildRes.stderr || buildRes.stdout).slice(-280),
+        fallbackUrl: `https://github.com/${REPO_SLUG}`
+      };
+    }
+    const distDir = path.join(localRepoDir, "dist");
+    const setupFiles = fs.existsSync(distDir)
+      ? fs.readdirSync(distDir).filter(f => f.startsWith(SETUP_PREFIX) && f.endsWith(".exe"))
+      : [];
+    if (setupFiles.length) {
+      const setupPath = path.join(distDir, setupFiles.sort().slice(-1)[0]);
+      const child = spawn(setupPath, [], { cwd: distDir, detached: true, stdio: "ignore", windowsHide: false });
+      child.unref();
+      setTimeout(() => app.quit(), 1200);
+      return { ok: true, launchedSetup: true, setupPath, message: "Neuer Setup-Installer wurde gestartet – App schließt kurz für die Installation." };
+    }
+  }
+
+  if (ghExe && check && check.hasReleaseExe && check.releaseTag) {
+    const tmpDir = path.join(os.tmpdir(), "fk-webapp-update");
+    fs.mkdirSync(tmpDir, { recursive: true });
+    const dlRes = await execFilePromise(ghExe, ["release", "download", check.releaseTag, "--repo", REPO_SLUG, "--pattern", "*Setup*.exe", "--dir", tmpDir, "--clobber"], { timeout: 180000 });
+    const exeName = fs.existsSync(tmpDir) ? fs.readdirSync(tmpDir).find(f => /\.exe$/i.test(f)) : "";
+    if (dlRes.ok && exeName) {
+      const setupPath = path.join(tmpDir, exeName);
+      const child = spawn(setupPath, [], { cwd: tmpDir, detached: true, stdio: "ignore", windowsHide: false });
+      child.unref();
+      setTimeout(() => app.quit(), 1200);
+      return { ok: true, launchedSetup: true, setupPath, message: "GitHub-Setup-Installer wurde geladen und gestartet." };
+    }
+  }
+
+  return {
+    ok: false,
+    error: "Kein direkter Update-Pfad gefunden – GitHub-Repository wird geöffnet.",
+    fallbackUrl: `https://github.com/${REPO_SLUG}`
+  };
 }
 
 async function importCloudConfig() {
@@ -446,6 +725,35 @@ function buildAppMenu() {
             }
           }
         },
+        {
+          label: "Nach Updates suchen…",
+          click: async () => {
+            const res = await checkForUpdates();
+            if (!res.ok) {
+              dialog.showMessageBox(mainWindow || undefined, { type: "warning", title: "App-Updater", message: res.error || "Update-Prüfung fehlgeschlagen." });
+              return;
+            }
+            if (res.hasUpdate) {
+              const choice = await dialog.showMessageBox(mainWindow || undefined, {
+                type: "info",
+                buttons: [res.canAutoUpdate ? "Jetzt aktualisieren" : "Auf GitHub öffnen", "Später"],
+                defaultId: 0,
+                title: "Update verfügbar",
+                message: `Neuer Stand auf GitHub (${res.remoteShortSha || res.remoteVersion}): ${res.remoteMessage || ""}`
+              });
+              if (choice.response === 0) {
+                const inst = await installAppUpdate();
+                if (!inst.ok && inst.fallbackUrl) shell.openExternal(inst.fallbackUrl).catch(() => {});
+              }
+            } else {
+              dialog.showMessageBox(mainWindow || undefined, {
+                type: "info",
+                title: "App-Updater",
+                message: `FitnessKind App v${res.currentVersion} (${res.remoteShortSha || "aktuell"}) ist auf dem neuesten Stand.`
+              });
+            }
+          }
+        },
         { label: "Neu laden", accelerator: "CmdOrCtrl+R", click: () => mainWindow && mainWindow.reload() },
         { type: "separator" },
         { label: "Beenden", accelerator: "Alt+F4", click: () => app.quit() }
@@ -588,13 +896,18 @@ function createWindow(options = {}) {
 
 ipcMain.handle("fk-app-desktop:version", () => app.getVersion());
 
-ipcMain.handle("fk-app-desktop:status", () => ({
-  isNativeDesktop: true,
-  appVersion: app.getVersion(),
-  appUrl: staticBaseUrl,
-  appDir: getAppInstallDir(),
-  userDataDir: app.getPath("userData")
-}));
+ipcMain.handle("fk-app-desktop:status", () => {
+  const meta = readLocalBuildMeta();
+  return {
+    isNativeDesktop: true,
+    appVersion: app.getVersion(),
+    currentCommit: meta.commit || "",
+    currentBuiltAt: meta.builtAt || "",
+    appUrl: staticBaseUrl,
+    appDir: getAppInstallDir(),
+    userDataDir: app.getPath("userData")
+  };
+});
 
 ipcMain.handle("fk-app-desktop:open-folder", async (_ev, target) => {
   const installDir = getAppInstallDir();
@@ -617,6 +930,18 @@ ipcMain.handle("fk-app-desktop:open-view", (_ev, page) => {
 
 ipcMain.handle("fk-app-desktop:import-cloud-config", async () => {
   return await importCloudConfig();
+});
+
+ipcMain.handle("fk-app-desktop:save-cloud-api-key", (_ev, apiKey) => {
+  return saveCloudApiKey(apiKey);
+});
+
+ipcMain.handle("fk-app-desktop:check-updates", async () => {
+  return await checkForUpdates();
+});
+
+ipcMain.handle("fk-app-desktop:install-update", async () => {
+  return await installAppUpdate();
 });
 
 ipcMain.handle("fk-app-desktop:notify", (_ev, payload) => {
@@ -710,7 +1035,7 @@ async function runSmokeTest() {
   await new Promise(r => mainWindow.webContents.once("did-finish-load", r));
   await new Promise(r => setTimeout(r, 1500));
 
-  let webappProbe = { webappDomOk: false, ipcOk: false, cloudBridgeOk: false };
+  let webappProbe = { webappDomOk: false, updaterDomOk: false, ipcOk: false, cloudBridgeOk: false };
   try {
     webappProbe = await mainWindow.webContents.executeJavaScript(`
       (function () {
@@ -720,8 +1045,19 @@ async function runSmokeTest() {
             document.getElementById("appShell") &&
             document.getElementById("community")
           ),
-          ipcOk: Boolean(window.FKAppDesktop && window.FKAppDesktop.isNativeDesktop === true),
-          cloudBridgeOk: typeof window.FKCloud === "object"
+          updaterDomOk: Boolean(
+            document.querySelector('[data-open="s-updater"]') &&
+            document.getElementById("s-updater") &&
+            document.getElementById("waCloudApiKeyInput") &&
+            document.getElementById("btnWaCheckUpdates")
+          ),
+          ipcOk: Boolean(
+            window.FKAppDesktop &&
+            window.FKAppDesktop.isNativeDesktop === true &&
+            typeof window.FKAppDesktop.saveCloudApiKey === "function" &&
+            typeof window.FKAppDesktop.checkForUpdates === "function"
+          ),
+          cloudBridgeOk: typeof window.FKCloud === "object" && typeof window.FKCloud.saveAndConnectApiKey === "function"
         };
       })();
     `);
@@ -751,6 +1087,7 @@ async function runSmokeTest() {
 
   const ok = Boolean(
     webappProbe.webappDomOk &&
+    webappProbe.updaterDomOk &&
     webappProbe.ipcOk &&
     webappProbe.cloudBridgeOk &&
     webseiteProbe.webseiteDomOk &&
@@ -764,6 +1101,7 @@ async function runSmokeTest() {
     version: app.getVersion(),
     packaged: app.isPackaged,
     webappDomOk: webappProbe.webappDomOk,
+    updaterDomOk: webappProbe.updaterDomOk,
     webseiteDomOk: webseiteProbe.webseiteDomOk,
     ipcOk: webappProbe.ipcOk,
     cloudBridgeOk: webappProbe.cloudBridgeOk,
