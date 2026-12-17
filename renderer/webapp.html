@@ -2013,6 +2013,98 @@ html.light .exp-comm-role-badge.is-fr{color:#1d4ed8}
 .exp-sv-nav{position:absolute;top:0;bottom:0;width:32%;background:transparent}
 .exp-sv-nav.prev{left:0}.exp-sv-nav.next{right:0}
 
+/* ================= UNIFIED COMMUNITY & HOME STUDIOS MAP (1:1 CommunityMapActivity) ================= */
+#p-studios.pg.is-unified-map{padding:0;overflow:hidden;background:#08080c}
+#p-studios.is-unified-map > .pgh,
+#p-studios.is-unified-map > .pgb{display:none}
+.fk-map-host{display:none;width:100%;height:100%}
+#p-studios.is-unified-map .fk-map-host{display:block}
+.fk-map-shell{position:relative;width:100%;height:100%;display:flex;flex-direction:column;overflow:hidden;background:#0b0d14;color:#fff;user-select:none}
+.fk-map-viewport{position:relative;flex:1;min-height:0;overflow:hidden;background:radial-gradient(circle at center,#181c28 0%,#0b0d14 100%);cursor:grab;touch-action:none}
+.fk-map-viewport:active{cursor:grabbing}
+.fk-map-tiles,.fk-map-markers{position:absolute;inset:0;overflow:hidden}
+.fk-map-tile{position:absolute;pointer-events:none;filter:brightness(.86) contrast(1.06) saturate(.92)}
+.fk-map-pin{position:absolute;transform:translate(-50%,-100%);display:inline-flex;flex-direction:column;align-items:center;gap:2px;background:transparent;border:0;padding:0;cursor:pointer;z-index:4}
+.fk-map-pin-dot{width:20px;height:20px;border-radius:50%;border:2.5px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,.6);background:#dc2626;transition:transform .16s ease}
+.fk-map-pin.is-fav .fk-map-pin-dot{background:#facc15;border-color:#111}
+.fk-map-pin.is-cat .fk-map-pin-dot{background:#2563eb}
+.fk-map-pin.is-focused{z-index:8}
+.fk-map-pin.is-focused .fk-map-pin-dot{transform:scale(1.32);box-shadow:0 0 0 4px rgba(220,38,38,.45),0 4px 12px rgba(0,0,0,.7)}
+.fk-map-pin-lbl{padding:2px 7px;border-radius:999px;background:rgba(10,12,18,.9);border:1px solid rgba(255,255,255,.22);color:#fff;font-size:10.5px;font-weight:800;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.5)}
+.fk-map-pin.is-focused .fk-map-pin-lbl{border-color:#dc2626;background:#1f0b0e}
+.fk-map-friend-pin{position:absolute;transform:translate(-50%,-50%);width:36px;height:36px;border-radius:50%;border:2px solid #fff;background:#2563eb;color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center;box-shadow:0 3px 10px rgba(0,0,0,.55);z-index:5}
+
+.fk-map-circle{width:46px;height:46px;border-radius:50%;background:#000;border:2px solid rgba(255,255,255,.2);color:#fff;display:grid;place-items:center;box-shadow:0 4px 14px rgba(0,0,0,.55);cursor:pointer;flex:none}
+.fk-map-circle svg{width:22px;height:22px}
+.fk-map-circle.is-green{border-color:#22c55e}
+.fk-map-circle.is-red{border-color:#dc2626}
+.fk-map-back{position:absolute;top:14px;left:14px;z-index:20}
+.fk-map-top-status{position:absolute;top:14px;left:70px;right:14px;z-index:18;display:flex;flex-direction:column;gap:4px;pointer-events:none}
+.fk-map-meta-pill{padding:7px 11px;border-radius:10px;background:rgba(10,12,18,.84);border:1px solid rgba(255,255,255,.14);color:#fff;font-size:11px;font-weight:700;line-height:1.3}
+.fk-map-err-bar{padding:7px 11px;border-radius:10px;background:rgba(153,27,27,.92);border:1px solid #ef4444;color:#fff;font-size:11px;font-weight:700}
+
+.fk-map-zoom-stack{position:absolute;left:14px;top:76px;z-index:18;display:flex;flex-direction:column;gap:6px}
+.fk-map-zoom-btn{width:36px;height:36px;border-radius:10px;background:rgba(10,12,18,.88);border:1px solid rgba(255,255,255,.2);color:#fff;display:grid;place-items:center;cursor:pointer}
+.fk-map-zoom-btn svg{width:18px;height:18px}
+
+.fk-map-right-bar{position:absolute;right:14px;top:50%;transform:translateY(-62%);z-index:20;display:flex;flex-direction:column;align-items:center;gap:10px}
+
+.fk-map-route-bar{flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 12px;background:rgba(0,0,0,.86);border-top:1px solid rgba(255,255,255,.15);font-size:13px;font-weight:700;z-index:15}
+.fk-map-route-btns{display:flex;gap:10px}
+.fk-map-route-yes{padding:4px 12px;border-radius:8px;background:#dc2626;color:#fff;font-weight:800;font-size:12px}
+.fk-map-route-no{padding:4px 12px;border-radius:8px;background:#27272a;color:#fff;font-weight:700;font-size:12px}
+
+.fk-map-studios-strip-wrap{flex:none;display:flex;flex-direction:column;gap:6px;padding:7px 0 9px;background:rgba(9,9,14,.92);border-top:1px solid rgba(255,255,255,.12);z-index:16}
+.fk-map-strip-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 12px;font-size:11px;color:#e5e7eb;font-weight:700}
+.fk-map-strip-manage{color:#f87171;font-size:11.5px;font-weight:800;background:transparent;border:0;cursor:pointer;white-space:nowrap}
+.fk-map-studios-strip{display:flex;gap:10px;overflow-x:auto;padding:0 12px 2px;scroll-behavior:smooth;-webkit-overflow-scrolling:touch}
+.fk-map-studio-card{flex:0 0 228px;padding:9px 11px;border-radius:13px;background:#16161e;border:1.5px solid #333344;display:flex;flex-direction:column;gap:4px;cursor:pointer;transition:border-color .16s ease,background .16s ease}
+.fk-map-studio-card.is-focused{background:#261418;border-color:#dc2626}
+.fk-map-sc-top{display:flex;align-items:center;gap:6px}
+.fk-map-sc-top strong{flex:1;min-width:0;font-size:13px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fk-map-fav-pill{padding:1px 6px;border-radius:999px;background:rgba(220,38,38,.25);color:#fca5a5;font-size:10px;font-weight:800}
+.fk-map-fav-btn{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:#9ca3af;background:transparent;border:0;cursor:pointer;flex:none}
+.fk-map-fav-btn.on{color:#facc15}
+.fk-map-fav-btn svg{width:16px;height:16px}
+.fk-map-sc-addr{font-size:11px;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fk-map-sc-occ{display:flex;align-items:center;gap:8px;font-size:10.5px;color:#e5e7eb;font-weight:700}
+.fk-map-occ-track{width:54px;height:5px;border-radius:99px;background:rgba(255,255,255,.2);overflow:hidden;display:inline-block;flex:none}
+.fk-map-occ-track i{display:block;height:100%}
+
+.fk-map-divider{flex:none;height:2px;background:var(--red);z-index:17}
+.fk-map-bottom-bar{flex:none;height:65px;background:#000;display:flex;align-items:center;gap:8px;padding:0 10px;z-index:17}
+.fk-map-menu-btn{width:46px;height:46px;border-radius:12px;background:transparent;border:0;color:#fff;display:grid;place-items:center;flex:none;cursor:pointer}
+.fk-map-menu-btn svg{width:26px;height:26px}
+.fk-map-friends-bar{flex:1;min-width:0;display:flex;align-items:center;gap:8px;overflow-x:auto}
+.fk-map-friend-av{width:44px;height:44px;border-radius:50%;background:#27272a;border:1.5px solid #52525b;color:#fff;font-size:12px;font-weight:800;flex:none;display:grid;place-items:center;cursor:pointer}
+.fk-map-tb-empty{font-size:12px;color:#9ca3af}
+.fk-map-studios-taskbar{flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.fk-map-tb-meta{min-width:0;display:flex;flex-direction:column;gap:2px}
+.fk-map-tb-meta strong{font-size:12.5px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fk-map-tb-meta span{font-size:10.5px;color:#9ca3af;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fk-map-tb-manage{flex:none;padding:7px 11px;border-radius:10px;background:#1f2937;border:1px solid #dc2626;color:#fff;font-size:11.5px;font-weight:800;cursor:pointer}
+
+.fk-map-modal-backdrop{position:fixed;inset:0;z-index:160;background:rgba(0,0,0,.72);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;padding:16px}
+.fk-map-fixed-modal{width:min(480px,94vw);height:min(540px,86vh);background:var(--sheet);border:2px solid var(--red);border-radius:20px;display:flex;flex-direction:column;overflow:hidden;color:var(--txt);box-shadow:0 24px 60px rgba(0,0,0,.75)}
+.fk-map-modal-head{flex:none;display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--line)}
+.fk-map-modal-head h3{margin:0;font-size:16px;font-weight:800}
+.fk-map-modal-x{width:32px;height:32px;border-radius:50%;background:var(--card2);color:var(--txt);font-size:18px;display:grid;place-items:center;cursor:pointer}
+.fk-map-modal-body{flex:1;min-height:0;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+.fk-map-modal-foot{flex:none;display:flex;justify-content:flex-end;gap:8px;padding:12px 16px;border-top:1px solid var(--line)}
+.fk-map-btn-red{padding:9px 15px;border-radius:12px;background:var(--red);color:#fff;font-weight:800;font-size:12.5px;cursor:pointer}
+.fk-map-btn-sec{padding:9px 14px;border-radius:12px;background:var(--card2);border:1px solid var(--line);color:var(--txt);font-weight:700;font-size:12.5px;cursor:pointer}
+.fk-map-ci-status-box{padding:10px 12px;border-radius:12px;background:var(--card2);border:1px solid var(--line);display:flex;flex-direction:column;gap:3px}
+.fk-map-ci-status-box strong{font-size:14px}
+.fk-map-ci-status-box span{font-size:11.5px;color:var(--mut)}
+.fk-map-qr-wrap{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px;border-radius:14px;background:#fff;color:#111}
+.fk-map-qr-sub{font-size:11.5px;font-weight:700;color:#374151}
+.fk-map-ci-note,.fk-map-ms-hint{font-size:12px;color:var(--mut)}
+.fk-map-ms-list{display:flex;flex-direction:column;gap:8px}
+.fk-map-ms-row{display:flex;align-items:flex-start;gap:10px;padding:9px 11px;border-radius:12px;background:var(--card2);border:1px solid var(--line);cursor:pointer}
+.fk-map-ms-info{display:flex;flex-direction:column;gap:2px}
+.fk-map-ms-info strong{font-size:13px}
+.fk-map-ms-info span{font-size:11.5px;color:var(--mut)}
+
 /* --- Seitenverhältnis-Anpassung aller 4 Mainscreens an die Anzeigefläche --- */
 @media (max-aspect-ratio:4/5){
   :root{--stage-w:min(100%, 620px)}
@@ -2286,7 +2378,7 @@ html.light .exp-comm-role-badge.is-fr{color:#1d4ed8}
             <button type="button" class="exp-bar-btn on" data-exp-tab="moments" title="Moments" aria-label="Moments">
               <svg viewBox="0 0 24 24"><path d="M3 3h8v8H3V3zm10 0h8v8h-8V3zM3 13h8v8H3v-8zm10 0h8v8h-8v-8z"/></svg>
             </button>
-            <button type="button" class="exp-bar-btn" id="tileMap" title="Community Map (Mobil-App)" aria-label="Community Map – In der Web App nicht verfügbar">
+            <button type="button" class="exp-bar-btn" id="tileMap" title="Community Map" aria-label="Community Map">
               <svg viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg>
             </button>
             <button type="button" class="exp-bar-btn" id="btnExpCreatePost" title="Beitrag erstellen" aria-label="Beitrag erstellen">
@@ -2718,8 +2810,9 @@ Handelsregister: AG Koblenz HRB 6791; St-Nr: 22/651/2396/4</div></details>
 
 <!-- ================= SUB-SCREENS DER 4 MAINSCREENS ================= -->
 
-<!-- HOME -> STUDIOS (StudiosActivity.kt) -->
+<!-- HOME -> STUDIOS & COMMUNITY MAP (1:1 CommunityMapActivity.kt – einheitliche Map) -->
 <section class="pg" id="p-studios">
+  <div id="fkUnifiedMapHost" class="fk-map-host"></div>
   <div class="pgh">
     <button class="bk" data-close aria-label="Zurück"><svg viewBox="0 0 24 24"><use href="#i-back"/></svg></button>
     <h2>Studios</h2>
@@ -3971,9 +4064,10 @@ Hier findest du Informationen zu deinem Studio – also genau dem Standort, an d
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-storage-compat.js"></script>
 <script src="cloud-config.local.js"></script>
-<script src="cloud-sync.js?v=20261217u"></script>
+<script src="cloud-sync.js?v=20261217v"></script>
 <script src="emoji-catalog.js?v=20261216a"></script>
 <script src="webapp-experience.js?v=20261217u"></script>
+<script src="webapp-studios-map.js?v=20261217v"></script>
 
 <script>
 // ================= STAMMDATEN (aus FitnessKindV6) =================
@@ -4193,17 +4287,34 @@ function startCloudSubscriptions(user) {
   cloudCoursesLoaded = false;
 
   // 1. Live Studios (Auslastung & Stammdaten)
-  window.FKCloud.subscribeStudios(studioMap => {
+  window.FKCloud.subscribeStudios((studioMap, meta) => {
     STUDIOS_DATA.forEach(s => {
       const m = studioMap[s.name.toLowerCase()];
       if (m) {
         if (m.occupancy) s.occupancy = m.occupancy;
         if (m.address) s.address = m.address;
         if (m.phone) s.phone = m.phone;
+        if (m.lat) s.lat = m.lat;
+        if (m.lng) s.lng = m.lng;
       }
     });
+    if (window.FKUnifiedMap) {
+      window.FKUnifiedMap.setStudiosMeta({
+        source: (meta && meta.source) || "Cloud (studios)",
+        syncedAt: (meta && meta.syncedAt) || Date.now(),
+        error: ""
+      });
+    }
     if (document.getElementById("p-studios").classList.contains("on")) renderStudiosPage();
     renderDashCard();
+  }, err => {
+    if (window.FKUnifiedMap) {
+      window.FKUnifiedMap.setStudiosMeta({
+        source: "Cloud (studios)",
+        syncedAt: Date.now(),
+        error: (err && err.message) ? err.message : String(err || "Listener-Fehler")
+      });
+    }
   });
 
   // 1b. Live News-Banner & globale Dashboard-Konfiguration (gesteuert über WebTool FK Android Inhalt-Editor)
@@ -4314,6 +4425,7 @@ function startCloudSubscriptions(user) {
     activeCheckInStudio = openCi ? openCi.studio : null;
     activeCheckInDocId = openCi ? openCi.id : null;
     if (document.getElementById("p-history").classList.contains("on")) renderHistory();
+    if (window.FKUnifiedMap) window.FKUnifiedMap.refresh();
     renderDashCard();
   });
 
@@ -6533,7 +6645,23 @@ function renderStudiosPage() {
     list.appendChild(div);
   });
 }
-document.getElementById("btnStudios").onclick = () => { renderStudiosPage(); openPage("p-studios"); };
+function openUnifiedMap(mapMode) {
+  const pg = document.getElementById("p-studios");
+  if (!pg) return;
+  const isReadonlyPreview = document.body.classList.contains("fk-preview-readonly") || document.body.classList.contains("fk-pick-mode");
+  if (isReadonlyPreview) {
+    pg.classList.remove("is-unified-map");
+    renderStudiosPage();
+    openPage("p-studios");
+    return;
+  }
+  pg.classList.add("is-unified-map");
+  openPage("p-studios");
+  if (window.FKUnifiedMap && typeof window.FKUnifiedMap.open === "function") {
+    window.FKUnifiedMap.open(mapMode === "community" ? "community" : "studios");
+  }
+}
+document.getElementById("btnStudios").onclick = () => openUnifiedMap("studios");
 
 // Home -> Glocke Inbox (strikt benutzerbezogene Cloud-Mitteilungen)
 function renderInbox() {
@@ -9903,9 +10031,9 @@ document.getElementById("tileHistory").onclick = () => {
 
 // ================= 3. COMMUNITY SUB-SCREENS (1:1 Android CommunityFragment, Search, FriendsMenu, OtherUserProfile, Messages, Direct/Group Chat) =================
 
-// Community Map -> direkte Websperre wie Vitalwerte
+// Community Map -> gleiche einheitliche Map-Anwendung wie Home-Studios
 const tileMapBtn = document.getElementById("tileMap");
-if (tileMapBtn) tileMapBtn.onclick = () => showWebBlockedModal("Community Map");
+if (tileMapBtn) tileMapBtn.onclick = () => openUnifiedMap("community");
 
 let expMode = "feed";
 function renderExperiencePage() {
@@ -12205,7 +12333,94 @@ window.addEventListener("message", ev => {
       openUserSearch: q => openUserSearch(q || ""),
       openMessagesPage: () => { renderMessagesPage(); openPage("p-messages"); },
       openFriendsSheet: () => { renderFriendsPage(); openOverlay(document.getElementById("s-friends")); },
-      openMapBlockedModal: () => showWebBlockedModal("Community Map")
+      openMapBlockedModal: () => openUnifiedMap("community")
+    });
+  }
+  if (window.FKUnifiedMap && typeof window.FKUnifiedMap.init === "function") {
+    window.FKUnifiedMap.init({
+      getStudiosData: () => STUDIOS_DATA,
+      getCurrentUser: () => currentUser,
+      isCloudConnected: () => !!cloudConnected,
+      getFriends: () => cloudConnected ? cloudFriends : communityUsers.filter(u => u.isFriend),
+      getActiveCheckIn: () => activeCheckInStudio ? { studio: activeCheckInStudio, id: activeCheckInDocId } : null,
+      async toggleCheckIn(studioName) {
+        const target = studioName || (currentUser && currentUser.favStudio) || "Bergheim";
+        if (activeCheckInStudio) {
+          const prevStudio = activeCheckInStudio;
+          const prevId = activeCheckInDocId;
+          if (cloudConnected && window.FKCloud && currentUser && currentUser.uid && !currentUser.isGuest) {
+            await window.FKCloud.checkOut(currentUser.uid, prevId);
+          } else {
+            const openRow = checkInLogs.find(c => !c.timestampOut);
+            if (openRow) {
+              openRow.timestampOut = Date.now();
+              const mins = Math.max(1, Math.round((openRow.timestampOut - (openRow.timestampIn || Date.now())) / 60000));
+              openRow.duration = mins >= 60 ? (Math.floor(mins / 60) + "h " + (mins % 60) + "m") : (mins + " Min.");
+            }
+            saveLS("fk_webapp_checkins", checkInLogs);
+          }
+          activeCheckInStudio = null;
+          activeCheckInDocId = null;
+          renderDashCard();
+          showToast("Ausgecheckt aus " + prevStudio + ". Gut gemacht!");
+        } else {
+          if (cloudConnected && window.FKCloud && currentUser && currentUser.uid && !currentUser.isGuest) {
+            const docId = await window.FKCloud.checkIn(currentUser.uid, target);
+            activeCheckInStudio = target;
+            activeCheckInDocId = docId;
+          } else {
+            const nowMs = Date.now();
+            const localId = "local_ci_" + nowMs;
+            checkInLogs.unshift({
+              id: localId,
+              studio: target,
+              date: new Date(nowMs).toLocaleString("de-DE", { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }),
+              timestampIn: nowMs,
+              timestampOut: null,
+              duration: "Aktiv"
+            });
+            saveLS("fk_webapp_checkins", checkInLogs);
+            activeCheckInStudio = target;
+            activeCheckInDocId = localId;
+          }
+          renderDashCard();
+          showToast("Eingecheckt in: " + target);
+        }
+      },
+      async setFavoriteStudio(name) {
+        if (!currentUser || !name) return;
+        currentUser.favStudio = name;
+        if (!currentUser.isGuest) {
+          upsertSavedUser(currentUser);
+          if (cloudConnected && window.FKCloud && currentUser.uid) {
+            try { await window.FKCloud.updateUserProfile(currentUser.uid, { favoriteStudio: name }); } catch (_) {}
+          }
+        }
+        renderDashCard();
+        showToast(name + " als Favoriten-Studio gesetzt.");
+      },
+      async saveSelectedStudios(names) {
+        if (!currentUser || !Array.isArray(names)) return;
+        currentUser.studios = names.slice();
+        if (!names.includes(currentUser.favStudio) && names.length) {
+          currentUser.favStudio = names[0];
+        }
+        if (!currentUser.isGuest) {
+          upsertSavedUser(currentUser);
+          if (cloudConnected && window.FKCloud && currentUser.uid) {
+            try { await window.FKCloud.updateUserProfile(currentUser.uid, { studios: currentUser.studios, favoriteStudio: currentUser.favStudio }); } catch (_) {}
+          }
+        }
+        renderDashCard();
+        showToast("Studio-Auswahl gespeichert (" + names.length + ").");
+      },
+      onClose: () => {
+        const pg = document.getElementById("p-studios");
+        if (pg) pg.classList.remove("on");
+      },
+      onOpenMenu: () => document.getElementById("openMenu")?.click(),
+      onOpenBitMe: () => openPage("p-bitme"),
+      toast: msg => showToast(msg)
     });
   }
   if (IS_ANDROID_PREVIEW) {

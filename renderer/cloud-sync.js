@@ -5702,8 +5702,11 @@
       }, { merge: true });
     },
 
-    subscribeStudios(onUpdate) {
-      if (!init()) return () => {};
+    subscribeStudios(onUpdate, onError) {
+      if (!init()) {
+        if (typeof onError === "function") onError(new Error("Cloud nicht initialisiert"));
+        return () => {};
+      }
       const unsub = db.collection("studios").onSnapshot(
         snap => {
           const map = {};
@@ -5714,12 +5717,16 @@
               name: name,
               address: d.address || "",
               phone: d.phone || "",
-              occupancy: d.occupancy || d.status || ""
+              occupancy: d.occupancy || d.status || "",
+              lat: Number(d.latitude != null ? d.latitude : (d.lat != null ? d.lat : 0)) || 0,
+              lng: Number(d.longitude != null ? d.longitude : (d.lng != null ? d.lng : 0)) || 0
             };
           });
-          onUpdate(map);
+          onUpdate(map, { source: "Cloud (studios)", syncedAt: Date.now() });
         },
-        () => {}
+        err => {
+          if (typeof onError === "function") onError(err);
+        }
       );
       return trackUnsub(unsub);
     },

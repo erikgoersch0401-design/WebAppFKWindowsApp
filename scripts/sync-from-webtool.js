@@ -15,6 +15,7 @@ const WEBAPP_FILES = [
   "style.css",
   "cloud-sync.js",
   "webapp-experience.js",
+  "webapp-studios-map.js",
   "webseite-edit-bridge.js",
   "emoji-catalog.js",
   "cloud-config.example.js",
