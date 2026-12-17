@@ -1,6 +1,6 @@
 # WebAppFK Windows App (`WebAppFKWindowsApp`)
 
-> **Letzter GitHub-Upload:** Zuletzt am **17. Dezember 2026 um 07:36 Uhr (MEZ)** auf GitHub (`origin/main`) hochgeladen – 100 % synchron mit der Browser-WebApp (`WebToolFK/app/webapp.html`) und dem neuesten Android-Stand von `FitnessKindV6`.
+> **Letzter GitHub-Upload:** Zuletzt am **17. Dezember 2026 um 07:43 Uhr (MEZ)** auf GitHub (`origin/main`) hochgeladen – 100 % synchron mit der Browser-WebApp (`WebToolFK/app/webapp.html`) und dem neuesten Android-Stand von `FitnessKindV6`.
 
 > **Automatisierter Monitoring- & WhatsApp-Reminder (10-Minuten-Intervall):**  
 > Dieses README sowie die READMEs von [`FitnessKindV6`](https://github.com/erikgoersch0401-design/FitnessKindV6), [`WebToolFK`](https://github.com/erikgoersch0401-design/WebToolFK) und [`WebToolFKWindowsApp`](https://github.com/erikgoersch0401-design/WebToolFKWindowsApp) werden alle **10 Minuten** über GitHub ausgelesen, sodass der KI-Bot alle **10 Minuten** eine Status-Erinnerung per **WhatsApp** senden kann.
@@ -33,3 +33,8 @@ Eigenständige **native Windows-Desktop-Anwendung (Electron)** für Mitglieder, 
 ```cmd
 npm.cmd run sync-web
 ```
+
+## Update-Log
+
+- **2026-12-17, ca. 07:30 Uhr CET (Coding Bro):** Coding Bro wertet ab jetzt alle 10 Minuten alle vier FitnessKind-Projekte auf GitHub aus (FitnessKindV6, WebToolFK, WebToolFKWindowsApp, WebAppFKWindowsApp) und gibt Erik eine Zusammenfassung. Ab hier hatte Coding Bro keine neueste Information mehr als die Stände App/WebTool 7-Uhr-Update vom 17.12.2026 und die beiden neu dazugekommenen Windows-Apps. Neue Stände bitte wie bisher mit Zeitstempel hier eintragen, damit die 10-Minuten-Auswertung sie sicher findet.
+- [x] 2026-12-17 07:43 Merge mit Coding Bro (`fecb236`) & 1:1-Experience-Sync abgeschlossen (`webapp.html`, `webapp-experience.js`, `cloud-sync.js`, BitME 3D, `window.FKAppDesktop.openFolder`, einmalige Windows-Installationsanleitung & 10-Minuten-Monitoring-Regel auf `origin/main` gepusht).
