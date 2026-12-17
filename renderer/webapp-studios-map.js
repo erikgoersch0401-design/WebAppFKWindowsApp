@@ -224,6 +224,28 @@
     const target = selected.find(s => s.key === focusedStudioKey) || selected.find(s => s.isFavorite) || selected[0];
     const targetName = (active && active.studio) || (target && target.name) || "Bergheim";
     const timeLbl = formatBerlinTime(Date.now());
+    const user = (bridge && typeof bridge.getCurrentUser === "function" && bridge.getCurrentUser()) || {};
+    const fullName = [user.firstName, user.lastName].filter(Boolean).join(" ").trim()
+      || user.view_username || user.save_username || "Mitglied";
+    const rawInternal = String(user.internalPhotoUrl || "").trim();
+    const rawProfile = String(user.profilePicUrl || "").trim();
+    const studioPhoto = (rawInternal && rawInternal !== "default")
+      ? rawInternal
+      : ((rawProfile && rawProfile !== "default") ? rawProfile : "");
+    const hasStudioPhoto = !!(rawInternal && rawInternal !== "default");
+    const chipUid = String(user.chipUid || "").trim();
+    const chipTypeLabel = String(user.chipType || "card") === "wristband" ? "Armband" : "Karte";
+    const chipStatus = chipUid ? (String(user.chipStatus || "active") === "blocked" ? "blocked" : "active") : "none";
+    const maskedChip = chipUid
+      ? (window.FKCloud && typeof window.FKCloud.maskChipUid === "function"
+          ? window.FKCloud.maskChipUid(chipUid)
+          : "••••" + chipUid.slice(-4))
+      : "";
+    const chipStatusText = chipStatus === "active"
+      ? `Aktiv (${chipTypeLabel} · ${maskedChip})`
+      : (chipStatus === "blocked" ? `Gesperrt (${chipTypeLabel} · ${maskedChip})` : "Nicht hinterlegt (Admin in Stammdaten)");
+    const chipColor = chipStatus === "active" ? "#15803d" : (chipStatus === "blocked" ? "#b91c1c" : "#6b7280");
+    const isBlocked = !!user.isBlocked;
 
     const modal = document.createElement("div");
     modal.id = "fkMapCheckInModal";
@@ -235,32 +257,69 @@
           <button type="button" class="fk-map-modal-x" id="fkMapCiClose" aria-label="Schließen">×</button>
         </div>
         <div class="fk-map-modal-body">
+          <div style="display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;border:1px solid #e5e7eb;background:#f9fafb;margin-bottom:10px;">
+            ${studioPhoto
+              ? `<img src="${esc(studioPhoto)}" alt="Studiofoto" style="width:54px;height:54px;border-radius:50%;object-fit:cover;flex:0 0 auto;border:2px solid #dc2626;">`
+              : `<span style="display:inline-flex;width:54px;height:54px;border-radius:50%;align-items:center;justify-content:center;background:#e5e7eb;color:#111827;font-weight:800;font-size:16px;flex:0 0 auto;">${esc(fullName.slice(0, 2).toUpperCase())}</span>`}
+            <div style="min-width:0;flex:1;text-align:left;">
+              <div style="font-weight:800;font-size:14px;color:#111827;">${esc(fullName)}</div>
+              <div style="font-size:11.5px;color:#6b7280;">${hasStudioPhoto ? "Studiofoto aktiv (Check-in-Prüfung)" : "Profilfoto (kein internes Studiofoto hinterlegt)"}</div>
+              <div style="font-size:12px;font-weight:700;color:${chipColor};margin-top:2px;">Backup-Chip: ${esc(chipStatusText)}</div>
+            </div>
+          </div>
           <div class="fk-map-ci-status-box">
-            <strong>${active ? "Eingecheckt in: " + esc(active.studio) : "Bereit zum Einchecken: " + esc(targetName)}</strong>
-            <span>Quelle: ${bridge && bridge.isCloudConnected && bridge.isCloudConnected() ? "Cloud (users/check_ins)" : "Lokal"} · Stand: ${esc(timeLbl)} Uhr</span>
+            <strong>${isBlocked ? "Zugang gesperrt (Konto blockiert)" : (active ? "Eingecheckt in: " + esc(active.studio) : "Bereit zum Einchecken: " + esc(targetName))}</strong>
+            <span id="fkMapCiSourceMeta">Quelle: ${bridge && bridge.isCloudConnected && bridge.isCloudConnected() ? "Cloud (users / access_checkin_events)" : "Lokal"} · Stand: ${esc(timeLbl)} Uhr</span>
           </div>
-          <div class="fk-map-qr-wrap">
-            <img id="fkMapQrImg" alt="Check-in QR-Code" width="180" height="180">
-            <div class="fk-map-qr-sub" id="fkMapQrSub">Drehkreuz-Code wird alle 2,5 Sek. aktualisiert</div>
-          </div>
-          <div class="fk-map-ci-note">Nutzt die bestehende FitnessKind Check-in-Logik inkl. Historie und Cloud-Synchronisation.</div>
+          ${isBlocked ? `
+            <div style="padding:12px;border-radius:10px;border:1px solid #fecaca;background:#fef2f2;color:#991b1b;font-size:13px;font-weight:600;margin:10px 0;">
+              Dein Konto ist aktuell gesperrt. Bitte wende dich an den Studio-Empfang.
+            </div>
+          ` : `
+            <div class="fk-map-qr-wrap">
+              <img id="fkMapQrImg" alt="Check-in QR-Code" width="180" height="180">
+              <div class="fk-map-qr-sub" id="fkMapQrSub">Drehkreuz-Code wird alle 2,5 Sek. mit der Nutzer-Datenbank synchronisiert</div>
+            </div>
+          `}
+          <div class="fk-map-ci-note">QR-Code und hinterlegter Backup-Chip führen zum selben Check-in inklusive Studiofoto und Live-Historie.</div>
         </div>
         <div class="fk-map-modal-foot">
           <button type="button" class="fk-map-btn-sec" id="fkMapCiCancel">Schließen</button>
-          <button type="button" class="fk-map-btn-red" id="fkMapCiToggleBtn">${active ? "Jetzt auschecken" : "In " + esc(targetName) + " einchecken"}</button>
+          <button type="button" class="fk-map-btn-red" id="fkMapCiToggleBtn" ${isBlocked ? "disabled" : ""}>${active ? "Jetzt auschecken" : "In " + esc(targetName) + " einchecken"}</button>
         </div>
       </div>`;
     document.body.appendChild(modal);
 
     const updateQr = () => {
+      if (isBlocked) return;
       const token = generateQrToken();
       const img = modal.querySelector("#fkMapQrImg");
+      const sub = modal.querySelector("#fkMapQrSub");
       if (img) {
-        img.src = "https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=" + encodeURIComponent("FK-CHECKIN:" + targetName + ":" + token);
+        img.src = "https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=" + encodeURIComponent(token);
+      }
+      if (bridge && bridge.isCloudConnected && bridge.isCloudConnected() && window.FKCloud && typeof window.FKCloud.updateUserCheckInQrCode === "function" && user.uid && !user.isGuest) {
+        window.FKCloud.updateUserCheckInQrCode(user.uid, token).then(ok => {
+          if (!modal.isConnected || !sub) return;
+          const nowLbl = formatBerlinTime(Date.now());
+          if (ok) {
+            sub.textContent = "Quelle: Cloud (users) · QR synchronisiert: " + nowLbl + " Uhr";
+            sub.style.color = "#15803d";
+          } else {
+            sub.textContent = "QR-Sync-Fehler (Cloud users) · Stand: " + nowLbl + " Uhr";
+            sub.style.color = "#b91c1c";
+          }
+        }).catch(err => {
+          if (!modal.isConnected || !sub) return;
+          sub.textContent = "QR-Sync-Fehler: " + ((err && err.message) || err);
+          sub.style.color = "#b91c1c";
+        });
       }
     };
-    updateQr();
-    qrRotateTimer = setInterval(updateQr, 2500);
+    if (!isBlocked) {
+      updateQr();
+      qrRotateTimer = setInterval(updateQr, 2500);
+    }
 
     const closeModal = () => {
       if (qrRotateTimer) { clearInterval(qrRotateTimer); qrRotateTimer = null; }
@@ -270,6 +329,7 @@
     modal.querySelector("#fkMapCiClose").onclick = closeModal;
     modal.querySelector("#fkMapCiCancel").onclick = closeModal;
     modal.querySelector("#fkMapCiToggleBtn").onclick = async e => {
+      if (isBlocked) return;
       const btn = e.currentTarget;
       btn.disabled = true;
       try {

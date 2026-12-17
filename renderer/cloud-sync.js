@@ -578,6 +578,15 @@
       termReason: data.termReason || "",
       openPayments: Number(data.openPayments || 0),
       lastCheckIn: Number(data.lastCheckIn || 0),
+      checkInQrCode: String(data.checkInQrCode || ""),
+      checkInQrUpdatedAt: Number(data.checkInQrUpdatedAt || 0),
+      chipUid: String(data.chipUid || ""),
+      chipUidNormalized: String(data.chipUidNormalized || ""),
+      chipType: String(data.chipType || "card"),
+      chipStatus: String(data.chipStatus || (data.chipUid ? "active" : "none")),
+      chipNote: String(data.chipNote || ""),
+      chipUpdatedAt: Number(data.chipUpdatedAt || 0),
+      chipUpdatedBy: String(data.chipUpdatedBy || ""),
       webtoolBookings: Array.isArray(data.webtoolBookings) ? data.webtoolBookings : null,
       webtoolPayments: Array.isArray(data.webtoolPayments) ? data.webtoolPayments : null,
       isBlocked: !!data.isBlocked,
@@ -694,6 +703,16 @@
       notes: d.notes || "",
       profilePicUrl: d.profilePicUrl || "default",
       photoUpdatedAt: Number(d.photoUpdatedAt || 0),
+      lastCheckIn: Number(d.lastCheckIn || 0),
+      checkInQrCode: String(d.checkInQrCode || ""),
+      checkInQrUpdatedAt: Number(d.checkInQrUpdatedAt || 0),
+      chipUid: String(d.chipUid || ""),
+      chipUidNormalized: String(d.chipUidNormalized || ""),
+      chipType: String(d.chipType || "card"),
+      chipStatus: String(d.chipStatus || (d.chipUid ? "active" : "none")),
+      chipNote: String(d.chipNote || ""),
+      chipUpdatedAt: Number(d.chipUpdatedAt || 0),
+      chipUpdatedBy: String(d.chipUpdatedBy || ""),
       createdAt: Number(d.createdAt || 0),
       lastLoginAt: Number(d.lastLoginAt || 0),
       updatedAt: Number(d.updatedAt || d.createdAt || 0)
@@ -5531,14 +5550,38 @@
       return trackUnsub(unsub);
     },
 
-    async checkIn(uid, studioName) {
+    async updateUserCheckInQrCode(uid, qrToken) {
+      if (!init() || !uid || !qrToken) return false;
+      try {
+        await db.collection("users").doc(String(uid)).set({
+          checkInQrCode: String(qrToken),
+          checkInQrUpdatedAt: Date.now()
+        }, { merge: true });
+        return true;
+      } catch (_) {
+        return false;
+      }
+    },
+
+    async checkIn(uid, studioName, opts) {
       if (!init() || !uid) return null;
       const nowMs = Date.now();
+      const o = opts && typeof opts === "object" ? opts : {};
+      const method = String(o.method || "qr").toLowerCase();
       const ref = await db.collection("users").doc(uid).collection("check_ins").add({
         studioName: studioName,
+        method: method,
+        turnstileId: String(o.turnstileId || ""),
+        turnstileName: String(o.turnstileName || ""),
+        entrance: String(o.entrance || "Haupteingang"),
         timestampIn: nowMs,
         timestampOut: null
       });
+      let userData = null;
+      try {
+        const uSnap = await db.collection("users").doc(uid).get();
+        if (uSnap.exists) userData = uSnap.data() || null;
+      } catch (_) {}
       try {
         await db.collection("users").doc(uid).set({
           currentStudio: studioName,
@@ -5547,6 +5590,32 @@
           checkInsTotal: global.firebase.firestore.FieldValue.increment(1)
         }, { merge: true });
       } catch (_) {}
+      if (!o.skipAccessEventLog) {
+        try {
+          const fullName = userData
+            ? ([userData.firstName, userData.lastName].filter(Boolean).join(" ").trim() || userData.view_username || userData.save_username || uid)
+            : (o.userName || uid);
+          const studioPhotoUrl = (userData && (userData.internalPhotoUrl || (userData.profilePicUrl && userData.profilePicUrl !== "default" ? userData.profilePicUrl : ""))) || String(o.studioPhotoUrl || "");
+          await db.collection("access_checkin_events").add({
+            timestamp: nowMs,
+            studio: String(studioName || "Bergheim"),
+            turnstileId: String(o.turnstileId || ""),
+            turnstileName: String(o.turnstileName || "App QR-Check-in"),
+            entrance: String(o.entrance || "Haupteingang"),
+            method: method,
+            result: "allowed",
+            reason: String(o.reason || "Check-in erfolgreich"),
+            userType: "kunde",
+            userUid: String(uid),
+            userDocId: String(uid),
+            userName: String(fullName),
+            studioPhotoUrl: String(studioPhotoUrl),
+            chipType: String(o.chipType || ""),
+            credentialHint: String(o.credentialHint || (method === "qr" ? "QR-Code" : "App")),
+            checkInDocId: ref.id
+          });
+        } catch (_) {}
+      }
       return ref.id;
     },
 
@@ -9498,6 +9567,449 @@
         }
       } catch (_) {}
       return true;
+    },
+
+    // =========================================================================
+    // ZUGANGSKONTROLLE: BACKUP-CHIP, RFID-DREHKREUZE, HEARTBEAT & LIVE-HISTORIE
+    // =========================================================================
+    normalizeChipUid(raw) {
+      return String(raw == null ? "" : raw)
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, "");
+    },
+
+    maskChipUid(raw) {
+      const norm = this.normalizeChipUid(raw);
+      if (!norm) return "—";
+      if (norm.length <= 4) return "****";
+      return "****" + norm.slice(-4);
+    },
+
+    evaluateTurnstileOnline(turnstile, nowMs) {
+      const t = turnstile || {};
+      const now = Number(nowMs || Date.now());
+      const hb = Number(t.lastHeartbeatAt || 0);
+      const intervalSec = Math.max(10, Number(t.heartbeatIntervalSec || 30));
+      const staleThresholdMs = Math.max(90, Math.round(intervalSec * 2.5)) * 1000;
+      const err = String(t.lastError || "").trim();
+      if (t.enabled === false) {
+        return { online: false, state: "disabled", reason: "Deaktiviert", ageSec: hb > 0 ? Math.floor((now - hb) / 1000) : null };
+      }
+      if (err) {
+        return { online: false, state: "error", reason: err, ageSec: hb > 0 ? Math.floor((now - hb) / 1000) : null };
+      }
+      if (!hb || hb <= 0) {
+        return { online: false, state: "offline", reason: "Noch kein Heartbeat empfangen", ageSec: null };
+      }
+      const ageMs = Math.max(0, now - hb);
+      if (ageMs > staleThresholdMs) {
+        return {
+          online: false,
+          state: "offline",
+          reason: `Heartbeat abgelaufen (${Math.floor(ageMs / 1000)} Sek. alt, Limit ${Math.round(staleThresholdMs / 1000)} Sek.)`,
+          ageSec: Math.floor(ageMs / 1000)
+        };
+      }
+      return { online: true, state: "online", reason: "Heartbeat aktiv", ageSec: Math.floor(ageMs / 1000) };
+    },
+
+    async checkChipUidDuplicate(chipUid, excludeCollection, excludeDocId) {
+      const norm = this.normalizeChipUid(chipUid);
+      if (!norm) return { duplicate: false };
+      if (!init()) throw new Error(lastError || "Cloud nicht verfügbar");
+      const [userSnap, adminSnap] = await Promise.all([
+        db.collection("users").where("chipUidNormalized", "==", norm).limit(5).get(),
+        db.collection("webtool_admins").where("chipUidNormalized", "==", norm).limit(5).get()
+      ]);
+      for (const doc of userSnap.docs) {
+        if (excludeCollection === "users" && String(doc.id) === String(excludeDocId || "")) continue;
+        const d = doc.data() || {};
+        const name = [d.firstName, d.lastName].filter(Boolean).join(" ").trim() || d.view_username || d.save_username || doc.id;
+        return { duplicate: true, ownerCollection: "users", ownerDocId: doc.id, ownerName: name, ownerType: "Kunde" };
+      }
+      for (const doc of adminSnap.docs) {
+        if (excludeCollection === "webtool_admins" && String(doc.id) === String(excludeDocId || "")) continue;
+        const d = doc.data() || {};
+        const name = [d.firstName, d.lastName].filter(Boolean).join(" ").trim() || d.view_username || d.save_username || doc.id;
+        return { duplicate: true, ownerCollection: "webtool_admins", ownerDocId: doc.id, ownerName: name, ownerType: "Intern" };
+      }
+      return { duplicate: false };
+    },
+
+    async saveUserChipCredential(opts) {
+      const o = opts || {};
+      const actorRole = String(o.actorRole || "").toLowerCase();
+      if (actorRole === "staff") {
+        throw new Error("Zugriff verweigert: Chip-Kennungen dürfen nur von Admins bearbeitet werden.");
+      }
+      const collectionName = o.collectionName === "webtool_admins" ? "webtool_admins" : "users";
+      const docId = String(o.docId || "").trim();
+      if (!docId) throw new Error("Nutzer-ID fehlt.");
+      if (!init()) throw new Error(lastError || "Cloud nicht verfügbar");
+
+      const rawUid = String(o.chipUid || "").trim();
+      const normUid = this.normalizeChipUid(rawUid);
+      const chipType = o.chipType === "wristband" ? "wristband" : "card";
+      const requestedStatus = String(o.chipStatus || (normUid ? "active" : "none")).toLowerCase();
+      const chipStatus = !normUid ? "none" : (requestedStatus === "blocked" ? "blocked" : "active");
+      const chipNote = String(o.chipNote || "").trim().slice(0, 200);
+      const actorName = String(o.actorName || "Admin").trim();
+      const actorUid = String(o.actorUid || "webtool_admin").trim();
+      const nowMs = Date.now();
+
+      if (normUid) {
+        const dup = await this.checkChipUidDuplicate(normUid, collectionName, docId);
+        if (dup.duplicate) {
+          throw new Error(`Doppelte Chip-Kennung verhindert: bereits vergeben an ${dup.ownerName} (${dup.ownerType}).`);
+        }
+      }
+
+      const ref = db.collection(collectionName).doc(docId);
+      const prevSnap = await ref.get().catch(() => null);
+      const prev = prevSnap && prevSnap.exists ? (prevSnap.data() || {}) : {};
+      const prevNorm = String(prev.chipUidNormalized || this.normalizeChipUid(prev.chipUid || ""));
+      const prevStatus = String(prev.chipStatus || (prevNorm ? "active" : "none"));
+
+      let action = "updated";
+      if (!prevNorm && normUid) action = "assigned";
+      else if (prevNorm && !normUid) action = "removed";
+      else if (prevStatus !== "blocked" && chipStatus === "blocked") action = "blocked";
+      else if (prevStatus === "blocked" && chipStatus === "active") action = "unblocked";
+      else if (prevNorm !== normUid) action = "changed";
+
+      const patch = {
+        chipUid: normUid ? rawUid : "",
+        chipUidNormalized: normUid,
+        chipType: normUid ? chipType : "",
+        chipStatus: chipStatus,
+        chipNote: chipNote,
+        chipUpdatedAt: nowMs,
+        chipUpdatedBy: actorName
+      };
+      await ref.set(patch, { merge: true });
+
+      const auditEntry = {
+        timestamp: nowMs,
+        action: action,
+        targetCollection: collectionName,
+        targetUserType: collectionName === "webtool_admins" ? "intern" : "kunde",
+        targetDocId: docId,
+        targetName: String(o.userName || prev.view_username || docId),
+        actorUid: actorUid,
+        actorName: actorName,
+        previousChipMasked: this.maskChipUid(prevNorm),
+        newChipMasked: this.maskChipUid(normUid),
+        chipType: normUid ? chipType : "",
+        previousStatus: prevStatus,
+        newStatus: chipStatus,
+        reason: String(o.reason || chipNote || "").trim()
+      };
+      await db.collection("access_chip_audit").add(auditEntry);
+      return Object.assign({ ok: true, action }, patch, { auditEntry });
+    },
+
+    subscribeChipAuditLogs(onUpdate, onError, limitCount = 80) {
+      if (!init()) {
+        if (typeof onError === "function") onError(new Error("Cloud nicht initialisiert"));
+        return () => {};
+      }
+      const unsub = db.collection("access_chip_audit")
+        .orderBy("timestamp", "desc")
+        .limit(limitCount)
+        .onSnapshot(
+          snap => {
+            const list = snap.docs.map(doc => Object.assign({ id: doc.id }, doc.data() || {}));
+            onUpdate(list, { source: "Cloud (access_chip_audit)", syncedAt: Date.now() });
+          },
+          err => { if (typeof onError === "function") onError(err); }
+        );
+      return trackUnsub(unsub);
+    },
+
+    subscribeTurnstiles(onUpdate, onError) {
+      if (!init()) {
+        if (typeof onError === "function") onError(new Error("Cloud nicht initialisiert"));
+        return () => {};
+      }
+      const unsub = db.collection("access_turnstiles")
+        .orderBy("studio", "asc")
+        .onSnapshot(
+          snap => {
+            const list = snap.docs.map(doc => {
+              const d = doc.data() || {};
+              return {
+                id: doc.id,
+                studio: String(d.studio || "Bergheim"),
+                name: String(d.name || "Drehkreuz 1"),
+                entrance: String(d.entrance || "Haupteingang"),
+                vendorId: String(d.vendorId || "generic_rfid"),
+                vendorLabel: String(d.vendorLabel || "Universelles RFID-System"),
+                protocol: String(d.protocol || "RFID / NFC"),
+                connectionMode: String(d.connectionMode || "rest_webhook"),
+                endpointUrl: String(d.endpointUrl || ""),
+                readerPort: String(d.readerPort || ""),
+                heartbeatIntervalSec: Math.max(10, Number(d.heartbeatIntervalSec || 30)),
+                lastHeartbeatAt: Number(d.lastHeartbeatAt || 0),
+                lastHeartbeatSource: String(d.lastHeartbeatSource || ""),
+                lastLatencyMs: Number(d.lastLatencyMs || 0),
+                lastError: String(d.lastError || ""),
+                firmware: String(d.firmware || ""),
+                enabled: d.enabled !== false,
+                notes: String(d.notes || ""),
+                updatedAt: Number(d.updatedAt || 0),
+                updatedBy: String(d.updatedBy || "")
+              };
+            });
+            onUpdate(list, { source: "Cloud (access_turnstiles)", syncedAt: Date.now() });
+          },
+          err => { if (typeof onError === "function") onError(err); }
+        );
+      return trackUnsub(unsub);
+    },
+
+    async saveTurnstile(payload) {
+      if (!init()) throw new Error(lastError || "Cloud nicht verfügbar");
+      const p = payload || {};
+      const nowMs = Date.now();
+      const docData = {
+        studio: String(p.studio || "Bergheim").trim(),
+        name: String(p.name || "Drehkreuz 1").trim(),
+        entrance: String(p.entrance || "Haupteingang").trim(),
+        vendorId: String(p.vendorId || "generic_rfid").trim(),
+        vendorLabel: String(p.vendorLabel || "Universelles RFID-System").trim(),
+        protocol: String(p.protocol || "RFID / NFC").trim(),
+        connectionMode: String(p.connectionMode || "rest_webhook").trim(),
+        endpointUrl: String(p.endpointUrl || "").trim(),
+        readerPort: String(p.readerPort || "").trim(),
+        heartbeatIntervalSec: Math.max(10, Math.min(600, Number(p.heartbeatIntervalSec || 30))),
+        enabled: p.enabled !== false,
+        notes: String(p.notes || "").trim(),
+        updatedAt: nowMs,
+        updatedBy: String(p.updatedBy || "Admin").trim()
+      };
+      if (p.id) {
+        await db.collection("access_turnstiles").doc(String(p.id)).set(docData, { merge: true });
+        return Object.assign({ id: String(p.id) }, docData);
+      }
+      docData.lastHeartbeatAt = 0;
+      docData.lastError = "";
+      docData.createdAt = nowMs;
+      const added = await db.collection("access_turnstiles").add(docData);
+      return Object.assign({ id: added.id }, docData);
+    },
+
+    async deleteTurnstile(id) {
+      if (!init() || !id) return false;
+      await db.collection("access_turnstiles").doc(String(id)).delete();
+      return true;
+    },
+
+    async sendTurnstileHeartbeat(turnstileId, info) {
+      if (!init() || !turnstileId) throw new Error("Drehkreuz-ID oder Cloud fehlt.");
+      const i = info || {};
+      const nowMs = Date.now();
+      const ok = !!i.ok;
+      const patch = ok
+        ? {
+            lastHeartbeatAt: nowMs,
+            lastHeartbeatSource: String(i.source || "heartbeat"),
+            lastLatencyMs: Math.max(0, Number(i.latencyMs || 0)),
+            firmware: String(i.firmware || ""),
+            lastError: "",
+            updatedAt: nowMs
+          }
+        : {
+            lastError: String(i.errorMsg || "Verbindung zum Drehkreuz fehlgeschlagen"),
+            lastHeartbeatSource: String(i.source || "connection_test"),
+            updatedAt: nowMs
+          };
+      await db.collection("access_turnstiles").doc(String(turnstileId)).set(patch, { merge: true });
+      return Object.assign({ id: String(turnstileId), ok }, patch);
+    },
+
+    async verifyAndRecordAccessCheckIn(opts) {
+      if (!init()) throw new Error(lastError || "Cloud nicht verfügbar");
+      const o = opts || {};
+      const nowMs = Date.now();
+      const method = (o.method === "chip" || o.method === "manual") ? o.method : "qr";
+      const tokenRaw = String(o.tokenOrUid || "").trim();
+      const studio = String(o.studio || "Bergheim").trim();
+      const turnstileId = String(o.turnstileId || "").trim();
+      let turnstileName = String(o.turnstileName || "").trim() || (method === "chip" ? "RFID-Leser" : "QR-Drehkreuz");
+      let entrance = String(o.entrance || "Haupteingang").trim();
+
+      let turnstileObj = null;
+      if (turnstileId) {
+        const tSnap = await db.collection("access_turnstiles").doc(turnstileId).get().catch(() => null);
+        if (tSnap && tSnap.exists) {
+          turnstileObj = Object.assign({ id: tSnap.id }, tSnap.data() || {});
+          turnstileName = turnstileObj.name || turnstileName;
+          entrance = turnstileObj.entrance || entrance;
+        }
+      }
+
+      // Nutzer in users + webtool_admins suchen
+      let matchedUser = null;
+      let matchedType = "unbekannt";
+      let matchedCollection = "";
+
+      if (method === "chip") {
+        const norm = this.normalizeChipUid(tokenRaw);
+        if (norm) {
+          const [uSnap, aSnap] = await Promise.all([
+            db.collection("users").where("chipUidNormalized", "==", norm).limit(1).get(),
+            db.collection("webtool_admins").where("chipUidNormalized", "==", norm).limit(1).get()
+          ]);
+          if (!uSnap.empty) {
+            matchedUser = mapFirestoreUser(uSnap.docs[0].id, uSnap.docs[0].data());
+            matchedType = "kunde";
+            matchedCollection = "users";
+          } else if (!aSnap.empty) {
+            matchedUser = mapWebToolAdminDoc(aSnap.docs[0].id, aSnap.docs[0].data());
+            matchedType = "intern";
+            matchedCollection = "webtool_admins";
+          }
+        }
+      } else if (method === "qr") {
+        if (tokenRaw) {
+          const [uSnap, aSnap] = await Promise.all([
+            db.collection("users").where("checkInQrCode", "==", tokenRaw).limit(1).get(),
+            db.collection("webtool_admins").where("checkInQrCode", "==", tokenRaw).limit(1).get()
+          ]);
+          if (!uSnap.empty) {
+            matchedUser = mapFirestoreUser(uSnap.docs[0].id, uSnap.docs[0].data());
+            matchedType = "kunde";
+            matchedCollection = "users";
+          } else if (!aSnap.empty) {
+            matchedUser = mapWebToolAdminDoc(aSnap.docs[0].id, aSnap.docs[0].data());
+            matchedType = "intern";
+            matchedCollection = "webtool_admins";
+          } else {
+            // Fallback: direkter UID-Abgleich bei manuellem QR-Token-Test (FK-CHECKIN:<studio>:<uid>)
+            const uDoc = await db.collection("users").doc(tokenRaw).get().catch(() => null);
+            if (uDoc && uDoc.exists) {
+              matchedUser = mapFirestoreUser(uDoc.id, uDoc.data());
+              matchedType = "kunde";
+              matchedCollection = "users";
+            } else {
+              const aDoc = await db.collection("webtool_admins").doc(tokenRaw).get().catch(() => null);
+              if (aDoc && aDoc.exists) {
+                matchedUser = mapWebToolAdminDoc(aDoc.id, aDoc.data());
+                matchedType = "intern";
+                matchedCollection = "webtool_admins";
+              }
+            }
+          }
+        }
+      } else if (method === "manual" && tokenRaw) {
+        const uDoc = await db.collection("users").doc(tokenRaw).get().catch(() => null);
+        if (uDoc && uDoc.exists) {
+          matchedUser = mapFirestoreUser(uDoc.id, uDoc.data());
+          matchedType = "kunde";
+          matchedCollection = "users";
+        } else {
+          const aDoc = await db.collection("webtool_admins").doc(tokenRaw).get().catch(() => null);
+          if (aDoc && aDoc.exists) {
+            matchedUser = mapWebToolAdminDoc(aDoc.id, aDoc.data());
+            matchedType = "intern";
+            matchedCollection = "webtool_admins";
+          }
+        }
+      }
+
+      let result = "allowed";
+      let reason = method === "chip" ? "Zugang erlaubt (Backup-Chip)" : (method === "qr" ? "Zugang erlaubt (QR-Code)" : "Zugang erlaubt (Manuell)");
+
+      if (o.requireOnlineTurnstile && turnstileObj) {
+        const st = this.evaluateTurnstileOnline(turnstileObj, nowMs);
+        if (!st.online) {
+          result = "denied";
+          reason = `Drehkreuz offline: ${st.reason}`;
+        }
+      }
+      if (result === "allowed" && !matchedUser) {
+        result = "denied";
+        reason = method === "chip" ? "Unbekannte Chip-Kennung" : (method === "qr" ? "Ungültiger oder abgelaufener QR-Code" : "Nutzer nicht gefunden");
+      } else if (result === "allowed" && matchedUser.isBlocked) {
+        result = "denied";
+        reason = "Nutzerkonto ist gesperrt";
+      } else if (result === "allowed" && method === "chip" && matchedUser.chipStatus === "blocked") {
+        result = "denied";
+        reason = "Backup-Chip ist gesperrt";
+      }
+
+      const userName = matchedUser
+        ? ([matchedUser.firstName, matchedUser.lastName].filter(Boolean).join(" ").trim() || matchedUser.profileName || matchedUser.view_username || matchedUser.save_username || matchedUser.uid)
+        : "Unbekannt";
+      const studioPhotoUrl = matchedUser
+        ? (matchedUser.internalPhotoUrl || (matchedUser.profilePicUrl && matchedUser.profilePicUrl !== "default" ? matchedUser.profilePicUrl : ""))
+        : "";
+      const credHint = method === "chip"
+        ? this.maskChipUid(tokenRaw)
+        : (method === "qr" ? "QR-Code" : `Manuell (${String(o.actorName || "Admin")})`);
+
+      let checkInDocId = "";
+      if (result === "allowed" && matchedUser) {
+        if (matchedCollection === "users") {
+          checkInDocId = await this.checkIn(matchedUser.docId || matchedUser.uid, studio, {
+            method,
+            turnstileId,
+            turnstileName,
+            entrance,
+            reason,
+            userName,
+            studioPhotoUrl,
+            chipType: matchedUser.chipType || "",
+            credentialHint: credHint,
+            skipAccessEventLog: true
+          });
+        } else if (matchedCollection === "webtool_admins") {
+          await db.collection("webtool_admins").doc(matchedUser.docId || matchedUser.uid).set({
+            lastCheckIn: nowMs,
+            currentStudio: studio
+          }, { merge: true }).catch(() => {});
+        }
+      }
+
+      const eventPayload = {
+        timestamp: nowMs,
+        studio: studio,
+        turnstileId: turnstileId,
+        turnstileName: turnstileName,
+        entrance: entrance,
+        method: method,
+        result: result,
+        reason: reason,
+        userType: matchedType,
+        userUid: matchedUser ? String(matchedUser.uid || matchedUser.docId) : "",
+        userDocId: matchedUser ? String(matchedUser.docId || matchedUser.uid) : "",
+        userName: userName,
+        studioPhotoUrl: studioPhotoUrl,
+        chipType: method === "chip" ? String((matchedUser && matchedUser.chipType) || "") : "",
+        credentialHint: credHint,
+        checkInDocId: checkInDocId
+      };
+      const evRef = await db.collection("access_checkin_events").add(eventPayload);
+      return Object.assign({ id: evRef.id }, eventPayload);
+    },
+
+    subscribeAccessCheckInEvents(onUpdate, onError, limitCount = 150) {
+      if (!init()) {
+        if (typeof onError === "function") onError(new Error("Cloud nicht initialisiert"));
+        return () => {};
+      }
+      const unsub = db.collection("access_checkin_events")
+        .orderBy("timestamp", "desc")
+        .limit(limitCount)
+        .onSnapshot(
+          snap => {
+            const list = snap.docs.map(doc => Object.assign({ id: doc.id }, doc.data() || {}));
+            onUpdate(list, { source: "Cloud (access_checkin_events)", syncedAt: Date.now() });
+          },
+          err => { if (typeof onError === "function") onError(err); }
+        );
+      return trackUnsub(unsub);
     }
   };
 

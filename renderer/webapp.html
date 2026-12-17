@@ -4064,10 +4064,10 @@ Hier findest du Informationen zu deinem Studio – also genau dem Standort, an d
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-storage-compat.js"></script>
 <script src="cloud-config.local.js"></script>
-<script src="cloud-sync.js?v=20261217v"></script>
+<script src="cloud-sync.js?v=20261217w"></script>
 <script src="emoji-catalog.js?v=20261216a"></script>
 <script src="webapp-experience.js?v=20261217u"></script>
-<script src="webapp-studios-map.js?v=20261217v"></script>
+<script src="webapp-studios-map.js?v=20261217w"></script>
 
 <script>
 // ================= STAMMDATEN (aus FitnessKindV6) =================
@@ -12365,7 +12365,11 @@ window.addEventListener("message", ev => {
           showToast("Ausgecheckt aus " + prevStudio + ". Gut gemacht!");
         } else {
           if (cloudConnected && window.FKCloud && currentUser && currentUser.uid && !currentUser.isGuest) {
-            const docId = await window.FKCloud.checkIn(currentUser.uid, target);
+            const docId = await window.FKCloud.checkIn(currentUser.uid, target, {
+              method: "qr",
+              entrance: "Haupteingang",
+              turnstileName: "WebApp QR-Check-in"
+            });
             activeCheckInStudio = target;
             activeCheckInDocId = docId;
           } else {
