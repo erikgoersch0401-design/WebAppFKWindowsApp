@@ -1,0 +1,4 @@
+node_modules/
+dist/
+renderer/cloud-config.local.js
+*.log

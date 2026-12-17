@@ -1,0 +1,1643 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>FitnessKind</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0c0c0f;
+      --surface: #18181e;
+      --sheet: #1b1b1b;
+      --card: #1d1d24;
+      --card-active: #23232c;
+      --banner-bg: #141418;
+      --line-gray: #6b6b73;
+      --line-subtle: #2e2e36;
+      --txt: #ffffff;
+      --muted: #9a9aa6;
+      --accent: #ff0000;
+      /* Exakt abgestimmt auf das Crop-Seitenverhältnis (Desktop 1440×220, Tablet 768×200, Mobil 390×175) */
+      --banner-h: clamp(110px, 15.278vw, 420px);
+    }
+
+    @media (max-width: 960px) {
+      :root {
+        --banner-h: clamp(120px, 26.042vw, 260px);
+      }
+    }
+
+    @media (max-width: 540px) {
+      :root {
+        --banner-h: clamp(120px, 44.872vw, 240px);
+      }
+    }
+
+    /* Im Editor-Iframe (Desktop/Tablet/Mobil-Vorschau) exaktes Seitenverhältnis erzwingen */
+    html[data-wb-preview-device="desktop"] {
+      --banner-h: clamp(95px, 15.278vw, 420px);
+    }
+    html[data-wb-preview-device="tablet"] {
+      --banner-h: clamp(120px, 26.042vw, 260px);
+    }
+    html[data-wb-preview-device="mobile"] {
+      --banner-h: clamp(120px, 44.872vw, 240px);
+    }
+
+    html.light {
+      color-scheme: light;
+      --bg: #f4f4f6;
+      --surface: #ffffff;
+      --sheet: #ffffff;
+      --card: #ffffff;
+      --card-active: #f7f7fb;
+      --banner-bg: #e9e9ef;
+      --line-gray: #9a9aa6;
+      --line-subtle: #dcdce4;
+      --txt: #111116;
+      --muted: #666672;
+    }
+
+    html.light .top-banner {
+      background:
+        radial-gradient(circle at 50% 45%, rgba(255, 0, 0, 0.08), transparent 62%),
+        linear-gradient(135deg, #ececf2 0%, #f7f7fa 55%, #e6e6ee 100%);
+    }
+
+    html.light .gif-banner-placeholder span,
+    html.light .gif-banner-placeholder small {
+      color: rgba(17, 17, 22, 0.25);
+    }
+
+    html.light .burger-btn,
+    html.light .webapp-login-switch {
+      background: rgba(255, 255, 255, 0.82);
+      border-color: rgba(17, 17, 22, 0.2);
+    }
+
+    html.light .carousel-card,
+    html.light .review-card,
+    html.light .photo-banner-slot {
+      background: linear-gradient(160deg, #ffffff 0%, #f1f1f6 100%);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.1);
+    }
+
+    html.light .carousel-card.is-active {
+      background: #ffffff;
+    }
+
+    html.light .review-text {
+      color: #2b2b34;
+    }
+
+    html.light .site-footer {
+      background: #ececf2;
+    }
+
+    html.light .footer-social-btn {
+      background: #ffffff;
+    }
+
+    html.light .footer-dynamic-empty {
+      background: rgba(0, 0, 0, 0.02);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--txt);
+      font-family: Roboto, "Segoe UI", system-ui, sans-serif;
+      overflow: hidden;
+    }
+
+    button {
+      font: inherit;
+      color: inherit;
+      background: none;
+      border: 0;
+      cursor: pointer;
+    }
+
+    /* ================= FESTER OBERER GIF-BANNER ================= */
+    .top-banner {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: var(--banner-h);
+      background:
+        radial-gradient(circle at 50% 45%, rgba(255, 0, 0, 0.14), transparent 62%),
+        linear-gradient(135deg, #17171d 0%, #101014 55%, #191922 100%);
+      border-bottom: 2px solid var(--line-gray);
+      overflow: hidden;
+      z-index: 100;
+    }
+
+    /* Vorbereiteter GIF-Hintergrund-Layer (später einfach src setzen) */
+    .gif-banner-media {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: 50% 50%;
+      display: none;
+      pointer-events: none;
+      will-change: transform;
+    }
+
+    .gif-banner-media.has-src {
+      display: block;
+    }
+
+    .gif-banner-placeholder {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      pointer-events: none;
+      user-select: none;
+      text-align: center;
+      padding: 0 80px;
+    }
+
+    .gif-banner-placeholder span {
+      font-size: clamp(20px, 3vw, 32px);
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.22);
+    }
+
+    .gif-banner-placeholder small {
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.18);
+    }
+
+    .banner-controls {
+      position: relative;
+      z-index: 2;
+      height: 100%;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      padding: 18px 22px;
+    }
+
+    /* Links: Burgermenü (erstmal funktionslos) */
+    .burger-btn {
+      width: 46px;
+      height: 46px;
+      border-radius: 12px;
+      background: rgba(20, 20, 26, 0.72);
+      border: 1.5px solid rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: var(--txt);
+      display: grid;
+      place-items: center;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .burger-btn:hover {
+      background: rgba(34, 34, 44, 0.9);
+      border-color: rgba(255, 255, 255, 0.34);
+    }
+
+    .burger-btn svg {
+      width: 26px;
+      height: 26px;
+      fill: currentColor;
+    }
+
+    /* Rechts: Kreis mit Figur als Switch zum WebApp-Login */
+    .webapp-login-switch {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      background: rgba(24, 24, 31, 0.78);
+      border: 2px solid var(--line-gray);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: var(--txt);
+      display: grid;
+      place-items: center;
+      text-decoration: none;
+      transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+    }
+
+    .webapp-login-switch:hover {
+      border-color: var(--accent);
+      background: rgba(38, 38, 48, 0.95);
+      transform: scale(1.06);
+    }
+
+    .webapp-login-switch:active {
+      transform: scale(0.95);
+    }
+
+    .webapp-login-switch svg {
+      width: 24px;
+      height: 24px;
+      fill: currentColor;
+    }
+
+    /* ================= SCROLLBARER INHALTSBEREICH UNTER DEM BANNER ================= */
+    .page-scroll {
+      position: fixed;
+      top: var(--banner-h);
+      left: 0;
+      right: 0;
+      bottom: 0;
+      overflow-y: auto;
+      overflow-x: hidden;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .page-content {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: clamp(24px, 4vh, 48px) 20px 72px;
+      min-height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* ================= VERTIKALES 3D-KREIS-KARUSSELL ================= */
+    .carousel-section {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .carousel-stage {
+      position: relative;
+      width: 100%;
+      height: clamp(320px, 46vh, 440px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      perspective: 1100px;
+      overflow: visible;
+      user-select: none;
+    }
+
+    .carousel-card {
+      position: absolute;
+      width: clamp(175px, 23vw, 250px);
+      aspect-ratio: 3 / 4.2;
+      border-radius: 22px;
+      background: linear-gradient(160deg, #24242e 0%, #16161d 100%);
+      border: 2px solid var(--line-subtle);
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      text-align: center;
+      cursor: default;
+      pointer-events: none;
+      will-change: transform, opacity, filter;
+      transition:
+        transform 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.65s ease,
+        filter 0.65s ease,
+        border-color 0.25s ease,
+        box-shadow 0.45s ease;
+    }
+
+    .carousel-card.is-active {
+      background: linear-gradient(160deg, #2b2b36 0%, #191921 100%);
+      border-color: var(--accent);
+      box-shadow:
+        0 24px 54px rgba(0, 0, 0, 0.72),
+        0 0 28px rgba(255, 0, 0, 0.2);
+      cursor: pointer;
+      pointer-events: auto;
+    }
+
+    .carousel-card.is-active:hover {
+      box-shadow:
+        0 28px 60px rgba(0, 0, 0, 0.8),
+        0 0 36px rgba(255, 0, 0, 0.32);
+    }
+
+    .carousel-card .card-num {
+      font-size: clamp(13px, 1.5vw, 15px);
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .carousel-card.is-active .card-num {
+      color: #ff4d4d;
+    }
+
+    .carousel-card .card-title {
+      margin: 10px 0 0;
+      font-size: clamp(18px, 2.2vw, 24px);
+      font-weight: 700;
+      color: var(--txt);
+    }
+
+    /* Manuelle Rotations-Pfeile unter der Anzeige */
+    .carousel-controls {
+      margin-top: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 24px;
+    }
+
+    .carousel-arrow {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      background: var(--card);
+      border: 2px solid var(--line-gray);
+      color: var(--txt);
+      display: grid;
+      place-items: center;
+      transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+    }
+
+    .carousel-arrow:hover {
+      border-color: var(--accent);
+      background: #272732;
+      transform: scale(1.06);
+    }
+
+    .carousel-arrow:active {
+      transform: scale(0.94);
+    }
+
+    .carousel-arrow svg {
+      width: 26px;
+      height: 26px;
+      fill: currentColor;
+    }
+
+    /* ================= INHALTSLOSES POPUP ================= */
+    .popup-scrim {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.62);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease;
+      z-index: 200;
+    }
+
+    .popup-scrim.on {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .popup-modal {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: min(460px, 90vw);
+      min-height: 280px;
+      max-height: 82vh;
+      background: var(--surface);
+      border: 2px solid var(--accent);
+      border-radius: 24px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
+      display: flex;
+      flex-direction: column;
+      opacity: 0;
+      pointer-events: none;
+      transform: translate(-50%, -50%) scale(0.92);
+      transition: opacity 0.22s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 210;
+      overflow: hidden;
+    }
+
+    .popup-modal.on {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translate(-50%, -50%) scale(1);
+    }
+
+    .popup-header {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--line-subtle);
+    }
+
+    .popup-close {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      color: var(--muted);
+      display: grid;
+      place-items: center;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .popup-close:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--txt);
+    }
+
+    .popup-close svg {
+      width: 22px;
+      height: 22px;
+      fill: currentColor;
+    }
+
+    .popup-body {
+      flex: 1;
+      padding: 24px;
+      overflow-y: auto;
+    }
+
+    /* ================= ALLGEMEINE SEKTIONEN UNTER DEM KARUSSELL ================= */
+    .site-section {
+      width: 100%;
+      margin-top: clamp(48px, 7vh, 76px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .section-heading {
+      margin: 0 0 22px;
+      font-size: clamp(22px, 3vw, 30px);
+      font-weight: 800;
+      text-align: center;
+      letter-spacing: 0.02em;
+      color: var(--txt);
+    }
+
+    .section-heading::after {
+      content: "";
+      display: block;
+      width: 56px;
+      height: 3px;
+      background: var(--accent);
+      border-radius: 2px;
+      margin: 10px auto 0;
+    }
+
+    /* ================= PREISE UND LEISTUNG (FOTO-BANNER PLATZHALTER) ================= */
+    .photo-banner-slot {
+      position: relative;
+      width: 100%;
+      min-height: clamp(200px, 32vh, 340px);
+      border-radius: 22px;
+      background:
+        linear-gradient(135deg, rgba(255, 0, 0, 0.08) 0%, transparent 50%),
+        linear-gradient(160deg, #1d1d25 0%, #14141a 100%);
+      border: 2px dashed var(--line-gray);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 28px 20px;
+      gap: 10px;
+    }
+
+    .photo-banner-slot.has-media {
+      border-style: solid;
+      border-color: var(--line-subtle);
+      padding: 0;
+      min-height: 0;
+      height: auto;
+      aspect-ratio: 1020 / 280;
+    }
+
+    @media (max-width: 960px) {
+      .photo-banner-slot.has-media {
+        aspect-ratio: 720 / 240;
+      }
+    }
+
+    @media (max-width: 540px) {
+      .photo-banner-slot.has-media {
+        aspect-ratio: 350 / 200;
+      }
+    }
+
+    html[data-wb-preview-device="desktop"] .photo-banner-slot.has-media {
+      aspect-ratio: 1020 / 280;
+    }
+    html[data-wb-preview-device="tablet"] .photo-banner-slot.has-media {
+      aspect-ratio: 720 / 240;
+    }
+    html[data-wb-preview-device="mobile"] .photo-banner-slot.has-media {
+      aspect-ratio: 350 / 200;
+    }
+
+    .photo-banner-slot.has-media svg,
+    .photo-banner-slot.has-media b,
+    .photo-banner-slot.has-media small {
+      display: none;
+    }
+
+    .photo-banner-slot img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: 50% 50%;
+      display: none;
+      will-change: transform;
+    }
+
+    .photo-banner-slot img.has-src {
+      display: block;
+    }
+
+    .photo-banner-slot svg {
+      width: 44px;
+      height: 44px;
+      fill: var(--muted);
+      opacity: 0.7;
+    }
+
+    .photo-banner-slot b {
+      font-size: clamp(16px, 2vw, 20px);
+      font-weight: 700;
+      color: var(--txt);
+    }
+
+    .photo-banner-slot small {
+      max-width: 520px;
+      font-size: 13.5px;
+      line-height: 1.5;
+      color: var(--muted);
+    }
+
+    /* ================= WAS UNSERE KUNDEN SAGEN (3ER-ROTATIONS-KARUSSELL, 12 ITEMS) ================= */
+    .reviews-shell {
+      width: 100%;
+      --rev-gap: 18px;
+      --rev-visible: 3;
+    }
+
+    .reviews-viewport {
+      width: 100%;
+      overflow: hidden;
+      padding: 6px 2px 10px;
+    }
+
+    .reviews-track {
+      display: flex;
+      gap: var(--rev-gap);
+      will-change: transform;
+      transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .reviews-track.no-anim {
+      transition: none !important;
+    }
+
+    .review-card {
+      flex: 0 0 calc((100% - (var(--rev-visible) - 1) * var(--rev-gap)) / var(--rev-visible));
+      background: linear-gradient(160deg, #21212a 0%, #16161d 100%);
+      border: 1.5px solid var(--line-subtle);
+      border-radius: 20px;
+      padding: 22px 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+      min-height: 210px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.38);
+      transition: border-color 0.2s ease;
+    }
+
+    .review-card:hover {
+      border-color: var(--accent);
+    }
+
+    .review-stars {
+      color: #f5b942;
+      font-size: 16px;
+      letter-spacing: 2px;
+    }
+
+    .review-text {
+      margin: 0;
+      font-size: 14.5px;
+      line-height: 1.55;
+      color: #e6e6ee;
+      flex: 1;
+    }
+
+    .review-author {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 10px;
+      border-top: 1px solid var(--line-subtle);
+      font-size: 13px;
+    }
+
+    .review-author b {
+      color: var(--txt);
+      font-weight: 700;
+    }
+
+    .review-author span {
+      color: var(--muted);
+    }
+
+    .reviews-controls {
+      margin-top: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 24px;
+    }
+
+    /* ================= FOOTER-ÜBERSICHT (FITX / MCFIT STIL, DYNAMISCH ÜBER WEBTOOL FK) ================= */
+    .site-footer {
+      width: 100%;
+      margin-top: clamp(56px, 8vh, 88px);
+      background: #111116;
+      border-top: 2px solid var(--line-subtle);
+      color: var(--txt);
+    }
+
+    .footer-inner {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 52px 24px 28px;
+    }
+
+    .footer-grid {
+      display: grid;
+      grid-template-columns: minmax(220px, 1.25fr) repeat(3, minmax(0, 1fr));
+      gap: 36px 32px;
+      padding-bottom: 40px;
+    }
+
+    .footer-brand {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .footer-brand-name {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--txt);
+    }
+
+    .footer-brand-name span {
+      color: var(--accent);
+    }
+
+    .footer-brand p {
+      margin: 0;
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: var(--muted);
+      max-width: 260px;
+    }
+
+    .footer-socials {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 4px;
+    }
+
+    .footer-social-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      background: #1c1c24;
+      border: 1px solid var(--line-subtle);
+      color: var(--muted);
+      display: grid;
+      place-items: center;
+      text-decoration: none;
+      transition: border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+    }
+
+    .footer-social-btn:hover {
+      border-color: var(--accent);
+      color: var(--txt);
+      transform: translateY(-2px);
+    }
+
+    .footer-social-btn svg {
+      width: 18px;
+      height: 18px;
+      fill: currentColor;
+    }
+
+    .footer-webapp-cta {
+      margin-top: 6px;
+      align-self: flex-start;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 18px;
+      border-radius: 999px;
+      border: 1.5px solid var(--accent);
+      color: var(--txt);
+      font-size: 13.5px;
+      font-weight: 700;
+      text-decoration: none;
+      transition: background 0.15s ease, transform 0.12s ease;
+    }
+
+    .footer-webapp-cta:hover {
+      background: var(--accent);
+      transform: translateY(-1px);
+    }
+
+    .footer-dynamic-categories {
+      grid-column: span 3;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 28px 32px;
+      align-content: start;
+    }
+
+    .footer-dynamic-empty {
+      grid-column: 1 / -1;
+      border: 1.5px dashed var(--line-subtle);
+      border-radius: 16px;
+      padding: 28px 22px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 6px;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.015);
+    }
+
+    .footer-dynamic-empty b {
+      color: var(--txt);
+      font-size: 14.5px;
+      font-weight: 700;
+    }
+
+    .footer-dynamic-empty small {
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--muted);
+    }
+
+    .footer-dyn-col h3 {
+      margin: 0 0 12px 0;
+      font-size: 14px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--txt);
+    }
+
+    .footer-dyn-col ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .footer-dyn-col li {
+      font-size: 13.5px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .footer-bottom {
+      border-top: 1px solid var(--line-subtle);
+      padding-top: 22px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px 24px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .footer-legal {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px 20px;
+    }
+
+    .footer-legal a {
+      color: var(--muted);
+      text-decoration: none;
+      transition: color 0.15s ease;
+    }
+
+    .footer-legal a:hover {
+      color: var(--txt);
+    }
+
+    @media (max-width: 920px) {
+      .footer-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .footer-brand {
+        padding-bottom: 16px;
+        border-bottom: 1px solid var(--line-subtle);
+      }
+
+      .footer-dynamic-categories {
+        grid-column: auto;
+      }
+    }
+
+    @media (max-width: 860px) {
+      .reviews-shell {
+        --rev-visible: 2;
+      }
+    }
+
+    @media (max-width: 680px) {
+      .footer-inner {
+        padding: 36px 20px 24px;
+      }
+
+      .footer-grid {
+        gap: 20px;
+        padding-bottom: 24px;
+      }
+    }
+
+    /* ================= MENÜ-PANEL & ERSCHEINUNGSBILD-POPUP (1:1 WEBAPP DESIGN) ================= */
+    .panel {
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      width: min(420px, 88vw);
+      background: var(--sheet);
+      z-index: 215;
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+      padding: calc(env(safe-area-inset-top, 0px) + 20px) 24px 24px;
+      overflow-y: auto;
+    }
+
+    .panel.l {
+      left: 0;
+      transform: translateX(-105%);
+      border-right: 6px solid var(--accent);
+      border-radius: 0 28px 28px 0;
+    }
+
+    .panel.on {
+      transform: none;
+    }
+
+    .sheet {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: min(460px, 88vw, 86vh);
+      height: min(460px, 88vw, 86vh);
+      aspect-ratio: 1 / 1;
+      background: var(--sheet);
+      z-index: 220;
+      border: 2px solid var(--accent);
+      border-radius: 26px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      padding: 0;
+      opacity: 0;
+      pointer-events: none;
+      transform: translate(-50%, -50%) scale(0.92);
+      transition: opacity 0.22s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.65);
+    }
+
+    .sheet.on {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translate(-50%, -50%) scale(1);
+    }
+
+    .ph {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+    }
+
+    .ph h2 {
+      margin: 0;
+      font-weight: 600;
+      font-size: 24px;
+      color: var(--txt);
+    }
+
+    .ph.c h2 {
+      flex: 1;
+      text-align: center;
+      padding-left: 36px;
+    }
+
+    .sheet > .ph {
+      flex: none;
+      margin: 0;
+      padding: 18px 20px 14px;
+      border-bottom: 1px solid var(--line-subtle);
+      background: var(--sheet);
+    }
+
+    .sheet > .ph h2 {
+      font-size: 21px;
+    }
+
+    .sheet-body {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 14px 20px 22px;
+    }
+
+    .x {
+      width: 36px;
+      height: 36px;
+      display: grid;
+      place-items: center;
+      flex: none;
+    }
+
+    .x svg {
+      width: 30px;
+      height: 30px;
+      fill: #8a8a8f;
+    }
+
+    .li {
+      display: block;
+      width: 100%;
+      text-align: left;
+      padding: 18px 4px;
+      font-size: 20px;
+      color: var(--txt);
+      border-bottom: 1px solid var(--line-subtle);
+      transition: color 0.15s ease;
+    }
+
+    .li:hover {
+      color: var(--accent);
+    }
+
+    .menu-sec-label {
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin: 22px 0 6px;
+      padding: 0 4px;
+    }
+
+    .radio-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 16px 4px;
+      border-bottom: 1px solid var(--line-subtle);
+      font-size: 18px;
+      color: var(--txt);
+      cursor: pointer;
+    }
+
+    .radio-row input {
+      accent-color: var(--accent);
+      width: 20px;
+      height: 20px;
+    }
+
+    .btn-primary {
+      width: 100%;
+      background: var(--accent);
+      color: #ffffff;
+      border-radius: 30px;
+      padding: 14px 20px;
+      font-size: 17px;
+      font-weight: 700;
+      text-align: center;
+      transition: filter 0.15s ease, transform 0.1s ease;
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.08);
+    }
+
+    .btn-primary:active {
+      transform: scale(0.98);
+    }
+
+    @media (max-width: 560px) {
+      .banner-controls {
+        padding: 14px 14px;
+      }
+
+      .carousel-stage {
+        height: 310px;
+      }
+
+      .carousel-card {
+        width: 156px;
+      }
+
+      .reviews-shell {
+        --rev-visible: 1;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Fester oberer GIF-Banner mit grauer Trennlinie -->
+  <header class="top-banner" aria-label="GIF-Banner und Hauptnavigation">
+    <img class="gif-banner-media" id="gifBannerImg" alt="FitnessKind Banner">
+    <div class="gif-banner-placeholder" id="gifBannerPlaceholder">
+      <span>FitnessKind</span>
+      <small>GIF-Banner</small>
+    </div>
+
+    <div class="banner-controls">
+      <button type="button" class="burger-btn" id="siteBurgerBtn" aria-label="Menü">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/>
+        </svg>
+      </button>
+
+      <a href="webapp.html" class="webapp-login-switch" id="siteSwitchToWebApp" title="Zum WebApp-Login" aria-label="Zum WebApp-Login">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-3.33 0-8 1.67-8 4v2h16v-2c0-2.33-4.67-4-8-4z"/>
+        </svg>
+      </a>
+    </div>
+  </header>
+
+  <!-- Scrollbarer Bereich unter dem GIF-Banner -->
+  <div class="page-scroll" id="pageScroll">
+    <main class="page-content">
+      <section class="carousel-section" id="secHighlights" aria-label="Highlights">
+        <div class="carousel-stage" id="carouselStage"></div>
+
+        <div class="carousel-controls">
+          <button type="button" class="carousel-arrow" id="btnRotateLeft" aria-label="Nach links rotieren" title="Nach links rotieren">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/>
+            </svg>
+          </button>
+          <button type="button" class="carousel-arrow" id="btnRotateRight" aria-label="Nach rechts rotieren" title="Nach rechts rotieren">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M8.59 16.59 10 18l6-6-6-6-1.41 1.41L13.17 12z"/>
+            </svg>
+          </button>
+        </div>
+      </section>
+
+      <!-- 2. PREISE UND LEISTUNG (Platzhalter für Foto-Banner) -->
+      <section class="site-section" id="secPricing" aria-label="Preise und Leistung">
+        <h2 class="section-heading">Preise und Leistung</h2>
+        <div class="photo-banner-slot" id="pricingPhotoBanner">
+          <img id="pricingPhotoBannerImg" alt="Preise und Leistung Banner">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/>
+          </svg>
+          <b>Foto-Banner Platzhalter</b>
+          <small>Inhalt kann später über WebTool FK vom Hoster hochgeladen werden.</small>
+        </div>
+      </section>
+
+      <!-- 3. WAS UNSERE KUNDEN SAGEN (3 gleichzeitig sichtbar, 12 simulierte Items) -->
+      <section class="site-section" id="secReviews" aria-label="Was unsere Kunden sagen">
+        <h2 class="section-heading">Was unsere Kunden sagen</h2>
+        <div class="reviews-shell" id="reviewsShell">
+          <div class="reviews-viewport">
+            <div class="reviews-track" id="reviewsTrack"></div>
+          </div>
+          <div class="reviews-controls">
+            <button type="button" class="carousel-arrow" id="btnRevLeft" aria-label="Nach links rotieren" title="Nach links rotieren">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/>
+              </svg>
+            </button>
+            <button type="button" class="carousel-arrow" id="btnRevRight" aria-label="Nach rechts rotieren" title="Nach rechts rotieren">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M8.59 16.59 10 18l6-6-6-6-1.41 1.41L13.17 12z"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Dynamisch eingefügte HTML-Blöcke aus WebTool FK -->
+      <div id="webseiteCustomBlocks"></div>
+    </main>
+
+    <!-- 4. FOOTER-ÜBERSICHT (Kategorien werden später vom Hoster über WebTool FK gesteuert) -->
+    <footer class="site-footer" id="secOverview" aria-label="Übersicht und Fußbereich">
+      <div class="footer-inner">
+        <div class="footer-grid">
+          <div class="footer-brand">
+            <div class="footer-brand-name">Fitness<span>Kind</span></div>
+            <p>Modernes Training, starke Community und digitale Mitgliedschaft – alles an einem Ort.</p>
+            <div class="footer-socials" aria-label="Social Media">
+              <a href="#secOverview" class="footer-social-btn" aria-label="Instagram" title="Instagram">
+                <svg viewBox="0 0 24 24"><path d="M7.8 2h8.4C19.4 2 22 4.6 22 7.8v8.4a5.8 5.8 0 0 1-5.8 5.8H7.8C4.6 22 2 19.4 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2zm0 2A3.8 3.8 0 0 0 4 7.8v8.4A3.8 3.8 0 0 0 7.8 20h8.4a3.8 3.8 0 0 0 3.8-3.8V7.8A3.8 3.8 0 0 0 16.2 4H7.8zm4.2 3a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm5.25-2.5a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5z"/></svg>
+              </a>
+              <a href="#secOverview" class="footer-social-btn" aria-label="TikTok" title="TikTok">
+                <svg viewBox="0 0 24 24"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1v-3.5a6.37 6.37 0 0 0-.79-.05A6.34 6.34 0 0 0 3.15 15.3 6.34 6.34 0 0 0 9.49 21.6a6.34 6.34 0 0 0 6.33-6.34V8.81a8.26 8.26 0 0 0 4.77 1.52V6.88a4.85 4.85 0 0 1-1-.19z"/></svg>
+              </a>
+              <a href="#secOverview" class="footer-social-btn" aria-label="YouTube" title="YouTube">
+                <svg viewBox="0 0 24 24"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1c.5-1.9.5-5.8.5-5.8s0-3.9-.5-5.8zM9.6 15.6V8.4L15.8 12l-6.2 3.6z"/></svg>
+              </a>
+            </div>
+            <a href="webapp.html" class="footer-webapp-cta">Zur WebApp &rarr;</a>
+          </div>
+
+          <!-- Dynamische Kategorien-Fläche (gesteuert vom Hoster über WebTool FK) -->
+          <div class="footer-dynamic-categories" id="footerDynamicCategories">
+            <div class="footer-dynamic-empty">
+              <b>Kategorien-Übersicht (WebTool FK)</b>
+              <small>Die hier angezeigten Kategorien und Inhalte werden vom Hoster über das WebTool gesteuert.</small>
+            </div>
+          </div>
+        </div>
+
+        <div class="footer-bottom">
+          <span>&copy; 2026 FitnessKind</span>
+          <div class="footer-legal">
+            <a href="#secOverview">Impressum</a>
+            <a href="#secOverview">Datenschutz</a>
+            <a href="#secOverview">AGB</a>
+            <a href="#secOverview">Hausordnung</a>
+            <a href="#secOverview">Vertrag widerrufen</a>
+            <a href="#secOverview">Cookie-Einstellungen</a>
+          </div>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Scrim (mit Blur wie in WebApp) -->
+  <div class="popup-scrim" id="popupScrim"></div>
+
+  <!-- Seitenmenü (1:1 WebApp Menü-Design) -->
+  <aside class="panel l" id="siteMenuPanel" aria-label="Menü">
+    <div class="ph c">
+      <h2>Menü</h2>
+      <button type="button" class="x" data-close aria-label="Schließen">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+        </svg>
+      </button>
+    </div>
+    <button type="button" class="li" id="menuOpenAppearance">Erscheinungsbild</button>
+    <div class="menu-sec-label">Inhalte</div>
+    <button type="button" class="li" data-nav-target="secHighlights">Highlights</button>
+    <button type="button" class="li" data-nav-target="secPricing">Preise und Leistung</button>
+    <button type="button" class="li" data-nav-target="secReviews">Was unsere Kunden sagen</button>
+    <button type="button" class="li" style="border:0" data-nav-target="secOverview">Übersicht</button>
+  </aside>
+
+  <!-- Erscheinungsbild PopUp (1:1 WebApp PopUp mit verschwommenem Hintergrund) -->
+  <div class="sheet" id="s-appearance" aria-label="Erscheinungsbild" role="dialog" aria-modal="true">
+    <div class="ph">
+      <h2>Erscheinungsbild</h2>
+      <button type="button" class="x" data-close aria-label="Schließen">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+        </svg>
+      </button>
+    </div>
+    <div class="sheet-body">
+      <label class="radio-row"><input type="radio" name="themeMode" value="light"><span>Hell (Licht-Modus)</span></label>
+      <label class="radio-row"><input type="radio" name="themeMode" value="dark"><span>Dunkel (Schatten-Modus)</span></label>
+      <label class="radio-row" style="border:0"><input type="radio" name="themeMode" value="system"><span>Systemstandard</span></label>
+      <button type="button" class="btn-primary" id="btnSaveTheme" style="margin-top:18px">Speichern</button>
+    </div>
+  </div>
+
+  <!-- Inhaltsloses PopUp für das groß präsentierte Item -->
+  <div class="popup-modal" id="itemPopup" role="dialog" aria-modal="true" aria-label="Details">
+    <div class="popup-header">
+      <button type="button" class="popup-close" id="btnClosePopup" data-close aria-label="Schließen">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+        </svg>
+      </button>
+    </div>
+    <div class="popup-body" id="itemPopupBody"></div>
+  </div>
+
+  <script>
+    const CAROUSEL_ITEMS = [
+      { id: 1, label: "Item 01" },
+      { id: 2, label: "Item 02" },
+      { id: 3, label: "Item 03" },
+      { id: 4, label: "Item 04" },
+      { id: 5, label: "Item 05" }
+    ];
+
+    const stage = document.getElementById("carouselStage");
+    const btnLeft = document.getElementById("btnRotateLeft");
+    const btnRight = document.getElementById("btnRotateRight");
+    const popupScrim = document.getElementById("popupScrim");
+    const itemPopup = document.getElementById("itemPopup");
+    const btnClosePopup = document.getElementById("btnClosePopup");
+
+    const count = CAROUSEL_ITEMS.length;
+    let activeIndex = 0;
+    let autoTimer = null;
+    let popupOpen = false;
+
+    const cardEls = CAROUSEL_ITEMS.map((item, idx) => {
+      const el = document.createElement("button");
+      el.type = "button";
+      el.className = "carousel-card";
+      el.dataset.index = String(idx);
+      el.innerHTML =
+        "<span class='card-num'>0" + item.id + "</span>" +
+        "<div class='card-title'>" + item.label + "</div>";
+      el.addEventListener("click", () => {
+        if (idx === activeIndex) {
+          openItemPopup();
+        }
+      });
+      stage.appendChild(el);
+      return el;
+    });
+
+    function layoutCarousel() {
+      const stageW = stage.clientWidth || window.innerWidth;
+      const radiusX = Math.max(120, Math.min(stageW * 0.3, 330));
+
+      cardEls.forEach((el, i) => {
+        let diff = (i - activeIndex) % count;
+        if (diff > count / 2) diff -= count;
+        if (diff < -count / 2) diff += count;
+
+        const theta = (diff / count) * Math.PI * 2;
+        const x = Math.sin(theta) * radiusX;
+        const depth = (Math.cos(theta) + 1) / 2; // 1 = vorne, 0 = hinten
+        const scale = 0.56 + 0.44 * depth;
+        const y = (1 - depth) * -16;
+        const opacity = 0.34 + 0.66 * depth;
+        const brightness = 0.48 + 0.52 * depth;
+        const zIndex = Math.round(depth * 100);
+        const isActive = diff === 0;
+
+        el.classList.toggle("is-active", isActive);
+        el.tabIndex = isActive ? 0 : -1;
+        el.style.zIndex = String(zIndex);
+        el.style.opacity = opacity.toFixed(3);
+        el.style.filter = "brightness(" + brightness.toFixed(2) + ")";
+        el.style.transform =
+          "translate3d(" + x.toFixed(1) + "px, " + y.toFixed(1) + "px, 0) scale(" + scale.toFixed(3) + ")";
+      });
+    }
+
+    // Im Kreis nach links rotieren (vorderes Item wandert nach links, rechtes kommt nach vorne)
+    function rotateLeft() {
+      activeIndex = (activeIndex + 1) % count;
+      layoutCarousel();
+    }
+
+    function rotateRight() {
+      activeIndex = (activeIndex - 1 + count) % count;
+      layoutCarousel();
+    }
+
+    function startAutoRotate() {
+      stopAutoRotate();
+      if (popupOpen) return;
+      autoTimer = setInterval(rotateLeft, 3400);
+    }
+
+    function stopAutoRotate() {
+      if (autoTimer) {
+        clearInterval(autoTimer);
+        autoTimer = null;
+      }
+    }
+
+    function openItemPopup() {
+      openOverlayEl(itemPopup);
+    }
+
+    btnLeft.addEventListener("click", () => {
+      rotateLeft();
+      startAutoRotate();
+    });
+
+    btnRight.addEventListener("click", () => {
+      rotateRight();
+      startAutoRotate();
+    });
+
+    window.addEventListener("resize", layoutCarousel);
+
+    layoutCarousel();
+    startAutoRotate();
+
+    // ================= WAS UNSERE KUNDEN SAGEN (12 SIMULIERTE ITEMS, 3 GLEICHZEITIG) =================
+    const CUSTOMER_REVIEWS = [
+      { id: 1, name: "Lukas M.", studio: "Bergheim", stars: 5, text: "Top Geräte, super Atmosphäre und das Team ist immer hilfsbereit. Ich trainiere hier seit über einem Jahr!" },
+      { id: 2, name: "Sarah K.", studio: "Euskirchen", stars: 5, text: "Besonders die App-Anbindung und die Trainingspläne motivieren mich jede Woche aufs Neue." },
+      { id: 3, name: "Jonas B.", studio: "Koblenz", stars: 5, text: "Saubere Umkleiden, moderne Ausstattung und faire Preise – genau das, was ich gesucht habe." },
+      { id: 4, name: "Miriam S.", studio: "Bendorf", stars: 5, text: "Das Kursangebot und die Community-Challenges machen riesigen Spaß. Klare Empfehlung!" },
+      { id: 5, name: "Timo W.", studio: "Lohmar", stars: 4, text: "Sehr gutes Preis-Leistungs-Verhältnis und entspannte Leute. Auch abends findet man gut freie Geräte." },
+      { id: 6, name: "Elena R.", studio: "Groß-Gerau", stars: 5, text: "Mein Probetraining hat mich sofort überzeugt. Die Trainer nehmen sich wirklich Zeit." },
+      { id: 7, name: "Daniel H.", studio: "Mülheim-Kärlich", stars: 5, text: "Geniale Freihantel-Area und perfekte Öffnungszeiten für Schichtarbeiter." },
+      { id: 8, name: "Nadine P.", studio: "Bergheim", stars: 5, text: "Ich liebe die Live-Auslastungsanzeige in der App – so kann ich mein Training optimal planen." },
+      { id: 9, name: "Kevin T.", studio: "Euskirchen", stars: 5, text: "Starkes Gesamtpaket: modernes Studio, freundliches Personal und alles digital verwaltbar." },
+      { id: 10, name: "Laura F.", studio: "Koblenz", stars: 4, text: "Super sauber und hell gestaltet. Man fühlt sich hier vom ersten Tag an willkommen." },
+      { id: 11, name: "Patrick G.", studio: "Lohmar", stars: 5, text: "Dank der Trainingspläne habe ich endlich wieder Struktur und sichtbare Fortschritte erzielt." },
+      { id: 12, name: "Hannah D.", studio: "Bendorf", stars: 5, text: "Beste Entscheidung dieses Jahr! Tolle Community und absolut transparente Verträge." }
+    ];
+
+    const reviewsShell = document.getElementById("reviewsShell");
+    const reviewsTrack = document.getElementById("reviewsTrack");
+    const btnRevLeft = document.getElementById("btnRevLeft");
+    const btnRevRight = document.getElementById("btnRevRight");
+
+    const REV_TOTAL = CUSTOMER_REVIEWS.length;
+    const REV_CLONES = 3; // 3 Klone vorn + 3 Klone hinten für saubere endlose Links- & Rechts-Rotation
+    let revIndex = 0; // 0 .. REV_TOTAL-1 (tatsächlicher Track-Slot = revIndex + REV_CLONES)
+    let revTimer = null;
+    let revHovered = false;
+
+    function createReviewCard(r) {
+      const card = document.createElement("article");
+      card.className = "review-card";
+      const starsStr = "★".repeat(r.stars) + "☆".repeat(5 - r.stars);
+      card.innerHTML =
+        "<div class='review-stars' aria-label='" + r.stars + " von 5 Sternen'>" + starsStr + "</div>" +
+        "<p class='review-text'>„" + r.text + "“</p>" +
+        "<div class='review-author'><b>" + r.name + "</b><span>FitnessKing " + r.studio + "</span></div>";
+      return card;
+    }
+
+    // Symmetrische Klone vorn (letzte 3) und hinten (erste 3)
+    const revItemsWithClones = CUSTOMER_REVIEWS.slice(-REV_CLONES)
+      .concat(CUSTOMER_REVIEWS)
+      .concat(CUSTOMER_REVIEWS.slice(0, REV_CLONES));
+    revItemsWithClones.forEach(r => {
+      reviewsTrack.appendChild(createReviewCard(r));
+    });
+
+    function updateReviewsPosition(withAnim) {
+      const firstCard = reviewsTrack.querySelector(".review-card");
+      if (!firstCard) return;
+      const style = getComputedStyle(reviewsTrack);
+      const gap = parseFloat(style.columnGap || style.gap || "18") || 18;
+      const stepPx = firstCard.getBoundingClientRect().width + gap;
+      const trackPos = revIndex + REV_CLONES;
+
+      reviewsTrack.classList.toggle("no-anim", !withAnim);
+      reviewsTrack.style.transform = "translate3d(" + (-trackPos * stepPx).toFixed(2) + "px, 0, 0)";
+    }
+
+    function normalizeRevIndexIfOutOfBounds() {
+      if (revIndex >= REV_TOTAL) {
+        revIndex = ((revIndex % REV_TOTAL) + REV_TOTAL) % REV_TOTAL;
+        updateReviewsPosition(false);
+        void reviewsTrack.offsetWidth;
+      } else if (revIndex < 0) {
+        revIndex = ((revIndex % REV_TOTAL) + REV_TOTAL) % REV_TOTAL;
+        updateReviewsPosition(false);
+        void reviewsTrack.offsetWidth;
+      }
+    }
+
+    // Pfeil links: Items bewegen sich strikt nach LINKS (←)
+    function rotateReviewsLeft() {
+      if (revIndex >= REV_TOTAL) normalizeRevIndexIfOutOfBounds();
+      revIndex += 1;
+      updateReviewsPosition(true);
+    }
+
+    // Pfeil rechts: Items bewegen sich strikt nach RECHTS (→)
+    function rotateReviewsRight() {
+      if (revIndex <= 0) {
+        if (revIndex < 0) normalizeRevIndexIfOutOfBounds();
+        if (revIndex === 0) {
+          revIndex = REV_TOTAL;
+          updateReviewsPosition(false);
+          void reviewsTrack.offsetWidth;
+        }
+      }
+      revIndex -= 1;
+      updateReviewsPosition(true);
+    }
+
+    reviewsTrack.addEventListener("transitionend", e => {
+      if (e.target !== reviewsTrack || e.propertyName !== "transform") return;
+      normalizeRevIndexIfOutOfBounds();
+    });
+
+    function startReviewsAuto() {
+      stopReviewsAuto();
+      if (revHovered) return;
+      revTimer = setInterval(rotateReviewsLeft, 3600);
+    }
+
+    function stopReviewsAuto() {
+      if (revTimer) {
+        clearInterval(revTimer);
+        revTimer = null;
+      }
+    }
+
+    btnRevLeft.addEventListener("click", () => {
+      rotateReviewsLeft();
+      startReviewsAuto();
+    });
+
+    btnRevRight.addEventListener("click", () => {
+      rotateReviewsRight();
+      startReviewsAuto();
+    });
+
+    reviewsShell.addEventListener("mouseenter", () => {
+      revHovered = true;
+      stopReviewsAuto();
+    });
+    reviewsShell.addEventListener("mouseleave", () => {
+      revHovered = false;
+      startReviewsAuto();
+    });
+    window.addEventListener("resize", () => updateReviewsPosition(false));
+
+    updateReviewsPosition(false);
+    startReviewsAuto();
+
+    // ================= MENÜ, ERSCHEINUNGSBILD & SEKTION-NAVIGATION (1:1 WEBAPP) =================
+    const siteBurgerBtn = document.getElementById("siteBurgerBtn");
+    const siteMenuPanel = document.getElementById("siteMenuPanel");
+    const appearanceSheet = document.getElementById("s-appearance");
+    const pageScroll = document.getElementById("pageScroll");
+
+    function closeAllOverlays() {
+      popupOpen = false;
+      siteMenuPanel.classList.remove("on");
+      appearanceSheet.classList.remove("on");
+      itemPopup.classList.remove("on");
+      popupScrim.classList.remove("on");
+      startAutoRotate();
+    }
+
+    function openOverlayEl(el) {
+      siteMenuPanel.classList.remove("on");
+      appearanceSheet.classList.remove("on");
+      itemPopup.classList.remove("on");
+      if (!el) return;
+      popupOpen = true;
+      stopAutoRotate();
+      el.classList.add("on");
+      popupScrim.classList.add("on");
+    }
+
+    siteBurgerBtn.addEventListener("click", () => openOverlayEl(siteMenuPanel));
+    document.getElementById("menuOpenAppearance").addEventListener("click", () => openOverlayEl(appearanceSheet));
+    popupScrim.addEventListener("click", closeAllOverlays);
+    document.querySelectorAll("[data-close]").forEach(btn => {
+      btn.addEventListener("click", closeAllOverlays);
+    });
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape" && popupScrim.classList.contains("on")) closeAllOverlays();
+    });
+
+    // Direkte Navigation zu jedem Webseiten-Inhalt
+    document.querySelectorAll("[data-nav-target]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const targetId = btn.dataset.navTarget;
+        const targetEl = document.getElementById(targetId);
+        closeAllOverlays();
+        if (!targetEl || !pageScroll) return;
+        const scrollRect = pageScroll.getBoundingClientRect();
+        const targetRect = targetEl.getBoundingClientRect();
+        const top = pageScroll.scrollTop + (targetRect.top - scrollRect.top) - 20;
+        pageScroll.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+      });
+    });
+
+    // Erscheinungsbild (Hell / Dunkel / Systemstandard – synchron mit WebApp über fk_webapp_theme)
+    function applyTheme(mode) {
+      localStorage.setItem("fk_webapp_theme", mode);
+      const prefersLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
+      document.documentElement.classList.toggle("light", mode === "light" || (mode === "system" && prefersLight));
+      document.querySelectorAll('input[name="themeMode"]').forEach(r => {
+        r.checked = (r.value === mode);
+      });
+    }
+    applyTheme(localStorage.getItem("fk_webapp_theme") || "dark");
+    document.getElementById("btnSaveTheme").addEventListener("click", () => {
+      const sel = document.querySelector('input[name="themeMode"]:checked');
+      applyTheme(sel ? sel.value : "dark");
+      closeAllOverlays();
+    });
+
+    // Dynamische Inhalte aus WebTool FK laden (Fallback, falls webseite-edit-bridge.js noch keine Live-Edits hat)
+    function applyWebToolWebseiteContent() {
+      try {
+        if (localStorage.getItem("fk_webseite_live_edits")) return;
+      } catch (_) {}
+      let cfg = null;
+      try {
+        const raw = localStorage.getItem("fk_webseite_content");
+        if (raw) cfg = JSON.parse(raw);
+      } catch (_) {}
+
+      const bannerSlot = document.getElementById("pricingPhotoBanner");
+      const bannerImg = document.getElementById("pricingPhotoBannerImg");
+      if (bannerImg) {
+        let url = cfg && cfg.pricingBannerUrl ? String(cfg.pricingBannerUrl).trim() : "";
+        if (url.startsWith("ls://")) {
+          try { url = localStorage.getItem(url.slice(5)) || ""; } catch (_) { url = ""; }
+        } else if (url.startsWith("idb://")) {
+          url = "";
+        }
+        if (url) {
+          bannerImg.src = url;
+          bannerImg.classList.add("has-src");
+          if (bannerSlot) bannerSlot.classList.add("has-media");
+        } else {
+          bannerImg.removeAttribute("src");
+          bannerImg.classList.remove("has-src");
+          if (bannerSlot) bannerSlot.classList.remove("has-media");
+        }
+      }
+
+      const footerWrap = document.getElementById("footerDynamicCategories");
+      if (footerWrap) {
+        const cats = (cfg && Array.isArray(cfg.footerCategories))
+          ? cfg.footerCategories.filter(c => c && String(c.title || "").trim())
+          : [];
+        if (cats.length > 0) {
+          footerWrap.innerHTML = "";
+          cats.forEach(c => {
+            const col = document.createElement("div");
+            col.className = "footer-dyn-col";
+            const h3 = document.createElement("h3");
+            h3.textContent = String(c.title).trim();
+            col.appendChild(h3);
+            const ul = document.createElement("ul");
+            (Array.isArray(c.items) ? c.items : []).forEach(it => {
+              const li = document.createElement("li");
+              li.textContent = String(it).trim();
+              if (li.textContent) ul.appendChild(li);
+            });
+            col.appendChild(ul);
+            footerWrap.appendChild(col);
+          });
+        }
+      }
+    }
+    applyWebToolWebseiteContent();
+    window.addEventListener("storage", (e) => {
+      if (e.key === "fk_webseite_content") applyWebToolWebseiteContent();
+    });
+  </script>
+  <!-- Firebase SDKs & FitnessKind Cloud Bridge für Live-Sync aus dem WebTool auf allen Geräten -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-storage-compat.js"></script>
+  <script src="cloud-config.local.js"></script>
+  <script src="cloud-sync.js"></script>
+  <script src="webseite-edit-bridge.js"></script>
+</body>
+</html>

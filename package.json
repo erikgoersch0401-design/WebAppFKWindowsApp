@@ -1,0 +1,46 @@
+{
+  "name": "fitnesskind-webapp-windows",
+  "version": "1.0.0",
+  "productName": "FitnessKind App",
+  "description": "Eigenstaendige native Windows-Desktop-Anwendung fuer die FitnessKind Mitglieder-WebApp & Webseite",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "sync-web": "node scripts/sync-from-webtool.js",
+    "prestart": "node scripts/sync-from-webtool.js",
+    "start": "electron .",
+    "build:win": "node scripts/sync-from-webtool.js && electron-builder --win"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "de.fitnesskind.webapp.desktop",
+    "productName": "FitnessKind App",
+    "asar": true,
+    "files": [
+      "main.js",
+      "preload.js",
+      "package.json",
+      "renderer/**/*",
+      "!renderer/cloud-config.local.js"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "artifactName": "FitnessKind-App-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "FitnessKind App"
+    }
+  }
+}
