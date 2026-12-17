@@ -10,8 +10,8 @@
     "sync-web": "node scripts/sync-from-webtool.js",
     "prestart": "node scripts/sync-from-webtool.js",
     "start": "electron .",
-    "build:win": "node scripts/sync-from-webtool.js && electron-builder --win nsis",
-    "build:portable": "node scripts/sync-from-webtool.js && electron-builder --win portable"
+    "build:win": "node scripts/sync-from-webtool.js && electron-builder --win nsis --publish never",
+    "build:portable": "node scripts/sync-from-webtool.js && electron-builder --win portable --publish never"
   },
   "devDependencies": {
     "electron": "^33.2.0",
