@@ -14,6 +14,7 @@ const WEBAPP_FILES = [
   "webseite.html",
   "style.css",
   "cloud-sync.js",
+  "unified-bot.js",
   "webapp-experience.js",
   "webapp-studios-map.js",
   "webseite-edit-bridge.js",

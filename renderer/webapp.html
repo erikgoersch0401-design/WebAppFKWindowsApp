@@ -4064,10 +4064,11 @@ Hier findest du Informationen zu deinem Studio – also genau dem Standort, an d
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-storage-compat.js"></script>
 <script src="cloud-config.local.js"></script>
-<script src="cloud-sync.js?v=20261217w"></script>
+<script src="cloud-sync.js?v=20261217x"></script>
+<script src="unified-bot.js?v=20261217x"></script>
 <script src="emoji-catalog.js?v=20261216a"></script>
 <script src="webapp-experience.js?v=20261217u"></script>
-<script src="webapp-studios-map.js?v=20261217w"></script>
+<script src="webapp-studios-map.js?v=20261217x"></script>
 
 <script>
 // ================= STAMMDATEN (aus FitnessKindV6) =================
@@ -10680,6 +10681,121 @@ function updateChatPrivacyState() {
   privNote.classList.toggle("hidden", isFriend);
 }
 
+let activeServiceSurveysUnsub = null;
+function mountKundenserviceBotAndSurveysBar(chat) {
+  if (typeof activeServiceSurveysUnsub === "function") {
+    try { activeServiceSurveysUnsub(); } catch (_) {}
+    activeServiceSurveysUnsub = null;
+  }
+  const existing = document.getElementById("waServiceBotBar");
+  if (existing) existing.remove();
+  if (!chat || chat.type === "group") return;
+  const targetSave = String((chat.targetUser && chat.targetUser.save_username) || "").toLowerCase();
+  const isServiceChat = chat.targetUid === "kundenservice" || targetSave === "kundenservice" || targetSave === "fitnessking";
+  if (!isServiceChat) return;
+
+  const chatPage = document.getElementById("p-chat-room");
+  const msgList = document.getElementById("chatRoomMsgs");
+  if (!chatPage || !msgList || !msgList.parentNode) return;
+
+  const bar = document.createElement("div");
+  bar.id = "waServiceBotBar";
+  bar.style.cssText = "padding:8px 10px;border-bottom:1px solid rgba(255,255,255,.12);background:rgba(17,24,39,.92);color:#f9fafb;font-size:12px;";
+  bar.innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+      <strong>FitnessKind Service-Bot (automatisch) &amp; Umfragen</strong>
+      <span style="font-size:10.5px;opacity:.75;">Stand: 17.12.2026 19:30 MEZ</span>
+    </div>
+    <div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;">
+      <button type="button" data-wa-bot-q="Menü" style="flex:0 0 auto;padding:4px 9px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);color:#fff;font-size:11.5px;cursor:pointer;">Menü</button>
+      <button type="button" data-wa-bot-q="Öffnungszeiten" style="flex:0 0 auto;padding:4px 9px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);color:#fff;font-size:11.5px;cursor:pointer;">Öffnungszeiten</button>
+      <button type="button" data-wa-bot-q="Kurse" style="flex:0 0 auto;padding:4px 9px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);color:#fff;font-size:11.5px;cursor:pointer;">Kurse</button>
+      <button type="button" data-wa-bot-q="Preise" style="flex:0 0 auto;padding:4px 9px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);color:#fff;font-size:11.5px;cursor:pointer;">Preise</button>
+      <button type="button" data-wa-bot-q="Trainingsplan-Beratung" style="flex:0 0 auto;padding:4px 9px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);color:#fff;font-size:11.5px;cursor:pointer;">Beratung</button>
+      <button type="button" data-wa-bot-q="Ticket-Status" style="flex:0 0 auto;padding:4px 9px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);color:#fff;font-size:11.5px;cursor:pointer;">Ticket-Status</button>
+      <button type="button" data-wa-bot-q="Mitarbeiter" style="flex:0 0 auto;padding:4px 9px;border-radius:999px;border:1px solid #dc2626;background:rgba(220,38,38,.2);color:#fff;font-size:11.5px;cursor:pointer;">Mitarbeiter</button>
+    </div>
+    <div id="waServiceBotReply" style="display:none;margin-top:6px;padding:8px 10px;border-radius:8px;background:rgba(255,255,255,.08);white-space:pre-wrap;line-height:1.45;"></div>
+    <div id="waServiceSurveysBox" style="margin-top:6px;max-height:200px;overflow-y:auto;"></div>
+  `;
+  msgList.parentNode.insertBefore(bar, msgList);
+
+  let latestSurveys = [];
+  const replyEl = bar.querySelector("#waServiceBotReply");
+  const survBox = bar.querySelector("#waServiceSurveysBox");
+
+  bar.querySelectorAll("[data-wa-bot-q]").forEach(btn => {
+    btn.onclick = async () => {
+      const q = btn.getAttribute("data-wa-bot-q") || "Menü";
+      if (!window.FKUnifiedBot) return;
+      try {
+        const res = await window.FKUnifiedBot.processIncomingMessage({
+          medium: "chat",
+          customerUid: currentUser ? currentUser.uid : "",
+          customerName: currentUser ? (currentUser.view_username || currentUser.save_username) : "Mitglied",
+          text: q,
+          studios: typeof STUDIOS_DATA !== "undefined" ? STUDIOS_DATA : [],
+          courses: typeof COURSES_DATA !== "undefined" ? COURSES_DATA : [],
+          memberships: typeof PLANS_DATA !== "undefined" ? PLANS_DATA : [],
+          surveys: latestSurveys
+        });
+        if (replyEl) {
+          replyEl.style.display = "block";
+          replyEl.textContent = res.replyText || "Deine Anfrage wurde an das Kundenservice-Team übergeben.";
+        }
+      } catch (err) {
+        if (replyEl) {
+          replyEl.style.display = "block";
+          replyEl.textContent = "Service-Bot Hinweis: " + ((err && err.message) || err);
+        }
+      }
+    };
+  });
+
+  if (cloudConnected && window.FKCloud && typeof window.FKCloud.subscribeBotSurveys === "function" && window.FKUnifiedBot) {
+    activeServiceSurveysUnsub = window.FKCloud.subscribeBotSurveys(
+      (list, meta) => {
+        if (!survBox || !survBox.isConnected) return;
+        latestSurveys = (Array.isArray(list) ? list : []).filter(s => s && s.status === "active" && (!s.expiresAt || Date.now() <= Number(s.expiresAt)));
+        if (!latestSurveys.length) {
+          survBox.innerHTML = "";
+          return;
+        }
+        const uid = currentUser ? (currentUser.uid || currentUser.save_username) : "guest";
+        survBox.innerHTML = latestSurveys.slice(0, 2).map(s =>
+          window.FKUnifiedBot.renderSurveyBarChartHtml(s, {
+            isAdmin: false,
+            interactive: !!(currentUser && !currentUser.isGuest),
+            voterUid: uid,
+            syncedAt: meta && meta.syncedAt
+          })
+        ).join("");
+        survBox.querySelectorAll("[data-survey-vote]").forEach(vBtn => {
+          vBtn.onclick = async () => {
+            try {
+              await window.FKCloud.castBotSurveyVote({
+                surveyId: vBtn.getAttribute("data-survey-vote"),
+                voterUid: uid,
+                voterName: currentUser ? (currentUser.view_username || currentUser.save_username) : "Mitglied",
+                optionId: vBtn.getAttribute("data-option-id"),
+                medium: "app"
+              });
+              showToast("Deine Stimme wurde gespeichert.");
+            } catch (err) {
+              showToast((err && err.message) || "Abstimmung fehlgeschlagen.");
+            }
+          };
+        });
+      },
+      err => {
+        if (survBox && survBox.isConnected) {
+          survBox.innerHTML = "<div style='color:#fca5a5;font-size:11.5px;'>Umfragen-Listener-Fehler: " + escHtml((err && err.message) || err) + "</div>";
+        }
+      }
+    );
+  }
+}
+
 function openChatRoom(chat) {
   cleanupChatRoomListeners();
   activeChatObj = chat;
@@ -10700,6 +10816,7 @@ function openChatRoom(chat) {
   }
 
   updateChatPrivacyState();
+  mountKundenserviceBotAndSurveysBar(chat);
 
   document.getElementById("chatRoomUserHdr").onclick = () => {
     if (chat.type === "direct" && chat.targetUser) openOtherUserProfile(chat.targetUser);

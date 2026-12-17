@@ -587,6 +587,12 @@
       chipNote: String(data.chipNote || ""),
       chipUpdatedAt: Number(data.chipUpdatedAt || 0),
       chipUpdatedBy: String(data.chipUpdatedBy || ""),
+      sepaStatus: String(data.sepaStatus || "nicht_eingerichtet"),
+      sepaIbanLast4: String(data.sepaIbanLast4 || ""),
+      sepaMandateRef: String(data.sepaMandateRef || ""),
+      telegramChatId: String(data.telegramChatId || ""),
+      telegramLinkCode: String(data.telegramLinkCode || ""),
+      whatsappPhone: String(data.whatsappPhone || ""),
       webtoolBookings: Array.isArray(data.webtoolBookings) ? data.webtoolBookings : null,
       webtoolPayments: Array.isArray(data.webtoolPayments) ? data.webtoolPayments : null,
       isBlocked: !!data.isBlocked,
@@ -10006,6 +10012,1008 @@
           snap => {
             const list = snap.docs.map(doc => Object.assign({ id: doc.id }, doc.data() || {}));
             onUpdate(list, { source: "Cloud (access_checkin_events)", syncedAt: Date.now() });
+          },
+          err => { if (typeof onError === "function") onError(err); }
+        );
+      return trackUnsub(unsub);
+    },
+
+    // =========================================================================
+    // AUFGABE 1–4: EINHEITLICHES TICKET MANAGEMENT, WHATSAPP/TELEGRAM, BOT & UMFRAGEN
+    // =========================================================================
+
+    maskSecretValue(raw) {
+      const s = String(raw == null ? "" : raw).trim();
+      if (!s) return "—";
+      if (s.length <= 4) return "••••";
+      return "••••••••" + s.slice(-4);
+    },
+
+    maskIban(raw) {
+      const clean = String(raw == null ? "" : raw).replace(/\s+/g, "").toUpperCase();
+      if (!clean) return "—";
+      const last4 = clean.slice(-4);
+      const prefix = clean.slice(0, 2);
+      return `${prefix}•• •••• •••• •••• ${last4}`;
+    },
+
+    normalizePhoneDigits(raw) {
+      return String(raw == null ? "" : raw).replace(/[^0-9]/g, "");
+    },
+
+    hasFinanceRight(actor) {
+      if (!actor) return false;
+      const role = String(actor.role || "").toLowerCase();
+      if (role === "studio_admin" || role === "admin" || actor.isAdmin === true) return true;
+      return !!(actor.permissions && actor.permissions.finanzen === true);
+    },
+
+    assertNoRawCardData(obj) {
+      if (obj && (obj.cvv || obj.cvc || obj.cardNumber || obj.pan)) {
+        throw new Error("Sicherheitsregel verletzt: Keine Roh-Kartendaten oder CVV auf FitnessKind-Servern zulässig.");
+      }
+      const jsonStr = JSON.stringify(obj || {});
+      if (/\b(?:\d[ -]*?){13,19}\b/.test(jsonStr)) {
+        // Ignore IBAN-prefixed strings (compact or space-grouped) and epoch-ms timestamps
+        const cleaned = jsonStr
+          .replace(/[A-Z]{2}\d{2}(?:[\s-]?[A-Z0-9]){10,30}/gi, "")
+          .replace(/\b1[6-9]\d{11}\b/g, "");
+        if (/\b(?:\d[ -]*?){13,19}\b/.test(cleaned)) {
+          throw new Error("Sicherheitsregel verletzt: Vollständige Kartennummern dürfen niemals gespeichert werden (nur Anbieter-Token / Hosted Checkout).");
+        }
+      }
+    },
+
+    generateReadableTicketNumber(nowMs) {
+      const d = new Date(Number(nowMs || Date.now()));
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      const rand = Math.floor(1000 + Math.random() * 9000);
+      return `FK-TK-${y}${m}${day}-${rand}`;
+    },
+
+    async findCustomerForChannel(opts) {
+      if (!init()) return null;
+      const o = opts || {};
+      const medium = String(o.medium || "chat").toLowerCase();
+      if (o.customerUid) {
+        const snap = await db.collection("users").doc(String(o.customerUid)).get().catch(() => null);
+        if (snap && snap.exists) return mapFirestoreUser(snap.id, snap.data());
+      }
+      const allSnap = await db.collection("users").get().catch(() => null);
+      if (!allSnap) return null;
+      const users = allSnap.docs.map(d => mapFirestoreUser(d.id, d.data())).filter(Boolean);
+
+      if (medium === "email" && o.senderAddress) {
+        const needle = String(o.senderAddress).trim().toLowerCase();
+        const found = users.find(u => String(u.email || "").trim().toLowerCase() === needle);
+        if (found) return found;
+      }
+      if (medium === "whatsapp" && o.senderPhone) {
+        const needle = this.normalizePhoneDigits(o.senderPhone);
+        const tail = needle.slice(-9);
+        if (tail.length >= 6) {
+          const found = users.find(u => {
+            const p1 = this.normalizePhoneDigits(u.whatsappPhone || "");
+            const p2 = this.normalizePhoneDigits(u.phoneMobile || "");
+            const p3 = this.normalizePhoneDigits(u.phoneLandline || "");
+            return (p1 && p1.endsWith(tail)) || (p2 && p2.endsWith(tail)) || (p3 && p3.endsWith(tail));
+          });
+          if (found) return found;
+        }
+      }
+      if (medium === "telegram") {
+        const tgId = String(o.telegramId || "").trim();
+        if (tgId) {
+          const found = users.find(u => String(u.telegramChatId || "").trim() === tgId);
+          if (found) return found;
+        }
+        const text = String(o.text || "").trim();
+        const codeMatch = /\bFK-TG-[A-Z0-9]{6}\b/i.exec(text);
+        if (codeMatch) {
+          const code = codeMatch[0].toUpperCase();
+          const found = users.find(u => String(u.telegramLinkCode || "").toUpperCase() === code);
+          if (found && tgId) {
+            await db.collection("users").doc(found.docId || found.uid).set({
+              telegramChatId: tgId,
+              telegramLinkedAt: Date.now()
+            }, { merge: true }).catch(() => {});
+            found.telegramChatId = tgId;
+          }
+          if (found) return found;
+        }
+      }
+      return null;
+    },
+
+    async routeIncomingTicketMessage(opts) {
+      if (!init()) throw new Error(lastError || "Cloud nicht verfügbar");
+      const o = opts || {};
+      const nowMs = Number(o.timestamp || Date.now());
+      const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+      const medium = ["email", "chat", "whatsapp", "telegram"].includes(String(o.medium || "").toLowerCase())
+        ? String(o.medium).toLowerCase()
+        : "chat";
+      const category = String(o.category || "Allgemein").trim() || "Allgemein";
+      const text = String(o.text || "").trim();
+      const matchedCustomer = await this.findCustomerForChannel(o);
+      const customerUid = matchedCustomer ? String(matchedCustomer.uid || matchedCustomer.docId) : String(o.customerUid || "");
+      const customerName = matchedCustomer
+        ? ([matchedCustomer.firstName, matchedCustomer.lastName].filter(Boolean).join(" ").trim() || matchedCustomer.view_username || matchedCustomer.save_username)
+        : (String(o.customerName || o.senderAddress || o.senderPhone || o.telegramId || "Unbekannter Kontakt").trim());
+      const senderKey = customerUid
+        || (medium === "email" ? String(o.senderAddress || "").trim().toLowerCase() : "")
+        || (medium === "whatsapp" ? this.normalizePhoneDigits(o.senderPhone || "") : "")
+        || (medium === "telegram" ? String(o.telegramId || "").trim() : "")
+        || customerName.toLowerCase();
+
+      // Bestehende Tickets desselben Kunden laden (eine Quelle der Wahrheit: support_tickets)
+      const snap = await db.collection("support_tickets").get().catch(() => ({ docs: [] }));
+      const allTickets = (snap.docs || []).map(d => Object.assign({ id: d.id }, d.data() || {}));
+      const sameCustomerTickets = allTickets.filter(t => {
+        if (t.archived) return false;
+        if (customerUid && String(t.customerUid || "") === customerUid) return true;
+        if (senderKey && String(t.senderKey || "") === senderKey) return true;
+        return false;
+      });
+      const sameCategoryTickets = sameCustomerTickets
+        .filter(t => String(t.category || "Allgemein").toLowerCase() === category.toLowerCase())
+        .sort((a, b) => Number(b.updatedAt || b.lastActivityAt || 0) - Number(a.updatedAt || a.lastActivityAt || 0));
+
+      const isClosedStatus = st => {
+        const s = String(st || "offen").toLowerCase();
+        return s === "erledigt" || s === "closed" || s === "geschlossen";
+      };
+
+      const openMatch = sameCategoryTickets.find(t => !isClosedStatus(t.status));
+      const recentClosedMatch = !openMatch
+        ? sameCategoryTickets.find(t => {
+            const closedAt = Number(t.closedAt || t.updatedAt || t.lastActivityAt || 0);
+            return isClosedStatus(t.status) && closedAt > 0 && (nowMs - closedAt) <= SEVEN_DAYS_MS;
+          })
+        : null;
+
+      let targetTicketId = "";
+      let action = "created";
+      let ticketData = null;
+
+      if (openMatch) {
+        targetTicketId = openMatch.id;
+        action = "appended";
+        ticketData = Object.assign({}, openMatch, {
+          lastMessage: text || (o.mediaName ? `[Anhang: ${o.mediaName}]` : ""),
+          lastMedium: medium,
+          lastActivityAt: nowMs,
+          updatedAt: nowMs,
+          unreadCount: Number(openMatch.unreadCount || 0) + 1
+        });
+        await db.collection("support_tickets").doc(targetTicketId).set({
+          lastMessage: ticketData.lastMessage,
+          lastMedium: medium,
+          lastActivityAt: nowMs,
+          updatedAt: nowMs,
+          unreadCount: ticketData.unreadCount
+        }, { merge: true });
+      } else if (recentClosedMatch) {
+        targetTicketId = recentClosedMatch.id;
+        action = "reopened_within_7d";
+        ticketData = Object.assign({}, recentClosedMatch, {
+          status: "offen",
+          reopenedAt: nowMs,
+          reopenReason: "Neue Nachricht innerhalb von 7 Tagen in gleicher Kategorie",
+          lastMessage: text || (o.mediaName ? `[Anhang: ${o.mediaName}]` : ""),
+          lastMedium: medium,
+          lastActivityAt: nowMs,
+          updatedAt: nowMs,
+          unreadCount: Number(recentClosedMatch.unreadCount || 0) + 1
+        });
+        await db.collection("support_tickets").doc(targetTicketId).set({
+          status: "offen",
+          reopenedAt: nowMs,
+          reopenReason: ticketData.reopenReason,
+          lastMessage: ticketData.lastMessage,
+          lastMedium: medium,
+          lastActivityAt: nowMs,
+          updatedAt: nowMs,
+          unreadCount: ticketData.unreadCount
+        }, { merge: true });
+      } else {
+        const ticketNumber = this.generateReadableTicketNumber(nowMs);
+        const relatedIds = sameCustomerTickets.map(t => t.ticketNumber || t.id).slice(0, 10);
+        ticketData = {
+          ticketNumber,
+          customerUid,
+          customerName,
+          contactUnknown: !matchedCustomer,
+          senderKey,
+          senderAddress: String(o.senderAddress || (matchedCustomer && matchedCustomer.email) || ""),
+          senderPhone: String(o.senderPhone || (matchedCustomer && (matchedCustomer.whatsappPhone || matchedCustomer.phoneMobile)) || ""),
+          telegramId: String(o.telegramId || (matchedCustomer && matchedCustomer.telegramChatId) || ""),
+          medium,
+          lastMedium: medium,
+          category,
+          subject: String(o.subject || `${category} (${medium.toUpperCase()})`).trim(),
+          status: "offen",
+          assignedToUid: "",
+          assignedToName: "",
+          assignedAt: 0,
+          botPaused: false,
+          archived: false,
+          relatedTicketIds: relatedIds,
+          lastMessage: text || (o.mediaName ? `[Anhang: ${o.mediaName}]` : ""),
+          unreadCount: 1,
+          createdAt: nowMs,
+          updatedAt: nowMs,
+          lastActivityAt: nowMs,
+          closedAt: 0
+        };
+        const ref = await db.collection("support_tickets").add(ticketData);
+        targetTicketId = ref.id;
+        ticketData.id = targetTicketId;
+        action = "created";
+      }
+
+      const msgPayload = {
+        timestamp: nowMs,
+        medium,
+        senderRole: String(o.senderRole || "customer"),
+        senderName: o.senderRole === "bot" ? "FitnessKind Service-Bot (automatisch)" : (o.staffName || customerName),
+        staffName: String(o.staffName || ""),
+        text,
+        mediaUrl: String(o.mediaUrl || ""),
+        mediaType: String(o.mediaType || ""),
+        mediaName: String(o.mediaName || ""),
+        internalOnly: false,
+        deliveryStatus: o.senderRole === "customer" ? "empfangen" : String(o.deliveryStatus || "gesendet"),
+        deliveryError: String(o.deliveryError || ""),
+        externalMessageId: String(o.externalMessageId || "")
+      };
+      const msgRef = await db.collection("support_tickets").doc(targetTicketId).collection("messages").add(msgPayload);
+
+      return {
+        ok: true,
+        action,
+        ticketId: targetTicketId,
+        ticket: Object.assign({ id: targetTicketId }, ticketData),
+        message: Object.assign({ id: msgRef.id }, msgPayload)
+      };
+    },
+
+    subscribeUnifiedTickets(onUpdate, onError, limitCount = 200) {
+      if (!init()) {
+        if (typeof onError === "function") onError(new Error("Cloud nicht initialisiert"));
+        return () => {};
+      }
+      const unsub = db.collection("support_tickets")
+        .orderBy("lastActivityAt", "desc")
+        .limit(limitCount)
+        .onSnapshot(
+          snap => {
+            const list = snap.docs.map(doc => {
+              const d = doc.data() || {};
+              const med = String(d.medium || d.channel || (d.source === "email" ? "email" : "chat")).toLowerCase();
+              return Object.assign({
+                id: doc.id,
+                ticketNumber: d.ticketNumber || ("FK-TK-" + doc.id.slice(0, 8).toUpperCase()),
+                medium: ["email", "chat", "whatsapp", "telegram"].includes(med) ? med : "chat",
+                category: d.category || "Allgemein",
+                status: d.status || "offen",
+                customerName: d.customerName || d.senderName || d.senderAddress || "Unbekannter Kontakt",
+                customerUid: d.customerUid || "",
+                assignedToName: d.assignedToName || d.assignedAdminName || "",
+                assignedAt: Number(d.assignedAt || 0),
+                botPaused: !!d.botPaused,
+                archived: !!d.archived,
+                unreadCount: Number(d.unreadCount || 0),
+                relatedTicketIds: Array.isArray(d.relatedTicketIds) ? d.relatedTicketIds : [],
+                createdAt: Number(d.createdAt || d.lastActivityAt || 0),
+                updatedAt: Number(d.updatedAt || d.lastActivityAt || 0),
+                lastActivityAt: Number(d.lastActivityAt || d.updatedAt || d.createdAt || 0)
+              }, d, { id: doc.id });
+            });
+            onUpdate(list, { source: "Cloud (support_tickets)", syncedAt: Date.now() });
+          },
+          err => { if (typeof onError === "function") onError(err); }
+        );
+      return trackUnsub(unsub);
+    },
+
+    subscribeUnifiedTicketMessages(ticketId, onUpdate, onError) {
+      if (!init() || !ticketId) {
+        if (typeof onError === "function") onError(new Error("Ticket-ID oder Cloud fehlt"));
+        return () => {};
+      }
+      const unsub = db.collection("support_tickets").doc(String(ticketId))
+        .collection("messages")
+        .orderBy("timestamp", "asc")
+        .onSnapshot(
+          snap => {
+            const list = snap.docs.map(doc => Object.assign({ id: doc.id }, doc.data() || {}));
+            onUpdate(list, { source: `Cloud (support_tickets/${ticketId}/messages)`, syncedAt: Date.now() });
+          },
+          err => { if (typeof onError === "function") onError(err); }
+        );
+      return trackUnsub(unsub);
+    },
+
+    async sendUnifiedTicketReply(opts) {
+      if (!init()) throw new Error(lastError || "Cloud nicht verfügbar");
+      const o = opts || {};
+      const ticketId = String(o.ticketId || "").trim();
+      if (!ticketId) throw new Error("Ticket-ID fehlt.");
+      const nowMs = Date.now();
+      const isInternalNote = !!o.isInternalNote;
+      const senderRole = isInternalNote ? "internal_note" : String(o.senderRole || "staff");
+      const staffName = String(o.staffName || "Mitarbeiter").trim();
+
+      const tRef = db.collection("support_tickets").doc(ticketId);
+      const tSnap = await tRef.get().catch(() => null);
+      const tData = (tSnap && tSnap.exists) ? (tSnap.data() || {}) : {};
+      const medium = String(o.medium || tData.lastMedium || tData.medium || "chat").toLowerCase();
+
+      let deliveryStatus = isInternalNote ? "intern" : String(o.deliveryStatus || "gesendet");
+      let deliveryError = String(o.deliveryError || "");
+
+      // Bei externen Kanaelen ehrlich pruefen, ob Live-Anbindung eingerichtet ist
+      if (!isInternalNote && (medium === "whatsapp" || medium === "telegram") && !o.deliveryStatus) {
+        const connSnap = await db.collection("webtool_channel_connections").doc(medium).get().catch(() => null);
+        const conn = (connSnap && connSnap.exists) ? (connSnap.data() || {}) : null;
+        if (!conn || !conn.connected) {
+          deliveryStatus = "fehlgeschlagen";
+          deliveryError = `${medium === "whatsapp" ? "WhatsApp Business" : "Telegram Bot"} noch nicht live verbunden – bitte im Verbindungs-Tool einrichten und erneut senden.`;
+        } else {
+          deliveryStatus = "gesendet";
+        }
+      }
+
+      const msgPayload = {
+        timestamp: nowMs,
+        medium: isInternalNote ? "intern" : medium,
+        senderRole,
+        senderName: senderRole === "bot" ? "FitnessKind Service-Bot (automatisch)" : staffName,
+        staffName: senderRole === "bot" ? "" : staffName,
+        text: String(o.text || "").trim(),
+        mediaUrl: String(o.mediaUrl || ""),
+        mediaType: String(o.mediaType || ""),
+        mediaName: String(o.mediaName || ""),
+        internalOnly: isInternalNote,
+        deliveryStatus,
+        deliveryError
+      };
+      const msgRef = await tRef.collection("messages").add(msgPayload);
+
+      const ticketPatch = { updatedAt: nowMs, lastActivityAt: nowMs };
+      if (!isInternalNote) {
+        ticketPatch.lastMessage = msgPayload.text || (msgPayload.mediaName ? `[Anhang: ${msgPayload.mediaName}]` : "");
+        ticketPatch.lastMedium = medium;
+        ticketPatch.unreadCount = 0;
+        if (senderRole === "staff") {
+          ticketPatch.botPaused = true;
+          ticketPatch.status = o.nextStatus || "wartet_auf_kunde";
+        }
+      }
+      await tRef.set(ticketPatch, { merge: true });
+      return Object.assign({ id: msgRef.id }, msgPayload);
+    },
+
+    async claimUnifiedTicket(ticketId, actor) {
+      if (!init() || !ticketId) throw new Error("Ticket-ID oder Cloud fehlt.");
+      const nowMs = Date.now();
+      const staffName = String((actor && actor.staffName) || "Mitarbeiter").trim();
+      const staffUid = String((actor && actor.staffUid) || "").trim();
+      await db.collection("support_tickets").doc(String(ticketId)).set({
+        assignedToUid: staffUid,
+        assignedToName: staffName,
+        assignedAt: nowMs,
+        status: "in_bearbeitung",
+        botPaused: true,
+        updatedAt: nowMs
+      }, { merge: true });
+      await db.collection("support_tickets").doc(String(ticketId)).collection("messages").add({
+        timestamp: nowMs,
+        medium: "intern",
+        senderRole: "system",
+        senderName: "System",
+        staffName,
+        text: `${staffName} hat dieses Ticket übernommen. Automatischer Bot wurde in diesem Ticket pausiert.`,
+        internalOnly: true,
+        deliveryStatus: "intern"
+      });
+      return { ok: true, assignedToName: staffName, assignedAt: nowMs, botPaused: true };
+    },
+
+    async setTicketBotPaused(ticketId, paused, actorName) {
+      if (!init() || !ticketId) throw new Error("Ticket-ID oder Cloud fehlt.");
+      const nowMs = Date.now();
+      await db.collection("support_tickets").doc(String(ticketId)).set({
+        botPaused: !!paused,
+        updatedAt: nowMs
+      }, { merge: true });
+      await db.collection("support_tickets").doc(String(ticketId)).collection("messages").add({
+        timestamp: nowMs,
+        medium: "intern",
+        senderRole: "system",
+        senderName: "System",
+        staffName: String(actorName || "Mitarbeiter"),
+        text: paused
+          ? `Bot durch ${actorName || "Mitarbeiter"} pausiert.`
+          : `Bot durch ${actorName || "Mitarbeiter"} für dieses Ticket wieder freigegeben.`,
+        internalOnly: true,
+        deliveryStatus: "intern"
+      });
+      return { ok: true, botPaused: !!paused };
+    },
+
+    async updateUnifiedTicketFields(ticketId, patch) {
+      if (!init() || !ticketId) throw new Error("Ticket-ID oder Cloud fehlt.");
+      const p = Object.assign({}, patch || {}, { updatedAt: Date.now() });
+      if (p.status === "erledigt" && !p.closedAt) p.closedAt = Date.now();
+      await db.collection("support_tickets").doc(String(ticketId)).set(p, { merge: true });
+      return { ok: true, patch: p };
+    },
+
+    async deleteUnifiedTicket(ticketId) {
+      if (!init() || !ticketId) throw new Error("Ticket-ID oder Cloud fehlt.");
+      const tRef = db.collection("support_tickets").doc(String(ticketId));
+      const msgs = await tRef.collection("messages").get().catch(() => ({ docs: [] }));
+      for (const m of (msgs.docs || [])) {
+        await tRef.collection("messages").doc(m.id).delete().catch(() => {});
+      }
+      await tRef.delete();
+      return { ok: true };
+    },
+
+    async linkTicketToCustomer(ticketId, customerDocId) {
+      if (!init() || !ticketId || !customerDocId) throw new Error("Ticket-ID oder Kunden-ID fehlt.");
+      const cSnap = await db.collection("users").doc(String(customerDocId)).get();
+      if (!cSnap.exists) throw new Error("Kundenkonto nicht gefunden.");
+      const cust = mapFirestoreUser(cSnap.id, cSnap.data());
+      const fullName = [cust.firstName, cust.lastName].filter(Boolean).join(" ").trim() || cust.view_username || cust.save_username;
+      const tRef = db.collection("support_tickets").doc(String(ticketId));
+      const tSnap = await tRef.get();
+      const tData = tSnap.exists ? (tSnap.data() || {}) : {};
+      await tRef.set({
+        customerUid: String(cust.uid || cust.docId),
+        customerName: fullName,
+        contactUnknown: false,
+        updatedAt: Date.now()
+      }, { merge: true });
+      const userPatch = {};
+      if (tData.telegramId && !cust.telegramChatId) userPatch.telegramChatId = String(tData.telegramId);
+      if (tData.senderPhone && !cust.whatsappPhone) userPatch.whatsappPhone = String(tData.senderPhone);
+      if (Object.keys(userPatch).length) {
+        await db.collection("users").doc(String(customerDocId)).set(userPatch, { merge: true });
+      }
+      return { ok: true, customerUid: String(cust.uid || cust.docId), customerName: fullName };
+    },
+
+    // --- Channel Connections (WhatsApp Business API & Telegram Bot API) ---
+    subscribeChannelConnections(onUpdate, onError) {
+      if (!init()) {
+        if (typeof onError === "function") onError(new Error("Cloud nicht initialisiert"));
+        return () => {};
+      }
+      const unsub = db.collection("webtool_channel_connections").onSnapshot(
+        snap => {
+          const map = {};
+          snap.docs.forEach(doc => { map[doc.id] = Object.assign({ id: doc.id }, doc.data() || {}); });
+          onUpdate(map, { source: "Cloud (webtool_channel_connections)", syncedAt: Date.now() });
+        },
+        err => { if (typeof onError === "function") onError(err); }
+      );
+      return trackUnsub(unsub);
+    },
+
+    async saveChannelConnection(channelId, cfg) {
+      if (!init()) throw new Error(lastError || "Cloud nicht verfügbar");
+      const id = String(channelId || "").toLowerCase();
+      if (!["whatsapp", "telegram"].includes(id)) throw new Error("Unbekannter Kanal.");
+      const c = cfg || {};
+      const nowMs = Date.now();
+      const payload = Object.assign({}, c, {
+        channelId: id,
+        updatedAt: nowMs
+      });
+      // Niemals ungeschützte Roh-Tokens in Firestore oder Logs speichern; nur maskierte Vorschau + Konfigurationsstatus!
+      if (payload.accessToken) {
+        payload.accessTokenMasked = this.maskSecretValue(payload.accessToken);
+        payload.hasAccessTokenConfigured = true;
+      }
+      if (payload.botToken) {
+        payload.botTokenMasked = this.maskSecretValue(payload.botToken);
+        payload.hasBotTokenConfigured = true;
+      }
+      if (payload.webhookSecret) {
+        payload.webhookSecretMasked = this.maskSecretValue(payload.webhookSecret);
+        payload.hasWebhookSecretConfigured = true;
+      }
+      delete payload.accessToken;
+      delete payload.botToken;
+      delete payload.webhookSecret;
+      delete payload.apiKey;
+      delete payload.secretKey;
+      await db.collection("webtool_channel_connections").doc(id).set(payload, { merge: true });
+      return Object.assign({ id }, payload);
+    },
+
+    async disconnectChannelConnection(channelId) {
+      if (!init()) throw new Error(lastError || "Cloud nicht verfügbar");
+      const id = String(channelId || "").toLowerCase();
+      await db.collection("webtool_channel_connections").doc(id).set({
+        connected: false,
+        status: "offline",
+        accessToken: "",
+        accessTokenMasked: "—",
+        botToken: "",
+        botTokenMasked: "—",
+        lastError: "Verbindung durch Admin getrennt",
+        updatedAt: Date.now()
+      }, { merge: true });
+      return { ok: true };
+    },
+
+    async generateTelegramLinkCode(customerDocId) {
+      if (!init() || !customerDocId) throw new Error("Kunden-ID oder Cloud fehlt.");
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let rnd = "";
+      for (let i = 0; i < 6; i++) rnd += chars[Math.floor(Math.random() * chars.length)];
+      const code = `FK-TG-${rnd}`;
+      await db.collection("users").doc(String(customerDocId)).set({
+        telegramLinkCode: code,
+        telegramLinkCodeCreatedAt: Date.now()
+      }, { merge: true });
+      return { ok: true, code };
+    },
+
+    // --- Unified Bot Config & Freigabe-Entwürfe ---
+    subscribeUnifiedBotConfig(onUpdate, onError) {
+      if (!init()) {
+        if (typeof onError === "function") onError(new Error("Cloud nicht initialisiert"));
+        return () => {};
+      }
+      const unsub = db.collection("webtool_config").doc("unified_bot").onSnapshot(
+        snap => {
+          onUpdate(snap.exists ? (snap.data() || {}) : {}, { source: "Cloud (webtool_config/unified_bot)", syncedAt: Date.now() });
+        },
+        err => { if (typeof onError === "function") onError(err); }
+      );
+      return trackUnsub(unsub);
+    },
+
+    async saveUnifiedBotConfig(cfg) {
+      if (!init()) throw new Error(lastError || "Cloud nicht verfügbar");
+      const payload = Object.assign({}, cfg || {}, { updatedAt: Date.now() });
+      await db.collection("webtool_config").doc("unified_bot").set(payload, { merge: true });
+      return payload;
+    },
+
+    async queueBotDraftForApproval(draft) {
+      if (!init()) throw new Error(lastError || "Cloud nicht verfügbar");
+      const d = draft || {};
+      const payload = {
+        ticketId: String(d.ticketId || ""),
+        ticketNumber: String(d.ticketNumber || ""),
+        medium: String(d.medium || "email"),
+        customerName: String(d.customerName || "Kunde"),
+        category: String(d.category || "Allgemein"),
+        incomingText: String(d.incomingText || ""),
+        suggestedReply: String(d.suggestedReply || ""),
+        reason: String(d.reason || "Freigabe vor Versand erforderlich"),
+        status: "pending",
+        createdAt: Date.now(),
+        resolvedAt: 0,
+        resolvedBy: ""
+      };
+      const ref = await db.collection("bot_approval_drafts").add(payload);
+      return Object.assign({ id: ref.id }, payload);
+    },
+
+    subscribeBotDrafts(onUpdate, onError) {
+      if (!init()) {
+        if (typeof onError === "function") onError(new Error("Cloud nicht initialisiert"));
+        return () => {};
+      }
+      const unsub = db.collection("bot_approval_drafts")
+        .orderBy("createdAt", "desc")
+        .limit(100)
+        .onSnapshot(
+          snap => {
+            const list = snap.docs.map(doc => Object.assign({ id: doc.id }, doc.data() || {}));
+            onUpdate(list, { source: "Cloud (bot_approval_drafts)", syncedAt: Date.now() });
+          },
+          err => { if (typeof onError === "function") onError(err); }
+        );
+      return trackUnsub(unsub);
+    },
+
+    async resolveBotDraft(draftId, decision, actorName, editedReply) {
+      if (!init() || !draftId) throw new Error("Entwurfs-ID oder Cloud fehlt.");
+      const ref = db.collection("bot_approval_drafts").doc(String(draftId));
+      const snap = await ref.get();
+      if (!snap.exists) throw new Error("Entwurf nicht gefunden.");
+      const d = snap.data() || {};
+      const finalText = String(editedReply || d.suggestedReply || "").trim();
+      const nowMs = Date.now();
+      if (decision === "approved" && d.ticketId && finalText) {
+        await this.sendUnifiedTicketReply({
+          ticketId: d.ticketId,
+          text: finalText,
+          medium: d.medium || "email",
+          senderRole: "staff",
+          staffName: String(actorName || "Mitarbeiter")
+        });
+      }
+      await ref.set({
+        status: decision === "approved" ? "approved" : "rejected",
+        finalReply: finalText,
+        resolvedAt: nowMs,
+        resolvedBy: String(actorName || "Mitarbeiter")
+      }, { merge: true });
+      return { ok: true, status: decision === "approved" ? "approved" : "rejected" };
+    },
+
+    // --- Bot-Umfragen (Surveys / Polls) ---
+    async createBotSurvey(payload) {
+      if (!init()) throw new Error(lastError || "Cloud nicht verfügbar");
+      const p = payload || {};
+      const question = String(p.question || "").trim();
+      if (!question) throw new Error("Bitte eine Umfrage-Frage eingeben.");
+      const rawOpts = Array.isArray(p.options) ? p.options : [];
+      const cleanOpts = rawOpts
+        .map((opt, idx) => {
+          const label = typeof opt === "string" ? opt.trim() : String((opt && opt.label) || "").trim();
+          return label ? { id: `opt_${idx + 1}`, label } : null;
+        })
+        .filter(Boolean);
+      if (cleanOpts.length < 2) throw new Error("Mindestens 2 Antwort-Optionen erforderlich.");
+      const nowMs = Date.now();
+      const docData = {
+        question,
+        options: cleanOpts,
+        targetAudience: String(p.targetAudience || "alle"),
+        anonymous: !!p.anonymous,
+        showResultsToParticipants: p.showResultsToParticipants !== false,
+        allowVoteChange: p.allowVoteChange !== false,
+        channels: Array.isArray(p.channels) && p.channels.length ? p.channels : ["app", "whatsapp", "telegram"],
+        status: "active",
+        expiresAt: Number(p.expiresAt || (nowMs + 7 * 24 * 60 * 60 * 1000)),
+        createdAt: nowMs,
+        createdBy: String(p.createdBy || "Admin"),
+        votesByUser: {}
+      };
+      const ref = await db.collection("bot_surveys").add(docData);
+      return Object.assign({ id: ref.id }, docData);
+    },
+
+    subscribeBotSurveys(onUpdate, onError) {
+      if (!init()) {
+        if (typeof onError === "function") onError(new Error("Cloud nicht initialisiert"));
+        return () => {};
+      }
+      const unsub = db.collection("bot_surveys")
+        .orderBy("createdAt", "desc")
+        .limit(80)
+        .onSnapshot(
+          snap => {
+            const list = snap.docs.map(doc => Object.assign({ id: doc.id }, doc.data() || {}));
+            onUpdate(list, { source: "Cloud (bot_surveys)", syncedAt: Date.now() });
+          },
+          err => { if (typeof onError === "function") onError(err); }
+        );
+      return trackUnsub(unsub);
+    },
+
+    async castBotSurveyVote(opts) {
+      if (!init()) throw new Error(lastError || "Cloud nicht verfügbar");
+      const o = opts || {};
+      const surveyId = String(o.surveyId || "").trim();
+      const voterUid = String(o.voterUid || "").trim();
+      const optionId = String(o.optionId || "").trim();
+      if (!surveyId || !voterUid || !optionId) throw new Error("Umfrage-ID, Nutzer-ID und Option erforderlich.");
+
+      const ref = db.collection("bot_surveys").doc(surveyId);
+      const snap = await ref.get();
+      if (!snap.exists) throw new Error("Umfrage nicht gefunden.");
+      const s = snap.data() || {};
+      const nowMs = Date.now();
+      if (s.status !== "active" || (s.expiresAt && nowMs > Number(s.expiresAt))) {
+        throw new Error("Diese Umfrage ist bereits beendet.");
+      }
+      const validOpt = (Array.isArray(s.options) ? s.options : []).some(x => x.id === optionId);
+      if (!validOpt) throw new Error("Ungültige Antwort-Option.");
+
+      const votes = Object.assign({}, s.votesByUser || {});
+      if (votes[voterUid] && !s.allowVoteChange) {
+        throw new Error("Stimme wurde bereits abgegeben – Änderung ist bei dieser Umfrage gesperrt.");
+      }
+      votes[voterUid] = {
+        optionId,
+        medium: String(o.medium || "app"),
+        voterName: s.anonymous ? "Anonym" : String(o.voterName || voterUid),
+        votedAt: nowMs
+      };
+      await ref.set({ votesByUser: votes, updatedAt: nowMs }, { merge: true });
+      return { ok: true, surveyId, votesByUser: votes };
+    },
+
+    async closeBotSurvey(surveyId, actorName) {
+      if (!init() || !surveyId) throw new Error("Umfrage-ID fehlt.");
+      await db.collection("bot_surveys").doc(String(surveyId)).set({
+        status: "closed",
+        closedAt: Date.now(),
+        closedBy: String(actorName || "Admin")
+      }, { merge: true });
+      return { ok: true };
+    },
+
+    // =========================================================================
+    // AUFGABE 5: BEZAHLUNG, SEPA-SCHUTZDOKUMENT, ANBIETER & AUDIT-LOG
+    // =========================================================================
+
+    subscribePaymentProviders(onUpdate, onError) {
+      if (!init()) {
+        if (typeof onError === "function") onError(new Error("Cloud nicht initialisiert"));
+        return () => {};
+      }
+      const unsub = db.collection("payment_providers").onSnapshot(
+        snap => {
+          const map = {};
+          snap.docs.forEach(doc => { map[doc.id] = Object.assign({ id: doc.id }, doc.data() || {}); });
+          onUpdate(map, { source: "Cloud (payment_providers)", syncedAt: Date.now() });
+        },
+        err => { if (typeof onError === "function") onError(err); }
+      );
+      return trackUnsub(unsub);
+    },
+
+    async savePaymentProviderConfig(providerId, cfg, actor) {
+      if (!this.hasFinanceRight(actor)) {
+        throw new Error("Zugriff verweigert: Nur Admins mit Finanzen-Recht dürfen Zahlungsanbieter verwalten.");
+      }
+      if (!init()) throw new Error(lastError || "Cloud nicht verfügbar");
+      const id = String(providerId || "").trim().toLowerCase();
+      if (!id) throw new Error("Anbieter-ID fehlt.");
+      this.assertNoRawCardData(cfg);
+      const nowMs = Date.now();
+      const actorName = String((actor && (actor.view_username || actor.firstName)) || "Admin");
+      const payload = {
+        providerId: id,
+        label: String((cfg && cfg.label) || id),
+        enabled: !!(cfg && cfg.enabled),
+        mode: (cfg && cfg.mode === "live") ? "live" : "test",
+        publicKeyMasked: this.maskSecretValue(cfg && cfg.publicKey),
+        secretKeyMasked: this.maskSecretValue(cfg && cfg.secretKey),
+        webhookSecretMasked: this.maskSecretValue(cfg && cfg.webhookSecret),
+        hasSecretConfigured: !!(cfg && (cfg.secretKey || cfg.hasSecretConfigured)),
+        webhookUrl: String((cfg && cfg.webhookUrl) || "").trim(),
+        creditorId: String((cfg && cfg.creditorId) || "").trim(),
+        accountNote: String((cfg && cfg.accountNote) || "").trim(),
+        status: (cfg && cfg.status) || ((cfg && cfg.hasSecretConfigured) ? "bereit_einrichtung_pruefen" : "nicht_verbunden"),
+        lastCheckedAt: Number((cfg && cfg.lastCheckedAt) || nowMs),
+        lastError: String((cfg && cfg.lastError) || ""),
+        updatedAt: nowMs,
+        updatedBy: actorName
+      };
+      await db.collection("payment_providers").doc(id).set(payload, { merge: true });
+      await db.collection("payment_audit_log").add({
+        timestamp: nowMs,
+        action: "provider_config_saved",
+        providerId: id,
+        actorName,
+        details: `Anbieter ${payload.label} (${payload.mode}) aktualisiert · Status: ${payload.status}`
+      });
+      return payload;
+    },
+
+    async getCustomerSepaMandate(customerUid, actor) {
+      if (!this.hasFinanceRight(actor)) {
+        throw new Error("Zugriff verweigert: SEPA-Mandate sind nur für Admins mit Finanzen-Recht sichtbar.");
+      }
+      if (!init() || !customerUid) return null;
+      const snap = await db.collection("payment_sepa_mandates").doc(String(customerUid)).get();
+      if (!snap.exists) return null;
+      const d = snap.data() || {};
+      return Object.assign({ id: snap.id }, d, {
+        ibanMasked: d.ibanMasked || this.maskIban(d.iban || ""),
+        ibanLast4: d.ibanLast4 || String(d.iban || "").slice(-4)
+      });
+    },
+
+    async saveCustomerSepaMandate(customerUid, mandate, actor) {
+      if (!this.hasFinanceRight(actor)) {
+        throw new Error("Zugriff verweigert: Nur Admins mit Finanzen-Recht dürfen SEPA-Mandate speichern.");
+      }
+      if (!init() || !customerUid) throw new Error("Kunden-ID oder Cloud fehlt.");
+      this.assertNoRawCardData(mandate);
+      const m = mandate || {};
+      const cleanIban = String(m.iban || "").replace(/\s+/g, "").toUpperCase();
+      if (cleanIban && !/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(cleanIban)) {
+        throw new Error("Ungültiges IBAN-Format (z. B. DE89370400440532013000).");
+      }
+      const nowMs = Date.now();
+      const actorName = String((actor && (actor.view_username || actor.firstName)) || "Admin");
+      const last4 = cleanIban ? cleanIban.slice(-4) : String(m.ibanLast4 || "");
+      const masked = cleanIban ? this.maskIban(cleanIban) : (m.ibanMasked || "—");
+      const status = String(m.status || (cleanIban ? "aktiv" : "nicht_eingerichtet"));
+      const mandateRef = String(m.mandateRef || `FK-SEPA-${String(customerUid).slice(0, 6).toUpperCase()}-${new Date(nowMs).getFullYear()}`).trim();
+
+      const sepaDoc = {
+        customerUid: String(customerUid),
+        customerName: String(m.customerName || ""),
+        accountHolder: String(m.accountHolder || "").trim(),
+        bic: String(m.bic || "").replace(/\s+/g, "").toUpperCase(),
+        ibanMasked: masked,
+        ibanLast4: last4,
+        ibanProtected: cleanIban ? ("ENC_LOCAL_PROTECTED:" + btoa(unescape(encodeURIComponent(cleanIban)))) : "",
+        mandateRef,
+        creditorId: String(m.creditorId || "DE98ZZZ09999999999").trim(),
+        mandateDate: String(m.mandateDate || new Date(nowMs).toISOString().slice(0, 10)),
+        status,
+        updatedAt: nowMs,
+        updatedBy: actorName
+      };
+      await db.collection("payment_sepa_mandates").doc(String(customerUid)).set(sepaDoc, { merge: true });
+
+      // In der Kundenliste (users) ausschliesslich Status + letzte 4 Ziffern speichern (NIE volle IBAN!)
+      await db.collection("users").doc(String(customerUid)).set({
+        sepaStatus: status,
+        sepaIbanLast4: last4,
+        sepaMandateRef: mandateRef
+      }, { merge: true });
+
+      await db.collection("payment_audit_log").add({
+        timestamp: nowMs,
+        action: "sepa_mandate_updated",
+        customerUid: String(customerUid),
+        customerName: sepaDoc.customerName,
+        actorName,
+        details: `SEPA-Mandat ${mandateRef} (${status}) · IBAN ${masked}`
+      });
+      return sepaDoc;
+    },
+
+    async recalculateCustomerOpenPayments(customerUid) {
+      if (!init() || !customerUid) return 0;
+      const snap = await db.collection("payment_transactions")
+        .where("customerUid", "==", String(customerUid))
+        .get()
+        .catch(() => ({ docs: [] }));
+      let openSum = 0;
+      (snap.docs || []).forEach(doc => {
+        const d = doc.data() || {};
+        const st = String(d.status || "offen").toLowerCase();
+        if (st === "offen" || st === "fehlgeschlagen" || st === "rueckgebucht") {
+          openSum += Math.max(0, Number(d.amount || 0) - Number(d.paidAmount || 0));
+        }
+      });
+      openSum = Math.round(openSum * 100) / 100;
+      await db.collection("users").doc(String(customerUid)).set({ openPayments: openSum }, { merge: true }).catch(() => {});
+      return openSum;
+    },
+
+    subscribePaymentTransactions(onUpdate, onError, limitCount = 200) {
+      if (!init()) {
+        if (typeof onError === "function") onError(new Error("Cloud nicht initialisiert"));
+        return () => {};
+      }
+      const unsub = db.collection("payment_transactions")
+        .orderBy("createdAt", "desc")
+        .limit(limitCount)
+        .onSnapshot(
+          snap => {
+            const list = snap.docs.map(doc => Object.assign({ id: doc.id }, doc.data() || {}));
+            onUpdate(list, { source: "Cloud (payment_transactions)", syncedAt: Date.now() });
+          },
+          err => { if (typeof onError === "function") onError(err); }
+        );
+      return trackUnsub(unsub);
+    },
+
+    async recordPaymentTransaction(tx, actor) {
+      if (!this.hasFinanceRight(actor)) {
+        throw new Error("Zugriff verweigert: Nur Admins mit Finanzen-Recht dürfen Zahlungen buchen.");
+      }
+      if (!init()) throw new Error(lastError || "Cloud nicht verfügbar");
+      this.assertNoRawCardData(tx);
+      const t = tx || {};
+      const customerUid = String(t.customerUid || "").trim();
+      if (!customerUid) throw new Error("Kunde muss ausgewählt werden.");
+      const amount = Math.round(Number(t.amount || 0) * 100) / 100;
+      if (!(amount > 0)) throw new Error("Betrag muss größer als 0,00 EUR sein.");
+      const nowMs = Date.now();
+      const actorName = String((actor && (actor.view_username || actor.firstName)) || "Admin");
+      const status = ["offen", "bezahlt", "fehlgeschlagen", "rueckgebucht", "erstattet", "storniert"].includes(String(t.status || "").toLowerCase())
+        ? String(t.status).toLowerCase()
+        : "offen";
+      const invoiceNumber = String(t.invoiceNumber || `RE-${new Date(nowMs).getFullYear()}-${String(Math.floor(10000 + Math.random() * 90000))}`);
+      const payload = {
+        invoiceNumber,
+        customerUid,
+        customerName: String(t.customerName || customerUid),
+        studio: String(t.studio || "Bergheim"),
+        paymentMethod: String(t.paymentMethod || "sepa"),
+        providerId: String(t.providerId || "eigenes_system"),
+        providerLabel: String(t.providerLabel || "Eigenes System (SEPA / Rechnung)"),
+        purpose: String(t.purpose || "Mitgliedsbeitrag"),
+        amount,
+        paidAmount: status === "bezahlt" ? amount : Math.max(0, Number(t.paidAmount || 0)),
+        currency: "EUR",
+        status,
+        dueDate: String(t.dueDate || new Date(nowMs + 14 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)),
+        dunningLevel: Number(t.dunningLevel || 0),
+        installmentInfo: String(t.installmentInfo || ""),
+        note: String(t.note || ""),
+        createdAt: nowMs,
+        updatedAt: nowMs,
+        createdBy: actorName
+      };
+      const ref = await db.collection("payment_transactions").add(payload);
+      await this.recalculateCustomerOpenPayments(customerUid);
+      await db.collection("payment_audit_log").add({
+        timestamp: nowMs,
+        action: "payment_recorded",
+        transactionId: ref.id,
+        invoiceNumber,
+        customerUid,
+        customerName: payload.customerName,
+        actorName,
+        details: `${payload.purpose} über ${amount.toFixed(2)} EUR (${payload.paymentMethod} / ${payload.providerLabel}) · Status: ${status}`
+      });
+      return Object.assign({ id: ref.id }, payload);
+    },
+
+    async updatePaymentTransactionStatus(txId, patch, actor) {
+      if (!this.hasFinanceRight(actor)) {
+        throw new Error("Zugriff verweigert: Nur Admins mit Finanzen-Recht dürfen Zahlungsstatus ändern.");
+      }
+      if (!init() || !txId) throw new Error("Transaktions-ID fehlt.");
+      this.assertNoRawCardData(patch);
+      const ref = db.collection("payment_transactions").doc(String(txId));
+      const snap = await ref.get();
+      if (!snap.exists) throw new Error("Buchung nicht gefunden.");
+      const prev = snap.data() || {};
+      const nowMs = Date.now();
+      const actorName = String((actor && (actor.view_username || actor.firstName)) || "Admin");
+      const nextStatus = String((patch && patch.status) || prev.status || "offen").toLowerCase();
+      const nextPaid = nextStatus === "bezahlt"
+        ? Number(prev.amount || 0)
+        : (patch && patch.paidAmount != null ? Number(patch.paidAmount) : Number(prev.paidAmount || 0));
+      const updateObj = {
+        status: nextStatus,
+        paidAmount: Math.round(nextPaid * 100) / 100,
+        dunningLevel: patch && patch.dunningLevel != null ? Number(patch.dunningLevel) : Number(prev.dunningLevel || 0),
+        statusReason: String((patch && patch.reason) || ""),
+        updatedAt: nowMs,
+        updatedBy: actorName
+      };
+      await ref.set(updateObj, { merge: true });
+      if (prev.customerUid) await this.recalculateCustomerOpenPayments(prev.customerUid);
+      await db.collection("payment_audit_log").add({
+        timestamp: nowMs,
+        action: "payment_status_changed",
+        transactionId: String(txId),
+        invoiceNumber: prev.invoiceNumber || "",
+        customerUid: prev.customerUid || "",
+        customerName: prev.customerName || "",
+        actorName,
+        details: `Status ${prev.status} -> ${nextStatus} (Bezahlt: ${updateObj.paidAmount.toFixed(2)} EUR · Mahnstufe: ${updateObj.dunningLevel})${updateObj.statusReason ? " · Grund: " + updateObj.statusReason : ""}`
+      });
+      return Object.assign({ id: String(txId) }, prev, updateObj);
+    },
+
+    subscribePaymentAuditLogs(onUpdate, onError, limitCount = 120) {
+      if (!init()) {
+        if (typeof onError === "function") onError(new Error("Cloud nicht initialisiert"));
+        return () => {};
+      }
+      const unsub = db.collection("payment_audit_log")
+        .orderBy("timestamp", "desc")
+        .limit(limitCount)
+        .onSnapshot(
+          snap => {
+            const list = snap.docs.map(doc => Object.assign({ id: doc.id }, doc.data() || {}));
+            onUpdate(list, { source: "Cloud (payment_audit_log)", syncedAt: Date.now() });
           },
           err => { if (typeof onError === "function") onError(err); }
         );
