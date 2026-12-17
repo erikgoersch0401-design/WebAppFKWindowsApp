@@ -2907,6 +2907,52 @@
       return payload;
     },
 
+    subscribeCompanyProfile(onUpdate, onError) {
+      const LS_KEY = "fk_webtool_company_profile_v1";
+      const readLocal = () => {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(LS_KEY) || "null");
+          return parsed && typeof parsed === "object" ? parsed : null;
+        } catch (_) {
+          return null;
+        }
+      };
+      const normalize = d => ({
+        companyName: String(d.companyName || ""),
+        department: String(d.department || ""),
+        street: String(d.street || ""),
+        zipCode: String(d.zipCode || ""),
+        city: String(d.city || ""),
+        country: String(d.country || "Deutschland"),
+        email: String(d.email || ""),
+        phone: String(d.phone || ""),
+        footerNote: String(d.footerNote || ""),
+        updatedAt: Number(d.updatedAt || 0)
+      });
+      const localCached = readLocal();
+      if (localCached && typeof onUpdate === "function") {
+        onUpdate(normalize(localCached), { source: "Lokaler Cache", syncedAt: Date.now(), error: null });
+      }
+      if (!init()) {
+        const errMsg = lastError || "Cloud nicht verfügbar";
+        if (typeof onError === "function") onError(new Error(errMsg));
+        return () => {};
+      }
+      const unsub = db.collection("webtool_config").doc("company_profile").onSnapshot(doc => {
+        const data = doc.exists ? normalize(doc.data() || {}) : (localCached ? normalize(localCached) : null);
+        if (data) {
+          try { localStorage.setItem(LS_KEY, JSON.stringify(data)); } catch (_) {}
+        }
+        if (typeof onUpdate === "function") {
+          onUpdate(data, { source: "Cloud (webtool_config/company_profile)", syncedAt: Date.now(), error: null });
+        }
+      }, err => {
+        const msg = String((err && err.message) || err || "Listener-Fehler");
+        if (typeof onError === "function") onError(new Error(msg));
+      });
+      return () => { try { unsub(); } catch (_) {} };
+    },
+
     async getTicketPdfSchedule() {
       const def = { enabled: false, runHour: 0, scope: "alle", lastRunDate: "", lastRunAt: 0, lastRunCount: 0 };
       if (!init()) return def;
@@ -8153,27 +8199,38 @@
       return new Blob([bytes], { type: mimeType || "application/octet-stream" });
     },
 
-    async sendCloudMailMessage({ to, subject, body, threadId }) {
+    async sendCloudMailMessage({ to, subject, body, threadId, replyTo, fromName }) {
       const cfg = await this.loadMailCloudConfig(false);
       const toAddr = stripMimeBreaks(to);
       if (!toAddr || !toAddr.includes("@")) throw new Error("Gültige Empfänger-Adresse fehlt.");
+      const replyToAddr = stripMimeBreaks(replyTo || "");
+      const cleanFromName = stripMimeBreaks(fromName || "").replace(/["<>]/g, "").trim();
       if (cfg && isImapCloudConfig(cfg)) {
+        const reqBody = { to: toAddr, subject, body, threadId };
+        if (replyToAddr && replyToAddr.includes("@")) reqBody.replyTo = replyToAddr;
+        if (cleanFromName) reqBody.fromName = cleanFromName;
         return await this.cloudMailGatewayFetch("/send", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ to: toAddr, subject, body, threadId })
+          body: JSON.stringify(reqBody)
         }, cfg);
       }
       const bodyB64 = encodeBase64Utf8(String(body || ""), false);
-      const mime = [
+      const mimeHeaders = [
         `To: ${toAddr}`,
-        `Subject: ${encodeMimeSubjectB64(subject || "Kundenservice")}`,
+        `Subject: ${encodeMimeSubjectB64(subject || "Kundenservice")}`
+      ];
+      if (replyToAddr && replyToAddr.includes("@")) {
+        mimeHeaders.push(cleanFromName ? `Reply-To: ${encodeMimeSubjectB64(cleanFromName)} <${replyToAddr}>` : `Reply-To: ${replyToAddr}`);
+      }
+      mimeHeaders.push(
         "MIME-Version: 1.0",
         "Content-Type: text/plain; charset=UTF-8",
         "Content-Transfer-Encoding: base64",
         "",
         bodyB64
-      ].join("\r\n");
+      );
+      const mime = mimeHeaders.join("\r\n");
       const raw = encodeBase64Utf8(mime, true);
       const payload = { raw };
       if (threadId) payload.threadId = threadId;
@@ -8183,6 +8240,56 @@
         body: JSON.stringify(payload)
       });
       return { ok: true, id: out.id || "" };
+    },
+
+    async sendMailViaConnectedChannel({ to, subject, body, threadId, replyTo, fromName }) {
+      const toAddr = stripMimeBreaks(to);
+      if (!toAddr || !toAddr.includes("@")) throw new Error("Gültige Empfänger-Adresse fehlt.");
+      let cloudErrMsg = "";
+      let connectedEmail = "";
+      const cloudCfg = await this.loadMailCloudConfig(false).catch(() => null);
+      if (cloudCfg && cloudCfg.connected) {
+        connectedEmail = String(cloudCfg.email || cloudCfg.user || "").trim();
+        try {
+          const out = await this.sendCloudMailMessage({ to: toAddr, subject, body, threadId, replyTo, fromName });
+          return {
+            ok: true,
+            id: (out && out.id) || "",
+            channel: "cloud",
+            connectedEmail,
+            replyTo: stripMimeBreaks(replyTo || "")
+          };
+        } catch (err) {
+          cloudErrMsg = String((err && err.message) || err || "");
+        }
+      }
+      const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const tid = ctrl ? setTimeout(() => ctrl.abort(), 6000) : null;
+      try {
+        const localSt = await this.checkLocalMailServiceStatus().catch(() => null);
+        const localEmail = String((localSt && localSt.email) || connectedEmail || "").trim();
+        const res = await fetch(`${MAIL_SERVICE_URL}/api/mail/send`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: ctrl ? ctrl.signal : undefined,
+          body: JSON.stringify({ to: toAddr, subject, body, threadId, replyTo, fromName })
+        });
+        if (tid) clearTimeout(tid);
+        const out = await res.json().catch(() => ({}));
+        if (res.ok && out.ok) {
+          return {
+            ok: true,
+            id: out.id || "",
+            channel: "local_backup",
+            connectedEmail: localEmail,
+            replyTo: stripMimeBreaks(replyTo || "")
+          };
+        }
+        throw new Error(out.error || cloudErrMsg || "Kein aktiver E-Mail-Versandweg verfügbar. Bitte zuerst ein Postfach im E-Mail-Management verbinden.");
+      } catch (localErr) {
+        if (tid) clearTimeout(tid);
+        throw new Error(cloudErrMsg || String((localErr && localErr.message) || localErr || "Kein E-Mail-Postfach verbunden (Cloud und lokaler Mail-Dienst nicht erreichbar)."));
+      }
     },
 
     async trashCloudMailTicket(id, label) {
@@ -8540,10 +8647,247 @@
       }
     },
 
+    // ================= WIEDERVORLAGEN (webtool_followups) =================
+
+    subscribeFollowUps(onUpdate, onError) {
+      const LS_KEY = "fk_webtool_followups_v1";
+      const readLocal = () => {
+        try {
+          const arr = JSON.parse(localStorage.getItem(LS_KEY) || "[]");
+          return Array.isArray(arr) ? arr : [];
+        } catch (_) {
+          return [];
+        }
+      };
+      const normalizeItem = (id, d) => {
+        const raw = d || {};
+        return {
+          id: String(id || raw.id || ""),
+          sourceType: String(raw.sourceType || "manuell"),
+          sourceId: String(raw.sourceId || ""),
+          sourceNumber: String(raw.sourceNumber || ""),
+          sourceSubject: String(raw.sourceSubject || ""),
+          customerName: String(raw.customerName || ""),
+          customerEmail: String(raw.customerEmail || ""),
+          customerUid: String(raw.customerUid || ""),
+          assignee: String(raw.assignee || ""),
+          reason: String(raw.reason || ""),
+          dueAt: Number(raw.dueAt || 0),
+          status: String(raw.status || "open") === "done" ? "done" : "open",
+          doneAt: Number(raw.doneAt || 0),
+          doneBy: String(raw.doneBy || ""),
+          createdAt: Number(raw.createdAt || 0),
+          createdBy: String(raw.createdBy || ""),
+          updatedAt: Number(raw.updatedAt || 0)
+        };
+      };
+      const localList = readLocal().map(it => normalizeItem(it.id, it));
+      localList.sort((a, b) => Number(a.dueAt || 0) - Number(b.dueAt || 0));
+      if (typeof onUpdate === "function") {
+        onUpdate(localList, { source: "Lokaler Cache", syncedAt: Date.now(), error: null });
+      }
+      if (!init()) {
+        const errMsg = lastError || "Cloud nicht verfügbar (lokaler Cache aktiv)";
+        if (typeof onError === "function") onError(new Error(errMsg));
+        return () => {};
+      }
+      const unsub = db.collection("webtool_followups").onSnapshot(snap => {
+        const rows = [];
+        snap.forEach(doc => rows.push(normalizeItem(doc.id, doc.data())));
+        rows.sort((a, b) => Number(a.dueAt || 0) - Number(b.dueAt || 0));
+        try { localStorage.setItem(LS_KEY, JSON.stringify(rows)); } catch (_) {}
+        if (typeof onUpdate === "function") {
+          onUpdate(rows, { source: "Cloud (webtool_followups)", syncedAt: Date.now(), error: null });
+        }
+      }, err => {
+        const msg = String((err && err.message) || err || "Listener-Fehler (webtool_followups)");
+        if (typeof onError === "function") onError(new Error(msg));
+      });
+      return () => { try { unsub(); } catch (_) {} };
+    },
+
+    async saveFollowUp(item) {
+      const LS_KEY = "fk_webtool_followups_v1";
+      const nowMs = Date.now();
+      const raw = item || {};
+      const id = String(raw.id || `fup_${nowMs}_${Math.floor(1000 + Math.random() * 9000)}`);
+      const payload = {
+        id,
+        sourceType: String(raw.sourceType || "manuell").trim(),
+        sourceId: String(raw.sourceId || "").trim(),
+        sourceNumber: String(raw.sourceNumber || "").trim(),
+        sourceSubject: String(raw.sourceSubject || "").trim(),
+        customerName: String(raw.customerName || "").trim(),
+        customerEmail: String(raw.customerEmail || "").trim(),
+        customerUid: String(raw.customerUid || "").trim(),
+        assignee: String(raw.assignee || "").trim(),
+        reason: String(raw.reason || "").trim(),
+        dueAt: Number(raw.dueAt || nowMs),
+        status: String(raw.status || "open") === "done" ? "done" : "open",
+        doneAt: Number(raw.doneAt || 0),
+        doneBy: String(raw.doneBy || "").trim(),
+        createdAt: Number(raw.createdAt || nowMs),
+        createdBy: String(raw.createdBy || "").trim(),
+        updatedAt: nowMs
+      };
+      try {
+        const cur = JSON.parse(localStorage.getItem(LS_KEY) || "[]");
+        const arr = Array.isArray(cur) ? cur.filter(x => x && x.id !== id) : [];
+        arr.push(payload);
+        arr.sort((a, b) => Number(a.dueAt || 0) - Number(b.dueAt || 0));
+        localStorage.setItem(LS_KEY, JSON.stringify(arr));
+      } catch (_) {}
+      if (!init()) {
+        throw new Error(lastError || "Cloud nicht verfügbar (nur lokal zwischengespeichert)");
+      }
+      await db.collection("webtool_followups").doc(id).set(payload, { merge: true });
+      return payload;
+    },
+
+    async updateFollowUp(id, patch) {
+      const LS_KEY = "fk_webtool_followups_v1";
+      if (!id) throw new Error("Wiedervorlagen-ID fehlt");
+      const docId = String(id);
+      const upd = Object.assign({}, patch || {}, { updatedAt: Date.now() });
+      try {
+        const cur = JSON.parse(localStorage.getItem(LS_KEY) || "[]");
+        if (Array.isArray(cur)) {
+          const next = cur.map(x => (x && x.id === docId ? Object.assign({}, x, upd) : x));
+          localStorage.setItem(LS_KEY, JSON.stringify(next));
+        }
+      } catch (_) {}
+      if (!init()) {
+        throw new Error(lastError || "Cloud nicht verfügbar (nur lokal aktualisiert)");
+      }
+      await db.collection("webtool_followups").doc(docId).set(upd, { merge: true });
+      return Object.assign({ id: docId }, upd);
+    },
+
+    async deleteFollowUp(id) {
+      const LS_KEY = "fk_webtool_followups_v1";
+      if (!id) return false;
+      const docId = String(id);
+      try {
+        const cur = JSON.parse(localStorage.getItem(LS_KEY) || "[]");
+        if (Array.isArray(cur)) {
+          localStorage.setItem(LS_KEY, JSON.stringify(cur.filter(x => x && x.id !== docId)));
+        }
+      } catch (_) {}
+      if (!init()) {
+        throw new Error(lastError || "Cloud nicht verfügbar");
+      }
+      await db.collection("webtool_followups").doc(docId).delete();
+      return true;
+    },
+
+    // ================= SYSTEM-MAIL-VORLAGEN (webtool_system_mail_templates) =================
+
+    subscribeSystemMailTemplates(onUpdate, onError) {
+      const LS_KEY = "fk_webtool_system_mail_templates_v1";
+      const readLocal = () => {
+        try {
+          const arr = JSON.parse(localStorage.getItem(LS_KEY) || "[]");
+          return Array.isArray(arr) ? arr : [];
+        } catch (_) {
+          return [];
+        }
+      };
+      const normalizeTpl = (id, d) => {
+        const raw = d || {};
+        return {
+          id: String(id || raw.id || ""),
+          name: String(raw.name || "Unbenannte Vorlage"),
+          category: String(raw.category || "sonstiges"),
+          active: typeof raw.active === "boolean" ? raw.active : true,
+          fromName: String(raw.fromName || ""),
+          fromAddress: String(raw.fromAddress || ""),
+          subject: String(raw.subject || ""),
+          body: String(raw.body || ""),
+          updatedAt: Number(raw.updatedAt || 0),
+          updatedBy: String(raw.updatedBy || ""),
+          createdAt: Number(raw.createdAt || 0)
+        };
+      };
+      const localList = readLocal().map(it => normalizeTpl(it.id, it));
+      localList.sort((a, b) => String(a.name).localeCompare(String(b.name), "de"));
+      if (typeof onUpdate === "function") {
+        onUpdate(localList, { source: "Lokaler Cache", syncedAt: Date.now(), error: null });
+      }
+      if (!init()) {
+        const errMsg = lastError || "Cloud nicht verfügbar (lokaler Cache aktiv)";
+        if (typeof onError === "function") onError(new Error(errMsg));
+        return () => {};
+      }
+      const unsub = db.collection("webtool_system_mail_templates").onSnapshot(snap => {
+        const rows = [];
+        snap.forEach(doc => rows.push(normalizeTpl(doc.id, doc.data())));
+        rows.sort((a, b) => String(a.name).localeCompare(String(b.name), "de"));
+        try { localStorage.setItem(LS_KEY, JSON.stringify(rows)); } catch (_) {}
+        if (typeof onUpdate === "function") {
+          onUpdate(rows, { source: "Cloud (webtool_system_mail_templates)", syncedAt: Date.now(), error: null });
+        }
+      }, err => {
+        const msg = String((err && err.message) || err || "Listener-Fehler (webtool_system_mail_templates)");
+        if (typeof onError === "function") onError(new Error(msg));
+      });
+      return () => { try { unsub(); } catch (_) {} };
+    },
+
+    async saveSystemMailTemplate(tpl) {
+      const LS_KEY = "fk_webtool_system_mail_templates_v1";
+      const nowMs = Date.now();
+      const raw = tpl || {};
+      const id = String(raw.id || `smt_${nowMs}_${Math.floor(1000 + Math.random() * 9000)}`);
+      const payload = {
+        id,
+        name: String(raw.name || "Neue Vorlage").trim(),
+        category: String(raw.category || "sonstiges").trim(),
+        active: typeof raw.active === "boolean" ? raw.active : true,
+        fromName: String(raw.fromName || "").trim(),
+        fromAddress: String(raw.fromAddress || "").trim(),
+        subject: String(raw.subject || "").trim(),
+        body: String(raw.body || ""),
+        updatedAt: nowMs,
+        updatedBy: String(raw.updatedBy || "").trim(),
+        createdAt: Number(raw.createdAt || nowMs)
+      };
+      try {
+        const cur = JSON.parse(localStorage.getItem(LS_KEY) || "[]");
+        const arr = Array.isArray(cur) ? cur.filter(x => x && x.id !== id) : [];
+        arr.push(payload);
+        localStorage.setItem(LS_KEY, JSON.stringify(arr));
+      } catch (_) {}
+      if (!init()) {
+        throw new Error(lastError || "Cloud nicht verfügbar (nur lokal zwischengespeichert)");
+      }
+      await db.collection("webtool_system_mail_templates").doc(id).set(payload, { merge: true });
+      return payload;
+    },
+
+    async deleteSystemMailTemplate(id) {
+      const LS_KEY = "fk_webtool_system_mail_templates_v1";
+      if (!id) return false;
+      const docId = String(id);
+      try {
+        const cur = JSON.parse(localStorage.getItem(LS_KEY) || "[]");
+        if (Array.isArray(cur)) {
+          localStorage.setItem(LS_KEY, JSON.stringify(cur.filter(x => x && x.id !== docId)));
+        }
+      } catch (_) {}
+      if (!init()) {
+        throw new Error(lastError || "Cloud nicht verfügbar");
+      }
+      await db.collection("webtool_system_mail_templates").doc(docId).delete();
+      return true;
+    },
+
     // ================= EXPERIENCE (1:1 Schema zu FitnessKindV6) =================
 
-    subscribeExperiencePosts(onUpdate, limitCount = 60) {
-      if (!init()) return () => {};
+    subscribeExperiencePosts(onUpdate, limitCount = 60, onError) {
+      if (!init()) {
+        if (typeof onError === "function") onError(new Error(lastError || "Cloud nicht verfügbar"));
+        return () => {};
+      }
       const mapPost = doc => {
         const d = doc.data() || {};
         const likedBy = Array.isArray(d.likedBy) ? d.likedBy.map(String) : [];
@@ -8568,6 +8912,7 @@
           taggedUsernames: Array.isArray(d.taggedUsernames) ? d.taggedUsernames.map(String) : [],
           timestamp: Number(d.timestamp || 0),
           likesCount: Number(d.likesCount != null ? d.likesCount : likedBy.length),
+          commentsCount: Number(d.commentsCount || 0),
           likedBy
         };
       };
@@ -8578,8 +8923,13 @@
           .onSnapshot(snap => {
             const list = [];
             snap.forEach(doc => list.push(mapPost(doc)));
-            if (typeof onUpdate === "function") onUpdate(list);
-          }, err => { console.warn("experience_posts:", err); })
+            if (typeof onUpdate === "function") {
+              onUpdate(list, { source: "Cloud (experience_posts)", syncedAt: Date.now(), error: null });
+            }
+          }, err => {
+            console.warn("experience_posts:", err);
+            if (typeof onError === "function") onError(err);
+          })
       );
     },
 
@@ -8715,42 +9065,254 @@
       return true;
     },
 
-    subscribeExperienceComments(postId, onUpdate) {
-      if (!init() || !postId) return () => {};
+    subscribeExperienceComments(postId, onUpdate, onError) {
+      if (!postId) return () => {};
+      if (!init()) {
+        if (typeof onError === "function") onError(new Error(lastError || "Cloud nicht verfügbar"));
+        return () => {};
+      }
+      const mapComment = doc => {
+        const d = doc.data() || {};
+        const likedBy = Array.isArray(d.likedBy) ? d.likedBy.map(String) : [];
+        const reactions = d.reactions && typeof d.reactions === "object" ? d.reactions : {};
+        const reactionsCount = Number(d.reactionsCount != null ? d.reactionsCount : Object.keys(reactions).length);
+        return {
+          id: doc.id,
+          authorUid: String(d.authorUid || ""),
+          authorName: String(d.authorName || "Mitglied"),
+          authorIsInternal: !!d.authorIsInternal,
+          text: String(d.text || ""),
+          mediaType: String(d.mediaType || "none"),
+          mediaUrl: String(d.mediaUrl || ""),
+          stickerId: String(d.stickerId || ""),
+          stickerLabel: String(d.stickerLabel || ""),
+          audioDurationSec: Number(d.audioDurationSec || 0),
+          parentCommentId: String(d.parentCommentId || ""),
+          replyToName: String(d.replyToName || ""),
+          likedBy,
+          likesCount: Number(d.likesCount != null ? d.likesCount : likedBy.length),
+          reactions,
+          reactionsCount,
+          repliesCount: Number(d.repliesCount || 0),
+          reportedCount: Number(d.reportedCount || 0),
+          timestamp: Number(d.timestamp || 0)
+        };
+      };
       return db.collection("experience_posts")
         .doc(String(postId))
         .collection("comments")
         .orderBy("timestamp", "asc")
-        .limit(100)
+        .limit(250)
         .onSnapshot(snap => {
           const list = [];
-          snap.forEach(doc => {
-            const d = doc.data() || {};
-            list.push({
-              id: doc.id,
-              authorUid: String(d.authorUid || ""),
-              authorName: String(d.authorName || "Mitglied"),
-              text: String(d.text || ""),
-              timestamp: Number(d.timestamp || 0)
-            });
-          });
-          if (typeof onUpdate === "function") onUpdate(list);
-        }, () => {});
+          snap.forEach(doc => list.push(mapComment(doc)));
+          if (typeof onUpdate === "function") {
+            onUpdate(list, { source: "Cloud (experience_posts/comments)", syncedAt: Date.now(), error: null });
+          }
+        }, err => {
+          console.warn("experience_comments:", err);
+          if (typeof onError === "function") onError(err);
+        });
     },
 
-    async addExperienceComment(postId, authorUid, authorName, text) {
-      if (!init() || !postId || !authorUid) throw new Error("Cloud nicht bereit");
-      const clean = String(text || "").trim();
-      if (!clean) return false;
-      await db.collection("experience_posts")
-        .doc(String(postId))
-        .collection("comments")
-        .add({
-          authorUid: String(authorUid),
-          authorName: String(authorName || "Mitglied"),
-          text: clean,
-          timestamp: Date.now()
+    async addExperienceComment(postId, authorUidOrPayload, authorName, text) {
+      if (!init() || !postId) throw new Error("Cloud nicht bereit");
+      const payload = (authorUidOrPayload && typeof authorUidOrPayload === "object")
+        ? authorUidOrPayload
+        : { authorUid: authorUidOrPayload, authorName, text };
+      const authorUid = String(payload.authorUid || "").trim();
+      if (!authorUid) throw new Error("Nutzer-ID fehlt");
+      const cleanText = String(payload.text || "").trim();
+      const mediaType = String(payload.mediaType || "none").trim() || "none";
+      const mediaUrl = String(payload.mediaUrl || "").trim();
+      const stickerId = String(payload.stickerId || "").trim();
+      const stickerLabel = String(payload.stickerLabel || "").trim();
+      if (!cleanText && !mediaUrl && !stickerId) return null;
+
+      const parentCommentId = String(payload.parentCommentId || "").trim();
+      const nowMs = Number(payload.timestamp || Date.now());
+      const docData = {
+        authorUid,
+        authorName: String(payload.authorName || "Mitglied").trim() || "Mitglied",
+        authorIsInternal: !!payload.authorIsInternal,
+        text: cleanText,
+        mediaType,
+        mediaUrl,
+        stickerId,
+        stickerLabel,
+        audioDurationSec: Number(payload.audioDurationSec || 0),
+        parentCommentId,
+        replyToName: String(payload.replyToName || "").trim(),
+        likedBy: [],
+        likesCount: 0,
+        reactions: {},
+        reactionsCount: 0,
+        repliesCount: 0,
+        reportedCount: 0,
+        timestamp: nowMs
+      };
+      const postRef = db.collection("experience_posts").doc(String(postId));
+      const addedRef = await postRef.collection("comments").add(docData);
+      const FV = global.firebase && global.firebase.firestore && global.firebase.firestore.FieldValue;
+      if (FV && typeof FV.increment === "function") {
+        postRef.set({ commentsCount: FV.increment(1) }, { merge: true }).catch(() => {});
+        if (parentCommentId) {
+          postRef.collection("comments").doc(parentCommentId).set({ repliesCount: FV.increment(1) }, { merge: true }).catch(() => {});
+        }
+      }
+      return Object.assign({ id: addedRef.id }, docData);
+    },
+
+    async toggleExperienceCommentLike(postId, commentId, myUid) {
+      if (!init() || !postId || !commentId || !myUid) return null;
+      const uidStr = String(myUid);
+      const ref = db.collection("experience_posts").doc(String(postId)).collection("comments").doc(String(commentId));
+      return db.runTransaction(async tx => {
+        const snap = await tx.get(ref);
+        if (!snap.exists) return null;
+        const d = snap.data() || {};
+        const list = Array.isArray(d.likedBy) ? d.likedBy.map(String) : [];
+        const idx = list.indexOf(uidStr);
+        const liked = idx === -1;
+        if (liked) list.push(uidStr);
+        else list.splice(idx, 1);
+        tx.update(ref, { likedBy: list, likesCount: list.length });
+        return { liked, likesCount: list.length, likedBy: list };
+      });
+    },
+
+    async toggleExperienceCommentReaction(postId, commentId, myUid, emoji) {
+      if (!init() || !postId || !commentId || !myUid || !emoji) return null;
+      const uidStr = String(myUid);
+      const em = String(emoji).trim();
+      const ref = db.collection("experience_posts").doc(String(postId)).collection("comments").doc(String(commentId));
+      return db.runTransaction(async tx => {
+        const snap = await tx.get(ref);
+        if (!snap.exists) return null;
+        const d = snap.data() || {};
+        const reactions = Object.assign({}, d.reactions && typeof d.reactions === "object" ? d.reactions : {});
+        if (reactions[uidStr] === em) {
+          delete reactions[uidStr];
+        } else {
+          reactions[uidStr] = em;
+        }
+        const count = Object.keys(reactions).length;
+        tx.update(ref, { reactions, reactionsCount: count });
+        return { reactions, reactionsCount: count, mine: reactions[uidStr] || "" };
+      });
+    },
+
+    async uploadExperienceCommentMedia(postId, uid, file, mediaKind) {
+      if (!file || !postId) return "";
+      const mime = String(file.type || "").toLowerCase();
+      const readDataUrlFallback = () => new Promise((resolve, reject) => {
+        if (file.size > 1.5 * 1024 * 1024) {
+          return reject(new Error("Datei zu groß ohne Cloud Storage (max. 1,5 MB für lokalen Fallback)."));
+        }
+        const r = new FileReader();
+        r.onload = () => resolve(String(r.result || ""));
+        r.onerror = () => reject(new Error("Datei konnte nicht gelesen werden."));
+        r.readAsDataURL(file);
+      });
+      if (!init() || !storage) return readDataUrlFallback();
+      const isAudio = mediaKind === "audio" || mime.startsWith("audio/");
+      const nameExt = (file.name && file.name.includes(".")) ? file.name.split(".").pop().toLowerCase() : "";
+      const ext = isAudio
+        ? (mime.includes("mp4") || mime.includes("m4a") || nameExt === "m4a" ? "m4a" : mime.includes("ogg") ? "ogg" : "webm")
+        : (mime === "image/gif" || nameExt === "gif") ? "gif"
+        : (mime === "image/png" || nameExt === "png") ? "png"
+        : (mime === "image/webp" || nameExt === "webp") ? "webp" : "jpg";
+      const safePost = String(postId).replace(/[^a-z0-9_-]/gi, "_");
+      const safeUid = String(uid || "user").replace(/[^a-z0-9_-]/gi, "_");
+      const storagePath = `experience_comments/${safePost}/${safeUid}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}.${ext}`;
+      const contentType = file.type || (isAudio ? (ext === "m4a" ? "audio/mp4" : "audio/webm") : (ext === "gif" ? "image/gif" : "image/jpeg"));
+      try {
+        const ref = storage.ref().child(storagePath);
+        await ref.put(file, { contentType });
+        return await ref.getDownloadURL();
+      } catch (err) {
+        if (file.size <= 1.5 * 1024 * 1024) {
+          return readDataUrlFallback();
+        }
+        throw err;
+      }
+    },
+
+    async reportExperienceComment(payload) {
+      if (!init() || !payload || !payload.postId || !payload.commentId) throw new Error("Cloud nicht bereit");
+      const nowMs = Date.now();
+      const reportData = {
+        postId: String(payload.postId),
+        postAuthorName: String(payload.postAuthorName || ""),
+        postCaption: String(payload.postCaption || "").slice(0, 160),
+        commentId: String(payload.commentId),
+        commentAuthorUid: String(payload.commentAuthorUid || ""),
+        commentAuthorName: String(payload.commentAuthorName || "Mitglied"),
+        commentText: String(payload.commentText || "").slice(0, 500),
+        commentMediaType: String(payload.commentMediaType || "none"),
+        commentMediaUrl: String(payload.commentMediaUrl || ""),
+        reporterUid: String(payload.reporterUid || ""),
+        reporterName: String(payload.reporterName || "Mitglied"),
+        reason: String(payload.reason || "Unangemessener Inhalt"),
+        note: String(payload.note || "").trim().slice(0, 300),
+        status: "open",
+        timestamp: nowMs,
+        resolvedAt: 0,
+        resolvedBy: ""
+      };
+      const added = await db.collection("experience_comment_reports").add(reportData);
+      const FV = global.firebase && global.firebase.firestore && global.firebase.firestore.FieldValue;
+      if (FV && typeof FV.increment === "function") {
+        db.collection("experience_posts").doc(String(payload.postId))
+          .collection("comments").doc(String(payload.commentId))
+          .set({ reportedCount: FV.increment(1) }, { merge: true }).catch(() => {});
+      }
+      return Object.assign({ id: added.id }, reportData);
+    },
+
+    subscribeExperienceCommentReports(onUpdate, onError) {
+      if (!init()) {
+        if (typeof onError === "function") onError(new Error(lastError || "Cloud nicht verfügbar"));
+        return () => {};
+      }
+      const unsub = db.collection("experience_comment_reports")
+        .onSnapshot(snap => {
+          const rows = [];
+          snap.forEach(doc => {
+            const d = doc.data() || {};
+            rows.push(Object.assign({}, d, {
+              id: doc.id,
+              status: String(d.status || "open"),
+              timestamp: Number(d.timestamp || 0)
+            }));
+          });
+          rows.sort((a, b) => Number(b.timestamp || 0) - Number(a.timestamp || 0));
+          if (typeof onUpdate === "function") {
+            onUpdate(rows, { source: "Cloud (experience_comment_reports)", syncedAt: Date.now(), error: null });
+          }
+        }, err => {
+          console.warn("experience_comment_reports:", err);
+          if (typeof onError === "function") onError(err);
         });
+      return () => { try { unsub(); } catch (_) {} };
+    },
+
+    async resolveExperienceCommentReport(reportId, status, resolvedBy, removeCommentOpts) {
+      if (!init() || !reportId) throw new Error("Cloud nicht bereit");
+      const nextStatus = status === "removed" ? "removed" : "resolved";
+      if (nextStatus === "removed" && removeCommentOpts && removeCommentOpts.postId && removeCommentOpts.commentId) {
+        const postRef = db.collection("experience_posts").doc(String(removeCommentOpts.postId));
+        await postRef.collection("comments").doc(String(removeCommentOpts.commentId)).delete().catch(() => {});
+        const FV = global.firebase && global.firebase.firestore && global.firebase.firestore.FieldValue;
+        if (FV && typeof FV.increment === "function") {
+          postRef.set({ commentsCount: FV.increment(-1) }, { merge: true }).catch(() => {});
+        }
+      }
+      await db.collection("experience_comment_reports").doc(String(reportId)).set({
+        status: nextStatus,
+        resolvedAt: Date.now(),
+        resolvedBy: String(resolvedBy || "Admin")
+      }, { merge: true });
       return true;
     },
 
