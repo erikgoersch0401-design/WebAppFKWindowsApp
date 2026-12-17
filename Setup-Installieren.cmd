@@ -1,10 +1,10 @@
 @echo off
 setlocal EnableExtensions
 chcp 65001 >nul
-title FitnessKind App - Windows Setup
+title FitnessKind Member App - Windows Setup
 cd /d "%~dp0"
 
-set "SETUP_EXE=dist\FitnessKind-App-Setup-1.0.0.exe"
+set "SETUP_EXE=dist\FitnessKind-Member-App-Setup-1.0.0.exe"
 
 if exist "%SETUP_EXE%" goto :launch_setup
 

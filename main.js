@@ -12,7 +12,7 @@ const RENDERER_DIR = path.join(__dirname, "renderer");
 const UNPACKED_RENDERER_DIR = RENDERER_DIR.replace("app.asar", "app.asar.unpacked");
 const APP_ICON_PNG = path.join(__dirname, "build", "icon.png");
 const REPO_SLUG = "erikgoersch0401-design/WebAppFKWindowsApp";
-const SETUP_PREFIX = "FitnessKind-App-Setup-";
+const SETUP_PREFIX = "FitnessKind-Member-App-Setup-";
 const PREFERRED_PORT = 47820;
 
 const MIME_TYPES = {
@@ -119,10 +119,28 @@ function getResolvedLocalRepoDir() {
   }) || "";
 }
 
+function migrateLegacyUserDataDir() {
+  try {
+    const newDir = app.getPath("userData");
+    const legacyDir = path.join(app.getPath("appData"), "FitnessKind App");
+    if (legacyDir === newDir || !fs.existsSync(legacyDir)) return;
+    fs.mkdirSync(newDir, { recursive: true });
+    for (const fileName of ["cloud-config.local.js", "window-state.json"]) {
+      const src = path.join(legacyDir, fileName);
+      const dst = path.join(newDir, fileName);
+      if (!fs.existsSync(dst) && fs.existsSync(src)) {
+        fs.copyFileSync(src, dst);
+      }
+    }
+  } catch (_) {}
+}
+
 function resolveLocalCloudConfigPath() {
   const userCfg = path.join(app.getPath("userData"), "cloud-config.local.js");
+  const legacyCfg = path.join(app.getPath("appData"), "FitnessKind App", "cloud-config.local.js");
   const candidates = [
     userCfg,
+    legacyCfg,
     path.join(getAppInstallDir(), "cloud-config.local.js"),
     path.join(RENDERER_DIR, "cloud-config.local.js"),
     ...getWebtoolRootCandidates().map(dir => path.join(dir, "app", "cloud-config.local.js"))
@@ -827,14 +845,21 @@ function setSplashProgress(percent, statusText) {
 function createSplashWindow() {
   splashCreatedAt = Date.now();
   splashWindow = new BrowserWindow({
-    width: 560,
-    height: 360,
+    width: 600,
+    height: 390,
     frame: false,
+    transparent: true,
+    hasShadow: false,
     resizable: false,
-    movable: true,
+    maximizable: false,
+    minimizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    movable: false,
     center: true,
     show: true,
-    backgroundColor: "#050508",
+    backgroundColor: "#00000000",
     icon: getWindowIcon(),
     webPreferences: {
       preload: path.join(__dirname, "splash-preload.js"),
@@ -859,10 +884,10 @@ function closeSplashWindow() {
 function buildAppMenu() {
   const template = [
     {
-      label: "FitnessKind App",
+      label: "FitnessKind Member App",
       submenu: [
         {
-          label: "Mitglieder-App (Home)",
+          label: "Member App (Home)",
           accelerator: "Alt+Home",
           click: () => mainWindow && staticBaseUrl && mainWindow.loadURL(`${staticBaseUrl}/webapp.html`)
         },
@@ -878,7 +903,7 @@ function buildAppMenu() {
             if (res && res.error) {
               dialog.showErrorBox("Cloud-Konfiguration", res.error);
             } else if (res && res.ok && Notification.isSupported()) {
-              new Notification({ title: "FitnessKind App", body: "cloud-config.local.js wurde importiert." }).show();
+              new Notification({ title: "FitnessKind Member App", body: "cloud-config.local.js wurde importiert." }).show();
             }
           }
         },
@@ -906,7 +931,7 @@ function buildAppMenu() {
               dialog.showMessageBox(mainWindow || undefined, {
                 type: "info",
                 title: "App-Updater",
-                message: `FitnessKind App v${res.currentVersion} (${res.remoteShortSha || "aktuell"}) ist auf dem neuesten Stand.`
+                message: `FitnessKind Member App v${res.currentVersion} (${res.remoteShortSha || "aktuell"}) ist auf dem neuesten Stand.`
               });
             }
           }
@@ -959,7 +984,7 @@ function showLoadErrorFallback(win, errDesc) {
   .card{max-width:460px;padding:28px;border:1px solid #2c2c38;border-radius:14px;background:#1b1b22;text-align:center}
   h2{margin:0 0 10px;font-size:20px}p{margin:0 0 18px;color:#b4b4c6;font-size:14px;line-height:1.5}
   button{background:#e50914;color:#fff;border:0;border-radius:8px;padding:10px 20px;font-size:14px;font-weight:600;cursor:pointer}</style></head>
-  <body><div class="card"><h2>FitnessKind App konnte nicht geladen werden</h2><p>${safeMsg}</p>
+  <body><div class="card"><h2>FitnessKind Member App konnte nicht geladen werden</h2><p>${safeMsg}</p>
   <button onclick="location.href='${staticBaseUrl}/webapp.html'">Erneut laden</button></div></body></html>`;
   win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
 }
@@ -972,7 +997,7 @@ function createWindow(options = {}) {
     minWidth: 420,
     minHeight: 680,
     show: false,
-    title: "FitnessKind App",
+    title: "FitnessKind Member App",
     icon: getWindowIcon(),
     backgroundColor: "#0e0e14",
     webPreferences: {
@@ -1288,12 +1313,14 @@ async function runSmokeTest() {
     webseiteProbe.evalError = err && err.message ? err.message : String(err);
   }
 
+  const splashAssetOk = fs.existsSync(path.join(__dirname, "build", "splash-emblem.png"));
   const ok = Boolean(
     webappProbe.webappDomOk &&
     webappProbe.updaterDomOk &&
     webappProbe.menuPlacementOk &&
     webappProbe.progressBarOk &&
     webappProbe.updateCounterOk &&
+    splashAssetOk &&
     webappProbe.ipcOk &&
     webappProbe.cloudBridgeOk &&
     webseiteProbe.webseiteDomOk &&
@@ -1303,7 +1330,7 @@ async function runSmokeTest() {
 
   finalize({
     ok,
-    app: "FitnessKind App",
+    app: "FitnessKind Member App",
     version: app.getVersion(),
     packaged: app.isPackaged,
     webappDomOk: webappProbe.webappDomOk,
@@ -1311,6 +1338,7 @@ async function runSmokeTest() {
     menuPlacementOk: webappProbe.menuPlacementOk,
     progressBarOk: webappProbe.progressBarOk,
     updateCounterOk: webappProbe.updateCounterOk,
+    splashAssetOk,
     webseiteDomOk: webseiteProbe.webseiteDomOk,
     ipcOk: webappProbe.ipcOk,
     cloudBridgeOk: webappProbe.cloudBridgeOk,
@@ -1325,6 +1353,7 @@ app.whenReady().then(async () => {
     app.setAppUserModelId("de.fitnesskind.webapp.desktop");
   }
   configurePermissions();
+  migrateLegacyUserDataDir();
 
   if (!IS_SMOKE_TEST) {
     createSplashWindow();

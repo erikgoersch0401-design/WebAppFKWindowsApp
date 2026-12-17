@@ -1,9 +1,9 @@
 {
   "name": "webappfk-windows-app",
   "version": "1.0.0",
-  "productName": "FitnessKind App",
+  "productName": "FitnessKind Member App",
   "author": "FitnessKind",
-  "description": "Eigenstaendige native Windows-Desktop-Anwendung fuer die FitnessKind Mitglieder-WebApp & Webseite",
+  "description": "Eigenstaendige native Windows-Desktop-Anwendung fuer FitnessKind Member App (Mitglieder-WebApp & Webseite)",
   "private": true,
   "main": "main.js",
   "scripts": {
@@ -20,7 +20,7 @@
   },
   "build": {
     "appId": "de.fitnesskind.webapp.desktop",
-    "productName": "FitnessKind App",
+    "productName": "FitnessKind Member App",
     "afterPack": "scripts/after-pack.js",
     "asar": true,
     "asarUnpack": [
@@ -34,6 +34,7 @@
       "package.json",
       "build-meta.json",
       "build/icon.png",
+      "build/splash-emblem.png",
       "build/icon.ico",
       "renderer/**/*",
       "!renderer/cloud-config.local.js"
@@ -61,8 +62,8 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "menuCategory": "FitnessKind",
-      "shortcutName": "FitnessKind App",
-      "uninstallDisplayName": "FitnessKind App",
+      "shortcutName": "FitnessKind Member App",
+      "uninstallDisplayName": "FitnessKind Member App",
       "runAfterFinish": true,
       "installerLanguages": [
         "de_DE",
@@ -75,10 +76,10 @@
       "installerHeaderIcon": "build/icon.ico",
       "installerSidebar": "build/installerSidebar.bmp",
       "installerHeader": "build/installerHeader.bmp",
-      "artifactName": "FitnessKind-App-Setup-${version}.exe"
+      "artifactName": "FitnessKind-Member-App-Setup-${version}.exe"
     },
     "portable": {
-      "artifactName": "FitnessKind-App-Portable-${version}.exe"
+      "artifactName": "FitnessKind-Member-App-Portable-${version}.exe"
     }
   }
 }
