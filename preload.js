@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld("FKAppDesktop", {
   appKind: "webapp",
   platform: process.platform,
   getStatus: () => ipcRenderer.invoke("fk-app-desktop:status"),
+  openFolder: target => ipcRenderer.invoke("fk-app-desktop:open-folder", target),
   openView: page => ipcRenderer.invoke("fk-app-desktop:open-view", page),
   notify: (title, body) => ipcRenderer.invoke("fk-app-desktop:notify", { title, body }),
   openExternal: url => ipcRenderer.invoke("fk-app-desktop:open-external", url)

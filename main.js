@@ -56,8 +56,8 @@ function createStaticServer() {
         return res.end("// Keine lokale cloud-config.local.js hinterlegt.");
       }
 
-      const safePath = path.normalize(path.join(RENDERER_DIR, relPath));
-      if (!safePath.startsWith(RENDERER_DIR)) {
+      const safePath = path.resolve(RENDERER_DIR, relPath.replace(/^\/+/, ""));
+      if (safePath !== RENDERER_DIR && !safePath.startsWith(RENDERER_DIR + path.sep)) {
         res.writeHead(403);
         return res.end("Forbidden");
       }
@@ -107,6 +107,13 @@ function buildAppMenu() {
       ]
     },
     {
+      label: "Ordner",
+      submenu: [
+        { label: "App-Datenordner öffnen", click: () => shell.openPath(app.getPath("userData")) },
+        { label: "App-Programmordner öffnen", click: () => shell.openPath(__dirname) }
+      ]
+    },
+    {
       label: "Ansicht",
       submenu: [
         { role: "togglefullscreen", label: "Vollbild" },
@@ -144,9 +151,22 @@ function createWindow() {
 }
 
 ipcMain.handle("fk-app-desktop:status", () => ({
+  isNativeDesktop: true,
   appUrl: staticBaseUrl,
+  appDir: __dirname,
   userDataDir: app.getPath("userData")
 }));
+
+ipcMain.handle("fk-app-desktop:open-folder", async (_ev, target) => {
+  const folderMap = {
+    data: app.getPath("userData"),
+    app: __dirname,
+    downloads: app.getPath("downloads")
+  };
+  const dir = folderMap[target] || __dirname;
+  try { fs.mkdirSync(dir, { recursive: true }); } catch (_) {}
+  return await shell.openPath(dir);
+});
 
 ipcMain.handle("fk-app-desktop:open-view", (_ev, page) => {
   if (!mainWindow || !staticBaseUrl) return false;
