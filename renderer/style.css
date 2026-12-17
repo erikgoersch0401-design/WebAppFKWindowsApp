@@ -36,7 +36,46 @@ html.dark-mode, body.dark-mode {
     position: fixed; top: 20px; left: 20px; cursor: pointer; z-index: 110;
     display: flex; flex-direction: column; gap: 5px; padding: 10px;
 }
-.settings-trigger span { width: 30px; height: 4px; background-color: currentColor; border-radius: 2px; }
+.settings-trigger > span:not(.wt-upd-badge) { width: 30px; height: 4px; background-color: currentColor; border-radius: 2px; }
+.wt-upd-badge {
+    position: absolute; top: 2px; right: 1px;
+    min-width: 19px; height: 19px; padding: 0 5px; box-sizing: border-box;
+    border-radius: 999px; background: #e50914; color: #ffffff;
+    font-size: 11px; font-weight: 800; line-height: 19px; text-align: center;
+    box-shadow: 0 0 0 2px #ffffff; font-variant-numeric: tabular-nums; pointer-events: none;
+}
+.dark-mode .wt-upd-badge { box-shadow: 0 0 0 2px #1a1a22; }
+.wt-upd-menu-right {
+    display: inline-flex; align-items: center; gap: 8px; flex: none;
+}
+.wt-upd-badge-inline {
+    display: inline-flex; align-items: center; justify-content: center; flex: none;
+    min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box;
+    border-radius: 999px; background: #e50914; color: #ffffff;
+    font-size: 11px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums;
+}
+.wt-upd-toast {
+    position: fixed; right: 20px; bottom: 114px; z-index: 160;
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 12px; border-radius: 12px;
+    background: #ffffff; color: #111116; border: 1.5px solid #e50914;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18);
+    font-size: 13px; font-weight: 600; max-width: calc(100vw - 40px);
+}
+.dark-mode .wt-upd-toast {
+    background: #1b1b24; color: #f4f4f8; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.52);
+}
+.wt-upd-toast-text { white-space: nowrap; }
+.wt-upd-toast-btn {
+    border: 0; border-radius: 999px; padding: 6px 12px;
+    background: #e50914; color: #ffffff; font-size: 12px; font-weight: 700; cursor: pointer;
+}
+.wt-upd-toast-btn:hover { background: #b80710; }
+.wt-upd-toast-close {
+    border: 0; background: transparent; color: inherit; opacity: 0.7;
+    font-size: 18px; line-height: 1; padding: 2px 6px; cursor: pointer;
+}
+.wt-upd-toast-close:hover { opacity: 1; }
 
 /* Profilbild Trigger (Rechts Oben) */
 .profile-trigger {
@@ -205,42 +244,27 @@ html.dark-mode, body.dark-mode {
 }
 .dark-mode .sys-secondary-btn:hover { border-color: #ff4444; color: #ff6666; }
 .sys-prog-wrap {
-    margin: 10px 0 6px; padding: 10px 12px; border-radius: 10px;
-    background: #eef0f6; border: 1px solid #d8dbe6;
+    margin: 10px 0 6px; padding: 8px 10px; border-radius: 10px;
+    background: #0c0c12; border: 1px solid rgba(229, 9, 20, 0.35);
 }
 .dark-mode .sys-prog-wrap {
-    background: #171720; border-color: #2f2f3e;
+    background: #0c0c12; border-color: rgba(255, 65, 78, 0.42);
 }
-.sys-prog-head {
-    display: flex; align-items: center; justify-content: space-between; gap: 10px;
-    font-size: 12.5px; font-weight: 700; margin-bottom: 6px; color: #111116;
+.fk-energy-track {
+    position: relative; width: 100%; height: 14px; border-radius: 999px;
+    background: #191924; overflow: visible;
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.65);
 }
-.dark-mode .sys-prog-head { color: #f4f4f8; }
-.sys-prog-step { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sys-prog-pct { flex: none; color: #d90b16; font-variant-numeric: tabular-nums; }
-.dark-mode .sys-prog-pct { color: #ff4d58; }
-.sys-prog-track {
-    width: 100%; height: 9px; border-radius: 999px; background: #d6d9e4; overflow: hidden;
+.fk-energy-fill {
+    position: relative; height: 100%; border-radius: 999px;
+    background: linear-gradient(90deg, #8b0008 0%, #e50914 68%, #ff4d58 96%, #ffd6d9 100%);
+    box-shadow: 0 0 14px rgba(229, 9, 20, 0.78), 0 0 4px rgba(255, 110, 120, 0.9);
+    transition: none;
 }
-.dark-mode .sys-prog-track { background: #2b2b38; }
-.sys-prog-bar {
-    height: 100%; border-radius: 999px;
-    background: linear-gradient(90deg, #c80812, #e50914, #ff3a46);
-    transition: width 0.4s ease;
+.fk-energy-wave {
+    position: absolute; left: 0; top: 50%; transform: translateY(-50%);
+    width: 100%; height: 26px; pointer-events: none;
 }
-.sys-prog-bar.is-active {
-    background-size: 200% 100%;
-    animation: fkProgPulse 1.4s linear infinite;
-}
-@keyframes fkProgPulse {
-    0% { filter: brightness(1); }
-    50% { filter: brightness(1.18); }
-    100% { filter: brightness(1); }
-}
-.sys-prog-detail {
-    margin-top: 6px; font-size: 11.5px; color: #525260; min-height: 15px;
-}
-.dark-mode .sys-prog-detail { color: #a8a8ba; }
 .login-btn {
     background-color: gray; color: white; border: none; padding: 12px;
     border-radius: 8px; cursor: pointer; font-size: 16px; transition: background 0.3s;

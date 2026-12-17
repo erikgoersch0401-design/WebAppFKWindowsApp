@@ -52,6 +52,10 @@ let staticServer = null;
 let staticBaseUrl = "";
 let localHttpErrors = [];
 let cachedAppIcon = null;
+let splashCreatedAt = 0;
+let updateCheckTimer = null;
+let lastNotifiedUpdateCommit = "";
+let latestUpdateCheckResult = null;
 
 if (!IS_SMOKE_TEST) {
   const gotLock = app.requestSingleInstanceLock();
@@ -431,7 +435,8 @@ async function checkForUpdates() {
   }
 
   let hasUpdate = Boolean(remoteVersion && remoteVersion !== app.getVersion());
-  if (!hasUpdate && meta.commit && remoteCommit && meta.commit !== remoteCommit) {
+  let codeCommitCount = 0;
+  if (meta.commit && remoteCommit && meta.commit !== remoteCommit) {
     let codeChanged = true;
     if (ghExe) {
       const cmpRes = await execFilePromise(ghExe, ["api", `repos/${REPO_SLUG}/compare/${meta.commit}...${remoteCommit}`]);
@@ -440,11 +445,20 @@ async function checkForUpdates() {
           const cmpData = JSON.parse(cmpRes.stdout);
           const files = Array.isArray(cmpData.files) ? cmpData.files : [];
           codeChanged = files.some(f => f && f.filename && !/^(README\.md|\.github\/)/i.test(String(f.filename)));
+          const commits = Array.isArray(cmpData.commits) ? cmpData.commits : [];
+          codeCommitCount = commits.filter(c => {
+            const msg = String((c && c.commit && c.commit.message) || "").split("\n")[0].trim();
+            return msg && !/^(docs:\s*update README|Merge\b|Coding Bro)/i.test(msg);
+          }).length;
+          if (codeChanged && codeCommitCount === 0) {
+            codeCommitCount = Number(cmpData.ahead_by) || 1;
+          }
         } catch (_) {}
       }
     }
-    hasUpdate = codeChanged;
+    if (!hasUpdate) hasUpdate = codeChanged;
   }
+  const updateCount = hasUpdate ? Math.max(1, codeCommitCount || 1) : 0;
 
   return {
     ok: true,
@@ -458,6 +472,7 @@ async function checkForUpdates() {
     remoteDate,
     remoteMessage,
     hasUpdate,
+    updateCount,
     hasReleaseExe,
     releaseTag,
     canAutoUpdate: Boolean(localRepoDir || hasReleaseExe),
@@ -466,19 +481,46 @@ async function checkForUpdates() {
   };
 }
 
+function emitUpdateAvailable(res) {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    try { mainWindow.webContents.send("fk-app-desktop:update-available", res); } catch (_) {}
+  }
+}
+
+async function runBackgroundUpdateCheck() {
+  if (IS_SMOKE_TEST) return;
+  try {
+    const res = await checkForUpdates();
+    if (!res || !res.ok) return;
+    latestUpdateCheckResult = res;
+    emitUpdateAvailable(res);
+    if (res.hasUpdate && res.remoteCommit && res.remoteCommit !== lastNotifiedUpdateCommit) {
+      lastNotifiedUpdateCommit = res.remoteCommit;
+      const count = Math.max(1, Number(res.updateCount) || 1);
+      if (Notification.isSupported()) {
+        const n = new Notification({
+          title: "FitnessKind Member-App – Update verfügbar",
+          body: count === 1
+            ? `1 neues Update verfügbar (${res.remoteShortSha || res.remoteVersion || "neu"}).`
+            : `${count} neue Updates verfügbar (${res.remoteShortSha || res.remoteVersion || "neu"}).`
+        });
+        n.on("click", () => {
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            if (mainWindow.isMinimized()) mainWindow.restore();
+            if (!mainWindow.isVisible()) mainWindow.show();
+            mainWindow.focus();
+          }
+        });
+        n.show();
+      }
+    }
+  } catch (_) {}
+}
+
 function emitUpdateProgress(payload) {
   if (mainWindow && !mainWindow.isDestroyed()) {
     try { mainWindow.webContents.send("fk-app-desktop:update-progress", payload); } catch (_) {}
   }
-}
-
-function formatEtaSeconds(sec) {
-  const s = Math.max(0, Math.round(Number(sec) || 0));
-  if (s <= 3) return "fast fertig";
-  if (s < 60) return `ca. ${s} Sek.`;
-  const mins = Math.floor(s / 60);
-  const rem = s % 60;
-  return rem >= 5 ? `ca. ${mins} Min. ${rem} Sek.` : `ca. ${mins} Min.`;
 }
 
 function runStreamingCommand(cmd, args, options = {}, onLine) {
@@ -523,25 +565,13 @@ function runStreamingCommand(cmd, args, options = {}, onLine) {
 async function installAppUpdate() {
   const localRepoDir = getResolvedLocalRepoDir();
   const ghExe = resolveGhCli();
-  emitUpdateProgress({
-    percent: 6,
-    step: "Schritt 1/5: Prüfe GitHub-Stand & lokalen Ordner…",
-    etaText: formatEtaSeconds(80),
-    detail: "Vergleiche lokale Version mit origin/main…",
-    active: true
-  });
+  emitUpdateProgress({ percent: 6, active: true });
   const check = await checkForUpdates();
 
   if (localRepoDir) {
     let nsisTimer = null;
     try {
-      emitUpdateProgress({
-        percent: 16,
-        step: "Schritt 2/5: Lade Änderungen von GitHub (git pull)…",
-        etaText: formatEtaSeconds(70),
-        detail: "Synchronisiere WebToolFK und Windows-App-Repo…",
-        active: true
-      });
+      emitUpdateProgress({ percent: 16, active: true });
       const wtDir = getWebtoolRootCandidates().find(d => {
         try { return fs.existsSync(path.join(d, ".git")); } catch (_) { return false; }
       });
@@ -555,7 +585,7 @@ async function installAppUpdate() {
       if (stRepo.ok && !stRepo.stdout.trim()) {
         const pullRes = await execFilePromise("git", ["pull", "--ff-only", "origin", "main"], { cwd: localRepoDir });
         if (!pullRes.ok) {
-          emitUpdateProgress({ percent: 0, step: "Git-Pull fehlgeschlagen", etaText: "", detail: pullRes.stderr || pullRes.stdout, active: false, error: true });
+          emitUpdateProgress({ percent: 0, active: false, error: true });
           return {
             ok: false,
             error: "Git-Pull fehlgeschlagen: " + (pullRes.stderr || pullRes.stdout || "Bitte manuell prüfen."),
@@ -564,23 +594,11 @@ async function installAppUpdate() {
         }
       }
 
-      emitUpdateProgress({
-        percent: 28,
-        step: "Schritt 3/5: Synchronisiere Oberfläche & Assets…",
-        etaText: formatEtaSeconds(60),
-        detail: "Bereite Build & Windows-Setup vor…",
-        active: true
-      });
+      emitUpdateProgress({ percent: 28, active: true });
 
       const npmCmd = process.platform === "win32" ? "npm.cmd" : "npm";
       let currentPct = 36;
-      emitUpdateProgress({
-        percent: currentPct,
-        step: "Schritt 4/5: Erstelle Windows-Setup (electron-builder)…",
-        etaText: formatEtaSeconds(55),
-        detail: "Starte sync-from-webtool.js & Packaging…",
-        active: true
-      });
+      emitUpdateProgress({ percent: currentPct, active: true });
 
       const buildRes = await runStreamingCommand(npmCmd, ["run", "build:win"], {
         cwd: localRepoDir,
@@ -589,38 +607,37 @@ async function installAppUpdate() {
       }, line => {
         if (/executing @electron\/rebuild/i.test(line)) {
           currentPct = Math.max(currentPct, 42);
-          emitUpdateProgress({ percent: currentPct, step: "Schritt 4/5: Prüfe Laufzeit-Abhängigkeiten…", etaText: formatEtaSeconds(50), detail: line, active: true });
+          emitUpdateProgress({ percent: currentPct, active: true });
         } else if (/packaging\s+platform=win32/i.test(line)) {
           currentPct = Math.max(currentPct, 52);
-          emitUpdateProgress({ percent: currentPct, step: "Schritt 4/5: Packe Anwendungsdaten (app.asar)…", etaText: formatEtaSeconds(42), detail: line, active: true });
+          emitUpdateProgress({ percent: currentPct, active: true });
         } else if (/updating asar integrity/i.test(line)) {
           currentPct = Math.max(currentPct, 64);
-          emitUpdateProgress({ percent: currentPct, step: "Schritt 4/5: Prüfe Integrität der Anwendung…", etaText: formatEtaSeconds(32), detail: "Aktualisiere ASAR-Prüfsumme…", active: true });
+          emitUpdateProgress({ percent: currentPct, active: true });
         } else if (/\[after-pack\]/i.test(line)) {
           currentPct = Math.max(currentPct, 72);
-          emitUpdateProgress({ percent: currentPct, step: "Schritt 4/5: Bette Windows-Icon & Metadaten ein…", etaText: formatEtaSeconds(26), detail: line, active: true });
+          emitUpdateProgress({ percent: currentPct, active: true });
         } else if (/building\s+target=nsis/i.test(line)) {
           currentPct = Math.max(currentPct, 78);
           let nsisTick = 0;
-          emitUpdateProgress({ percent: currentPct, step: "Schritt 4/5: Komprimiere Windows-Setup (~425 MB)…", etaText: formatEtaSeconds(24), detail: "Erzeuge Installationsprogramm (NSIS)…", active: true });
+          emitUpdateProgress({ percent: currentPct, active: true });
           if (!nsisTimer) {
             nsisTimer = setInterval(() => {
               nsisTick++;
               const nextPct = Math.min(94, 78 + nsisTick);
-              const remSec = Math.max(4, 24 - Math.round(nsisTick * 1.4));
-              emitUpdateProgress({ percent: nextPct, step: "Schritt 4/5: Komprimiere Windows-Setup (~425 MB)…", etaText: formatEtaSeconds(remSec), detail: "NSIS-Komprimierung läuft…", active: true });
+              emitUpdateProgress({ percent: nextPct, active: true });
             }, 2000);
           }
         } else if (/building block map/i.test(line)) {
           if (nsisTimer) { clearInterval(nsisTimer); nsisTimer = null; }
           currentPct = Math.max(currentPct, 96);
-          emitUpdateProgress({ percent: currentPct, step: "Schritt 4/5: Schließe Installer-Paket ab…", etaText: formatEtaSeconds(3), detail: "Erstelle Blockmap & finale Setup-Datei…", active: true });
+          emitUpdateProgress({ percent: currentPct, active: true });
         }
       });
 
       if (nsisTimer) { clearInterval(nsisTimer); nsisTimer = null; }
       if (!buildRes.ok) {
-        emitUpdateProgress({ percent: 0, step: "Build fehlgeschlagen", etaText: "", detail: (buildRes.stderr || buildRes.stdout).slice(-180), active: false, error: true });
+        emitUpdateProgress({ percent: 0, active: false, error: true });
         return {
           ok: false,
           error: "Build fehlgeschlagen: " + (buildRes.stderr || buildRes.stdout).slice(-280),
@@ -633,14 +650,7 @@ async function installAppUpdate() {
         : [];
       if (setupFiles.length) {
         const setupPath = path.join(distDir, setupFiles.sort().slice(-1)[0]);
-        emitUpdateProgress({
-          percent: 100,
-          step: "Schritt 5/5: Starte neuen Setup-Assistenten…",
-          etaText: "Fertig!",
-          detail: path.basename(setupPath) + " wird geöffnet…",
-          active: false,
-          done: true
-        });
+        emitUpdateProgress({ percent: 100, active: false, done: true });
         const child = spawn(setupPath, [], { cwd: distDir, detached: true, stdio: "ignore", windowsHide: false });
         child.unref();
         setTimeout(() => app.quit(), 1200);
@@ -652,27 +662,14 @@ async function installAppUpdate() {
   }
 
   if (ghExe && check && check.hasReleaseExe && check.releaseTag) {
-    emitUpdateProgress({
-      percent: 20,
-      step: "Lade Setup-Installer von GitHub Releases…",
-      etaText: formatEtaSeconds(35),
-      detail: `Release ${check.releaseTag} wird heruntergeladen…`,
-      active: true
-    });
+    emitUpdateProgress({ percent: 25, active: true });
     const tmpDir = path.join(os.tmpdir(), "fk-webapp-update");
     fs.mkdirSync(tmpDir, { recursive: true });
     const dlRes = await execFilePromise(ghExe, ["release", "download", check.releaseTag, "--repo", REPO_SLUG, "--pattern", "*Setup*.exe", "--dir", tmpDir, "--clobber"], { timeout: 180000 });
     const exeName = fs.existsSync(tmpDir) ? fs.readdirSync(tmpDir).find(f => /\.exe$/i.test(f)) : "";
     if (dlRes.ok && exeName) {
       const setupPath = path.join(tmpDir, exeName);
-      emitUpdateProgress({
-        percent: 100,
-        step: "Download abgeschlossen – starte Setup…",
-        etaText: "Fertig!",
-        detail: exeName,
-        active: false,
-        done: true
-      });
+      emitUpdateProgress({ percent: 100, active: false, done: true });
       const child = spawn(setupPath, [], { cwd: tmpDir, detached: true, stdio: "ignore", windowsHide: false });
       child.unref();
       setTimeout(() => app.quit(), 1200);
@@ -680,7 +677,7 @@ async function installAppUpdate() {
     }
   }
 
-  emitUpdateProgress({ percent: 0, step: "Kein direkter Update-Pfad gefunden", etaText: "", detail: "GitHub-Repository wird im Browser geöffnet.", active: false, error: true });
+  emitUpdateProgress({ percent: 0, active: false, error: true });
   return {
     ok: false,
     error: "Kein direkter Update-Pfad gefunden – GitHub-Repository wird geöffnet.",
@@ -817,16 +814,27 @@ function setSplashStatus(text) {
   } catch (_) {}
 }
 
+function setSplashProgress(percent, statusText) {
+  if (!splashWindow || splashWindow.isDestroyed()) return;
+  try {
+    splashWindow.webContents.send("fk-splash:progress", {
+      percent: Number(percent || 0),
+      statusText: statusText ? String(statusText) : ""
+    });
+  } catch (_) {}
+}
+
 function createSplashWindow() {
+  splashCreatedAt = Date.now();
   splashWindow = new BrowserWindow({
-    width: 460,
-    height: 290,
+    width: 560,
+    height: 360,
     frame: false,
     resizable: false,
     movable: true,
     center: true,
     show: true,
-    backgroundColor: "#14141c",
+    backgroundColor: "#050508",
     icon: getWindowIcon(),
     webPreferences: {
       preload: path.join(__dirname, "splash-preload.js"),
@@ -986,14 +994,23 @@ function createWindow(options = {}) {
     let revealDone = false;
     const revealMain = () => {
       if (revealDone || !mainWindow || mainWindow.isDestroyed()) return;
+      const remaining = Math.max(0, 2000 - (Date.now() - (splashCreatedAt || Date.now())));
+      if (remaining > 0) {
+        setTimeout(revealMain, remaining);
+        return;
+      }
       revealDone = true;
+      setSplashProgress(100, "Bereit");
       if (saved.isMaximized) mainWindow.maximize();
       mainWindow.show();
       mainWindow.focus();
-      closeSplashWindow();
+      setTimeout(() => closeSplashWindow(), 120);
     };
     mainWindow.once("ready-to-show", revealMain);
     setTimeout(revealMain, 8000);
+    mainWindow.webContents.on("did-finish-load", () => {
+      if (latestUpdateCheckResult) emitUpdateAvailable(latestUpdateCheckResult);
+    });
 
     let saveTimer = null;
     const scheduleSave = () => {
@@ -1086,7 +1103,12 @@ ipcMain.handle("fk-app-desktop:save-cloud-api-key", (_ev, apiKey) => {
 });
 
 ipcMain.handle("fk-app-desktop:check-updates", async () => {
-  return await checkForUpdates();
+  const res = await checkForUpdates();
+  if (res && res.ok) {
+    latestUpdateCheckResult = res;
+    emitUpdateAvailable(res);
+  }
+  return res;
 });
 
 ipcMain.handle("fk-app-desktop:install-update", async () => {
@@ -1184,7 +1206,7 @@ async function runSmokeTest() {
   await new Promise(r => mainWindow.webContents.once("did-finish-load", r));
   await new Promise(r => setTimeout(r, 1500));
 
-  let webappProbe = { webappDomOk: false, updaterDomOk: false, menuPlacementOk: false, progressBarOk: false, ipcOk: false, cloudBridgeOk: false };
+  let webappProbe = { webappDomOk: false, updaterDomOk: false, menuPlacementOk: false, progressBarOk: false, updateCounterOk: false, ipcOk: false, cloudBridgeOk: false };
   try {
     webappProbe = await mainWindow.webContents.executeJavaScript(`
       (function () {
@@ -1218,14 +1240,25 @@ async function runSmokeTest() {
           progressBarOk: Boolean(
             document.getElementById("waUpdaterProgressWrap") &&
             document.getElementById("waUpdaterProgressBar") &&
-            document.getElementById("waUpdaterProgressPct")
+            document.getElementById("waUpdaterWaveCanvas") &&
+            !document.getElementById("waUpdaterProgressPct") &&
+            !document.getElementById("waUpdaterProgressDetail")
+          ),
+          updateCounterOk: Boolean(
+            document.getElementById("waLoginMenuUpdateBadge") &&
+            document.getElementById("waMainMenuUpdateBadge") &&
+            document.getElementById("waLoginSheetUpdBadge") &&
+            document.getElementById("waMenuHeaderUpdBadge") &&
+            document.getElementById("waUpdateBanner") &&
+            document.getElementById("waUpdateBannerCount")
           ),
           ipcOk: Boolean(
             window.FKAppDesktop &&
             window.FKAppDesktop.isNativeDesktop === true &&
             typeof window.FKAppDesktop.saveCloudApiKey === "function" &&
             typeof window.FKAppDesktop.checkForUpdates === "function" &&
-            typeof window.FKAppDesktop.onUpdateProgress === "function"
+            typeof window.FKAppDesktop.onUpdateProgress === "function" &&
+            typeof window.FKAppDesktop.onUpdateAvailable === "function"
           ),
           cloudBridgeOk: typeof window.FKCloud === "object" && typeof window.FKCloud.saveAndConnectApiKey === "function"
         };
@@ -1260,6 +1293,7 @@ async function runSmokeTest() {
     webappProbe.updaterDomOk &&
     webappProbe.menuPlacementOk &&
     webappProbe.progressBarOk &&
+    webappProbe.updateCounterOk &&
     webappProbe.ipcOk &&
     webappProbe.cloudBridgeOk &&
     webseiteProbe.webseiteDomOk &&
@@ -1276,6 +1310,7 @@ async function runSmokeTest() {
     updaterDomOk: webappProbe.updaterDomOk,
     menuPlacementOk: webappProbe.menuPlacementOk,
     progressBarOk: webappProbe.progressBarOk,
+    updateCounterOk: webappProbe.updateCounterOk,
     webseiteDomOk: webseiteProbe.webseiteDomOk,
     ipcOk: webappProbe.ipcOk,
     cloudBridgeOk: webappProbe.cloudBridgeOk,
@@ -1293,7 +1328,7 @@ app.whenReady().then(async () => {
 
   if (!IS_SMOKE_TEST) {
     createSplashWindow();
-    setSplashStatus("App-Server wird gestartet…");
+    setSplashProgress(18, "App-Server wird gestartet…");
   }
 
   const srv = await createStaticServer();
@@ -1306,11 +1341,17 @@ app.whenReady().then(async () => {
     return;
   }
 
-  setSplashStatus("Mitglieder-App wird geladen…");
+  setSplashProgress(80, "Member-App wird geladen…");
   createWindow();
+  setTimeout(runBackgroundUpdateCheck, 3500);
+  updateCheckTimer = setInterval(runBackgroundUpdateCheck, 10 * 60 * 1000);
 });
 
 app.on("before-quit", () => {
+  if (updateCheckTimer) {
+    clearInterval(updateCheckTimer);
+    updateCheckTimer = null;
+  }
   if (staticServer) {
     try { staticServer.close(); } catch (_) {}
     staticServer = null;
