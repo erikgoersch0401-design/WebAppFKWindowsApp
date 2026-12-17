@@ -1,6 +1,6 @@
 # WebAppFK Windows App (`WebAppFKWindowsApp`)
 
-> **Letzter GitHub-Upload:** Zuletzt am **17. Dezember 2026 um 09:30 Uhr (MEZ)** auf GitHub (`origin/main`) hochgeladen – inklusive nativer Blitz-/Glühbirnen-Startanimation („FitnessKind · MEMBER-APP“), automatischer Update-Meldung mit Zahlen-Counter, rotem Energie-Wellen-Ladebalken ohne Zeitlogik und bestandenem gepacktem `--smoke-test`.
+> **Letzter GitHub-Upload:** Zuletzt am **17. Dezember 2026 um 09:58 Uhr (MEZ)** auf GitHub (`origin/main`) hochgeladen – als **FitnessKind Member App** mit transparentem Splashscreen („FitnessKind · MEMBER APP“), automatischer `%APPDATA%`-Migration, Update-Meldung mit Zahlen-Counter, Energie-Wellen-Ladebalken ohne Zeitlogik und bestandenem gepacktem `--smoke-test`.
 
 > **Automatisierter Monitoring- & WhatsApp-Reminder (10-Minuten-Intervall):**  
 > Dieses README sowie die READMEs von [`FitnessKindV6`](https://github.com/erikgoersch0401-design/FitnessKindV6), [`WebToolFK`](https://github.com/erikgoersch0401-design/WebToolFK) und [`WebToolFKWindowsApp`](https://github.com/erikgoersch0401-design/WebToolFKWindowsApp) werden alle **10 Minuten** über GitHub ausgelesen, sodass der KI-Bot alle **10 Minuten** eine Status-Erinnerung per **WhatsApp** senden kann.
@@ -9,15 +9,15 @@ Eigenständige **native Windows-Desktop-Anwendung (Electron)** für Mitglieder, 
 
 ## So startest du es
 - **Richtiger Desktop-Ordner:** Öffne auf deinem PC den Ordner **`WebAppFKWindowsApp`**.
-- **Option 1 – Richtig auf Windows installieren (empfohlen):** Doppelklick auf **`Setup-Installieren.cmd`** (oder direkt auf **`dist\FitnessKind-App-Setup-1.0.0.exe`**). Damit startet der Standard-Windows-Setup-Assistent. Nach der Installation findest du das Programm **FitnessKind App** dauerhaft auf dem **Desktop** und im **Startmenü → FitnessKind**.
-- **Option 2 – Direkt ohne Installation starten:** Doppelklick auf **`Start-FitnessKind-App-Windows.cmd`** direkt im Ordner **`WebAppFKWindowsApp`** (startet sofort `dist\win-unpacked\FitnessKind App.exe`, falls gebaut, bzw. richtet die lokale Laufzeit einmalig ein und hält bei Fehlern sauber an).
+- **Option 1 – Richtig auf Windows installieren (empfohlen):** Doppelklick auf **`Setup-Installieren.cmd`** (oder direkt auf **`dist\FitnessKind-Member-App-Setup-1.0.0.exe`**). Damit startet der Standard-Windows-Setup-Assistent. Nach der Installation findest du das Programm **FitnessKind Member App** dauerhaft auf dem **Desktop** und im **Startmenü → FitnessKind**.
+- **Option 2 – Direkt ohne Installation starten:** Doppelklick auf **`Start-FitnessKind-App-Windows.cmd`** direkt im Ordner **`WebAppFKWindowsApp`** (startet sofort `dist\win-unpacked\FitnessKind Member App.exe`, falls gebaut, bzw. richtet die lokale Laufzeit einmalig ein und hält bei Fehlern sauber an).
 
 ## Einmalige Installation & Start unter Windows
 ### Variante A – Standard Windows Setup-Assistent (empfohlen)
-1. **Setup direkt starten:** Doppelklick auf **`Setup-Installieren.cmd`** (oder direkt `dist\FitnessKind-App-Setup-1.0.0.exe` starten, falls bereits gebaut).
-2. **Standard-Setup-Bildschirme durchklicken:** Sprache wählen (Deutsch/Englisch), Willkommen-Bildschirm, Lizenz-/Nutzungshinweis annehmen, Installationsordner wählen und Desktop- sowie Startmenü-Verknüpfungen (`FitnessKind App`) anlegen.
-3. **Automatischer Abschluss & Deinstallation:** Die App startet direkt mit dem nativen Startup-Splashscreen (`splash.html`), eigenem Windows-Icon (`build\icon.ico`) und lässt sich regulär über **Windows Apps & Features** sauber deinstallieren.
-   *(Optional die Datei `cloud-config.local.js` über das App-Menü **FitnessKind App → Cloud-Konfiguration importieren…** auswählen oder nach `%APPDATA%\FitnessKind App\` legen.)*
+1. **Setup direkt starten:** Doppelklick auf **`Setup-Installieren.cmd`** (oder direkt `dist\FitnessKind-Member-App-Setup-1.0.0.exe` starten, falls bereits gebaut).
+2. **Standard-Setup-Bildschirme durchklicken:** Sprache wählen (Deutsch/Englisch), Willkommen-Bildschirm, Lizenz-/Nutzungshinweis annehmen, Installationsordner wählen und Desktop- sowie Startmenü-Verknüpfungen (`FitnessKind Member App`) anlegen.
+3. **Automatischer Abschluss & Deinstallation:** Die App startet direkt mit dem transparenten Startup-Splashscreen (`splash.html` / `build/splash-emblem.png`), eigenem Windows-Icon (`build\icon.ico`) und lässt sich regulär über **Windows Apps & Features** sauber deinstallieren.
+   *(Optional die Datei `cloud-config.local.js` über das App-Menü **FitnessKind Member App → Cloud-Konfiguration importieren…** auswählen oder nach `%APPDATA%\FitnessKind Member App\` legen; bestehende Daten aus `%APPDATA%\FitnessKind App` werden automatisch migriert.)*
 
 ### Variante B – Direktstart aus dem Quellordner / GitHub Actions Build
 1. **Node.js einmalig installieren:** Mindestens **Node.js 18 LTS / 20 LTS** von `https://nodejs.org/de/download` herunterladen und installieren (falls noch nicht auf dem PC vorhanden).
@@ -27,13 +27,13 @@ Eigenständige **native Windows-Desktop-Anwendung (Electron)** für Mitglieder, 
    ```
 3. **App oder Setup lokal erzeugen:**
    - Doppelklick auf **`Start-FitnessKind-App-Windows.cmd`** (prüft Node.js, richtet Electron ein und startet direkt) **oder**
-   - **`npm.cmd run build:win`** (erzeugt `dist\FitnessKind-App-Setup-1.0.0.exe`; automatische CI-Builds laufen ebenfalls über `.github/workflows/build-windows-setup.yml`).
+   - **`npm.cmd run build:win`** (erzeugt `dist\FitnessKind-Member-App-Setup-1.0.0.exe`; automatische CI-Builds laufen ebenfalls über `.github/workflows/build-windows-setup.yml`).
 
 ## Enthaltene Funktionen (1:1 zu WebApp & Android `FitnessKindV6`)
 - **Separates Desktop-Programm (`127.0.0.1:47820`):** Lädt die komplette FitnessKind WebApp (`webapp.html`), Webseite (`webseite.html`) sowie alle BitME 3D-Avatare (`models/`) mit Firebase Echtzeit-Cloud-Sync.
 - **Community = Experience:** Zentrierter Header mit „Deine Storie“, volle 24h-Stories-Leiste (Mehrfachauswahl & Vollbild-Viewer), schwebende Experience Left Bar mit Augen-Toggle, Feed Full-Bleed, Moments 15er-Endlos-Mosaik + vergrößerte Blur-Vorschau, 3-Schritt-Beitrags-Flow (6 Live-Filter, Umfrage & KI-Banner) sowie „Mein Bereich“ & Fremdprofil mit rotierenden Orbit-Blasen, 160-Zeichen-Bio-Vorschau, Social-Icons, Highlights-Wechselcontainer, 1×2-Raster, Erste-Beitrags-Glocke und Kundenservice-E-Mail-Kopie-Schalter.
 - **Native Windows-Integration (`window.FKAppDesktop`):** Menüwechsel zwischen Mitglieder-App und Webseite, direktes Öffnen von App-Datenordner & App-Programmordner über das Menü **Ordner** (`openFolder`), Systembenachrichtigungen und externes Link-Handling.
-- **Kein Geheimnis im Git-Repo:** `cloud-config.local.js` ist per `.gitignore` ausgeschlossen und wird lokal aus `%APPDATA%\FitnessKind App` bzw. dem Nachbarordner nachgeladen.
+- **Kein Geheimnis im Git-Repo:** `cloud-config.local.js` ist per `.gitignore` ausgeschlossen und wird lokal aus `%APPDATA%\FitnessKind Member App` bzw. dem Nachbarordner nachgeladen.
 
 ## Synchronisation mit `WebToolFK`
 ```cmd
@@ -42,7 +42,7 @@ npm.cmd run sync-web
 
 ## Offene Folgepunkte (Abgleich & Desktop-Benennung)
 - [ ] **Member-App noch genauer an Android (`FitnessKindV6`) anpassen:** Die **Member-App** (`webapp.html` / `WebAppFKWindowsApp`) muss später noch einmal Punkt für Punkt gegen die aktuelle Android-App (`FitnessKindV6`) gegengeprüft und angeglichen werden – einige Funktionen stehen noch auf älterem Stand und neuere Android-Funktionen sind teils noch nicht vollständig bzw. nicht exakt umgesetzt.
-- [ ] **App auf dem Desktop passend zum Start-Untertitel benennen:** Künftig vor einem Build bzw. Update-Release den Windows-App- und Desktop-Verknüpfungsnamen (`productName` / Verknüpfung inklusive `%APPDATA%`-Migration) passend zum Untertitel der Startanimation als **FitnessKind Member-App** festlegen, damit Desktop-Name und Startscreen exakt übereinstimmen.
+- [x] 2026-12-17 09:58 **App auf dem Desktop als FitnessKind Member App benannt:** Windows-Anwendung, Verknüpfungen, Installer und `%APPDATA%`-Migration (`migrateLegacyUserDataDir()` aus `%APPDATA%\FitnessKind App`) passend auf **FitnessKind Member App** umgestellt.
 
 ## Update-Log
 
@@ -54,3 +54,4 @@ npm.cmd run sync-web
 - [x] 2026-12-17 08:53 Einheitliches neues FitnessKind-Desktop- & Setup-Icon (Schild mit Hantel & Glühbirne, synchron zu Android `FitnessKindV6` und `WebToolFKWindowsApp`) in `build\icon.ico`, `build\icon.png`, `build\installerSidebar.bmp` und `build\installerHeader.bmp` eingebunden, `FitnessKind-App-Setup-1.0.0.exe` neu gebaut (`425.427.330` Bytes) und per `--smoke-test` verifiziert (`ok: true`, `updaterDomOk: true`, `webappDomOk: true`, `webseiteDomOk: true`, `glbRangeOk: true`, `httpErrors: []`).
 - [x] 2026-12-17 09:07 Updater in **App Einstellungen** (`#btnLoginSheetUpdater`) & **Menü** (`#btnMenuHeaderUpdater`) oben links auf Header-Höhe als reines Download-Vektor-SVG ohne Textbeschriftung platziert sowie Live-Fortschrittsbalken mit Restzeit-Anzeige (`onUpdateProgress` / `fk-app-desktop:update-progress` in `main.js` & `preload.js`) integriert, `renderer/` per SHA-256 1:1 mit `WebToolFK` synchronisiert, `FitnessKind-App-Setup-1.0.0.exe` neu gebaut (`425.430.221` Bytes) und per gepacktem `--smoke-test` verifiziert (`ok: true`, `webappDomOk: true`, `updaterDomOk: true`, `menuPlacementOk: true`, `progressBarOk: true`, `webseiteDomOk: true`, `glbRangeOk: true`, `httpErrors: []`).
 - [x] 2026-12-17 09:30 Native Startanimation (`splash.html` / `splash-preload.js`, lautlos, ohne Desktop-Vorspann) mit Blitz-Zündung, Glühbirnen-Flash, Funken, **FitnessKind** + roter Leuchtlinie + Untertitel **MEMBER-APP** und rotem Energie-Ladebalken umgesetzt; Zeit-/Restzeitlogik im Updater komplett entfernt (`onUpdateProgress`), automatische Update-Prüfung mit Windows-Benachrichtigung, Banner (`#waUpdateBanner`) und Zahlen-Counter (`updateCount` / `onUpdateAvailable` in `main.js` & `preload.js`) eingebaut, `FitnessKind-App-Setup-1.0.0.exe` neu gebaut (`425.433.653` Bytes) und per `--smoke-test` verifiziert (`ok: true`, `webappDomOk: true`, `updaterDomOk: true`, `menuPlacementOk: true`, `progressBarOk: true`, `updateCounterOk: true`, `webseiteDomOk: true`, `glbRangeOk: true`, `httpErrors: []`). Offene Folgepunkte für Android-Detailabgleich und künftige Desktop-Benennung als **FitnessKind Member-App** ergänzt.
+- [x] 2026-12-17 09:58 Transparenter Splashscreen (`splash.html` / `main.js` mit `transparent: true`, `hasShadow: false`, `backgroundColor: "#00000000"`, freigestelltem `build/splash-emblem.png` ohne Rahmenbox und Untertitel **MEMBER APP**) sowie vollständige Umbenennung auf **FitnessKind Member App** (`package.json`, `Setup-Installieren.cmd`, `Start-FitnessKind-App-Windows.cmd`, `.github/workflows/build-windows-setup.yml`, inklusive `migrateLegacyUserDataDir()` aus `%APPDATA%\FitnessKind App`) umgesetzt; `FitnessKind-Member-App-Setup-1.0.0.exe` neu gebaut (`425.588.326` Bytes) und per gepacktem `--smoke-test` verifiziert (`ok: true`, `app: "FitnessKind Member App"`, `webappDomOk: true`, `updaterDomOk: true`, `menuPlacementOk: true`, `progressBarOk: true`, `updateCounterOk: true`, `splashAssetOk: true`, `webseiteDomOk: true`, `glbRangeOk: true`, `httpErrors: []`).
