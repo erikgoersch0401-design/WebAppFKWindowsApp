@@ -8,6 +8,15 @@ set "SETUP_EXE=dist\FitnessKind-Member-App-Setup-1.0.0.exe"
 
 if exist "%SETUP_EXE%" goto :launch_setup
 
+if not exist "package.json" (
+  echo [FEHLER] package.json wurde im aktuellen Ordner nicht gefunden!
+  echo Aktueller Ordner: %CD%
+  echo Bitte die ZIP-Datei zuerst vollstaendig entpacken ^(Rechtsklick -^> Alle extrahieren...^)
+  echo und Setup-Installieren.cmd danach im entpackten Ordner starten.
+  pause
+  exit /b 1
+)
+
 where node >nul 2>&1
 if errorlevel 1 (
   echo [FEHLER] Node.js fehlt! Download: https://nodejs.org/de/download
@@ -15,8 +24,18 @@ if errorlevel 1 (
   exit /b 2
 )
 
-if not exist "node_modules\electron" (
-  echo [1/2] Installiere Electron- und Setup-Abhaengigkeiten ^(einmalig^)...
+where npm.cmd >nul 2>&1
+if errorlevel 1 (
+  echo [FEHLER] npm.cmd wurde nicht im PATH gefunden! Bitte Node.js LTS neu installieren.
+  pause
+  exit /b 2
+)
+
+set "NEED_INSTALL=0"
+if not exist "node_modules\electron" set "NEED_INSTALL=1"
+if not exist "node_modules\electron-builder" set "NEED_INSTALL=1"
+if "%NEED_INSTALL%"=="1" (
+  echo [1/2] Installiere Electron- und Setup-Abhaengigkeiten ^(einmalig^)... 
   call npm.cmd install
   if errorlevel 1 (
     echo [FEHLER] npm install fehlgeschlagen.
@@ -25,7 +44,7 @@ if not exist "node_modules\electron" (
   )
 )
 
-echo [2/2] Erstelle Windows Setup-Installer ^(%SETUP_EXE%^)...
+echo [2/2] Erstelle Windows Setup-Installer ^(%SETUP_EXE%^)... 
 call npm.cmd run build:win
 if errorlevel 1 (
   echo [FEHLER] Erstellung des Windows Setup-Installers fehlgeschlagen.
@@ -35,7 +54,12 @@ if errorlevel 1 (
 
 :launch_setup
 if not exist "%SETUP_EXE%" (
+  for %%F in (dist\*Setup*.exe) do set "SETUP_EXE=%%F"
+)
+if not exist "%SETUP_EXE%" (
   echo [FEHLER] Setup-Datei wurde nicht gefunden: %SETUP_EXE%
+  echo Inhalt von dist\:
+  if exist "dist" dir /b "dist"
   pause
   exit /b 1
 )

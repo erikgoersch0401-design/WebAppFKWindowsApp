@@ -4,6 +4,12 @@ chcp 65001 >nul
 title FitnessKind Member App (Native Windows-App)
 cd /d "%~dp0"
 
+if not exist "package.json" (
+  echo [FEHLER] package.json nicht gefunden! Bitte die ZIP-Datei zuerst vollstaendig entpacken.
+  pause
+  exit /b 1
+)
+
 set "PACKAGED_EXE=dist\win-unpacked\FitnessKind Member App.exe"
 if exist "%PACKAGED_EXE%" (
   echo Starte FitnessKind Member App...
