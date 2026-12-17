@@ -4,6 +4,13 @@ chcp 65001 >nul
 title FitnessKind App (Native Windows-App)
 cd /d "%~dp0"
 
+set "PACKAGED_EXE=dist\win-unpacked\FitnessKind App.exe"
+if exist "%PACKAGED_EXE%" (
+  echo Starte FitnessKind App...
+  start "" "%PACKAGED_EXE%"
+  exit /b 0
+)
+
 where node >nul 2>&1
 if errorlevel 1 (
   echo [FEHLER] Node.js fehlt! Download: https://nodejs.org/de/download
@@ -21,5 +28,20 @@ if not exist "node_modules\electron" (
   )
 )
 
+if not exist "node_modules\electron\dist\electron.exe" (
+  echo [1b/2] Vervollstaendige Electron-Laufzeit...
+  call node node_modules\electron\install.js
+  if errorlevel 1 (
+    echo [FEHLER] Electron-Download fehlgeschlagen.
+    pause
+    exit /b 1
+  )
+)
+
 echo [2/2] Starte FitnessKind App...
 call npm.cmd start
+if errorlevel 1 (
+  echo [FEHLER] FitnessKind App konnte nicht gestartet werden.
+  pause
+  exit /b 1
+)

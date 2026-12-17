@@ -1,11 +1,16 @@
 # WebAppFK Windows App (`WebAppFKWindowsApp`)
 
-> **Letzter GitHub-Upload:** Zuletzt am **17. Dezember 2026 um 08:16 Uhr (MEZ)** auf GitHub (`origin/main`) hochgeladen – inklusive Standard-Windows-Setup (NSIS), Startup-Splashscreen, gehärteter `app.asar`-Runtime (inkl. BitME 3D Range-Streaming) und verifiziertem Live-Smoke-Test (`WebApp` & `Webseite` 1:1 synchron).
+> **Letzter GitHub-Upload:** Zuletzt am **17. Dezember 2026 um 08:26 Uhr (MEZ)** auf GitHub (`origin/main`) hochgeladen – inklusive Standard-Windows-Setup (NSIS), Startup-Splashscreen, direkt lauffähiger `Start-FitnessKind-App-Windows.cmd`, `So startest du es`-Anleitung und verifiziertem Live-Smoke-Test (`WebApp` & `Webseite` 1:1 synchron).
 
 > **Automatisierter Monitoring- & WhatsApp-Reminder (10-Minuten-Intervall):**  
 > Dieses README sowie die READMEs von [`FitnessKindV6`](https://github.com/erikgoersch0401-design/FitnessKindV6), [`WebToolFK`](https://github.com/erikgoersch0401-design/WebToolFK) und [`WebToolFKWindowsApp`](https://github.com/erikgoersch0401-design/WebToolFKWindowsApp) werden alle **10 Minuten** über GitHub ausgelesen, sodass der KI-Bot alle **10 Minuten** eine Status-Erinnerung per **WhatsApp** senden kann.
 
 Eigenständige **native Windows-Desktop-Anwendung (Electron)** für Mitglieder, Kundenservice & Webseite (`webapp.html` & `webseite.html`) als separates Desktop-Programm – unabhängig vom Studiomanager (`WebToolFKWindowsApp`) und funktional 1:1 identisch mit der Browser-WebApp sowie dem aktuellen `FitnessKindV6`-Standard.
+
+## So startest du es
+- **Richtiger Desktop-Ordner:** Öffne auf deinem PC den Ordner **`WebAppFKWindowsApp`**.
+- **Option 1 – Richtig auf Windows installieren (empfohlen):** Doppelklick auf **`Setup-Installieren.cmd`** (oder direkt auf **`dist\FitnessKind-App-Setup-1.0.0.exe`**). Damit startet der Standard-Windows-Setup-Assistent. Nach der Installation findest du das Programm **FitnessKind App** dauerhaft auf dem **Desktop** und im **Startmenü → FitnessKind**.
+- **Option 2 – Direkt ohne Installation starten:** Doppelklick auf **`Start-FitnessKind-App-Windows.cmd`** direkt im Ordner **`WebAppFKWindowsApp`** (startet sofort `dist\win-unpacked\FitnessKind App.exe`, falls gebaut, bzw. richtet die lokale Laufzeit einmalig ein und hält bei Fehlern sauber an).
 
 ## Einmalige Installation & Start unter Windows
 ### Variante A – Standard Windows Setup-Assistent (empfohlen)
@@ -40,3 +45,4 @@ npm.cmd run sync-web
 - **2026-12-17, ca. 07:30 Uhr CET (Coding Bro):** Coding Bro wertet ab jetzt alle 10 Minuten alle vier FitnessKind-Projekte auf GitHub aus (FitnessKindV6, WebToolFK, WebToolFKWindowsApp, WebAppFKWindowsApp) und gibt Erik eine Zusammenfassung. Ab hier hatte Coding Bro keine neueste Information mehr als die Stände App/WebTool 7-Uhr-Update vom 17.12.2026 und die beiden neu dazugekommenen Windows-Apps. Neue Stände bitte wie bisher mit Zeitstempel hier eintragen, damit die 10-Minuten-Auswertung sie sicher findet.
 - [x] 2026-12-17 07:43 Merge mit Coding Bro (`fecb236`) & 1:1-Experience-Sync abgeschlossen (`webapp.html`, `webapp-experience.js`, `cloud-sync.js`, BitME 3D, `window.FKAppDesktop.openFolder`, einmalige Windows-Installationsanleitung & 10-Minuten-Monitoring-Regel auf `origin/main` gepusht).
 - [x] 2026-12-17 08:16 Produktives Windows-Desktop-Upgrade & Standard-NSIS-Setup abgeschlossen: Multi-Auflösungs-Icon (`build/icon.ico`), NSIS-Assistentengrafiken (`installerSidebar.bmp`, `installerHeader.bmp`, `license.txt`), `Setup-Installieren.cmd`, `rcedit`-`afterPack`-Hook, nativer Startup-Splashscreen (`splash.html`), Single-Instance-Lock, Fensterzustands-Persistenz (`window-state.json`), gepackter Static-Server (`app.asar` + `app.asar.unpacked` mit `HEAD`/`Range 206` für BitME-3D-GLBs), Berechtigungs- & Kontextmenü-Integration, `cloud-config.local.js`-Import-Menü, GitHub-Actions-Workflow (`.github/workflows/build-windows-setup.yml`) sowie erfolgreicher Build (`FitnessKind-App-Setup-1.0.0.exe`) und verifizierter `--smoke-test` der gepackten `.exe` (`ok: true`, `webappDomOk: true`, `webseiteDomOk: true`, `glbRangeOk: true`, `httpErrors: []`).
+- [x] 2026-12-17 08:26 `Start-FitnessKind-App-Windows.cmd` gehärtet (direkter Start der gebauten `dist\win-unpacked\FitnessKind App.exe` mit Fallback & Fehler-Pause) und `## So startest du es`-Anleitung ganz oben im `README.md` ergänzt.
