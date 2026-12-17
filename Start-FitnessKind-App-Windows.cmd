@@ -11,14 +11,14 @@ if not exist "package.json" (
 )
 
 set "PACKAGED_EXE=dist\win-unpacked\FitnessKind Member App.exe"
-if exist "%PACKAGED_EXE%" (
-  echo Starte FitnessKind Member App...
-  start "" "%PACKAGED_EXE%"
-  exit /b 0
-)
 
 where node >nul 2>&1
 if errorlevel 1 (
+  if exist "%PACKAGED_EXE%" (
+    echo Starte vorgebaute App ^(Node.js nicht installiert^)...
+    start "" "%PACKAGED_EXE%"
+    exit /b 0
+  )
   echo [FEHLER] Node.js fehlt! Download: https://nodejs.org/de/download
   pause
   exit /b 2
@@ -44,7 +44,7 @@ if not exist "node_modules\electron\dist\electron.exe" (
   )
 )
 
-echo [2/2] Starte FitnessKind Member App...
+echo [2/2] Starte FitnessKind Member App direkt aus dem aktuellen Stand ^(renderer/^)...
 call npm.cmd start
 if errorlevel 1 (
   echo [FEHLER] FitnessKind Member App konnte nicht gestartet werden.
