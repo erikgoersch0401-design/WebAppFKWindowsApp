@@ -1548,6 +1548,337 @@ html.light .join-banner-bar{background:rgba(20,20,24,.82)}
 .picker-item:hover,.picker-item.active{color:var(--red);font-weight:600}
 .detail-text{white-space:pre-line;font-size:15px;line-height:1.6;color:var(--txt)}
 
+/* --- Community = Experience & Profile-Mix (1:1 Android FitnessKindV6) --- */
+#community{padding-bottom:6px}
+.exp-shell-hdr{
+  flex:none;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;
+  gap:8px;padding:2px 2px 6px;
+}
+.exp-own-story-btn{
+  justify-self:start;display:inline-flex;align-items:center;gap:8px;
+  padding:3px 10px 3px 3px;border-radius:999px;background:var(--card);border:1px solid var(--line);
+}
+.exp-own-story-btn:hover{border-color:var(--red)}
+.exp-own-story-ring{
+  position:relative;width:44px;height:44px;border-radius:50%;overflow:visible;
+  background:var(--input);border:2px solid var(--red);display:grid;place-items:center;
+}
+.exp-own-story-ring img,.exp-own-story-ring svg{width:100%;height:100%;border-radius:50%;object-fit:cover;fill:#8a8a8a}
+.exp-own-story-plus{
+  position:absolute;right:-3px;bottom:-3px;width:18px;height:18px;border-radius:50%;
+  background:var(--red);color:#fff;font-size:13px;font-weight:800;display:grid;place-items:center;border:2px solid var(--bg);
+}
+.exp-own-story-lbl{font-size:12px;font-weight:700;color:var(--txt);white-space:nowrap}
+.exp-title-center{margin:0;text-align:center;font-size:clamp(20px,2.8vmin,26px);font-weight:800;color:var(--txt)}
+.exp-search-btn{justify-self:end;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--card);border:1px solid var(--line)}
+.exp-search-btn:hover{border-color:var(--red)}
+.exp-search-btn svg{width:20px;height:20px;fill:var(--txt)}
+
+.exp-stories-strip{
+  flex:none;display:flex;align-items:center;gap:10px;overflow-x:auto;
+  padding:6px 4px 8px;border-bottom:1px solid var(--line);min-height:68px;
+}
+.exp-stories-empty{font-size:12.5px;color:var(--mut);padding:4px 8px}
+.exp-story-item{flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;max-width:64px}
+.exp-story-ring{
+  width:46px;height:46px;border-radius:50%;padding:2px;border:2px solid var(--red);
+  overflow:hidden;display:grid;place-items:center;background:var(--card);
+}
+.exp-story-ring img,.exp-story-ring svg{width:100%;height:100%;border-radius:50%;object-fit:cover;fill:#8a8a8a}
+.exp-story-lbl{font-size:11px;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:64px}
+
+.exp-body-wrap{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;margin-top:6px}
+.exp-main-stage{flex:1;min-height:0;position:relative;overflow:hidden;border-radius:18px;background:var(--card);border:1px solid var(--line)}
+.exp-empty-stage{height:100%;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;color:var(--mut);font-size:14px}
+
+.exp-left-bar-wrap{
+  position:absolute;left:8px;top:50%;transform:translateY(-50%);z-index:8;
+  display:flex;flex-direction:column;align-items:flex-start;
+}
+.exp-left-bar-eye{
+  position:relative;z-index:3;margin-bottom:-10px;margin-left:2px;
+  width:28px;height:28px;border-radius:50%;background:var(--sheet);color:var(--txt);
+  border:1.5px solid var(--red);display:grid;place-items:center;box-shadow:0 4px 12px rgba(0,0,0,.45);
+}
+.exp-left-bar{
+  display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 6px 8px;
+  border-radius:30px;background:rgba(20,20,26,.88);backdrop-filter:blur(10px);
+  border:1px solid rgba(255,255,255,.16);box-shadow:0 10px 28px rgba(0,0,0,.5);
+  transition:opacity .18s ease,transform .18s ease;
+}
+html.light .exp-left-bar{background:rgba(255,255,255,.92);border-color:rgba(0,0,0,.14);box-shadow:0 10px 24px rgba(0,0,0,.16)}
+.exp-left-bar.is-collapsed{opacity:0;transform:translateX(-16px) scale(.92);pointer-events:none}
+.exp-bar-btn{
+  position:relative;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;
+  color:var(--txt);transition:background .15s,color .15s,transform .1s;
+}
+.exp-bar-btn:hover{background:rgba(255,0,0,.14)}
+.exp-bar-btn.on{background:var(--red);color:#fff}
+.exp-bar-btn svg{width:20px;height:20px;fill:currentColor}
+.exp-bar-btn .cnt-badge{top:-2px;right:-2px;min-width:18px;height:18px;font-size:10px}
+.exp-bar-av{overflow:hidden;border:2px solid var(--line)}
+.exp-bar-av.on{border-color:var(--red)}
+.exp-bar-av img,.exp-bar-av svg{width:100%;height:100%;object-fit:cover;border-radius:50%}
+
+/* Feed Full-Bleed */
+.exp-feed-card{position:relative;width:100%;height:100%;background:#050507;overflow:hidden}
+.exp-feed-media{width:100%;height:100%;object-fit:cover;display:block}
+.exp-feed-scrim-top{
+  position:absolute;top:0;left:0;right:0;padding:12px 14px 28px;
+  background:linear-gradient(180deg,rgba(0,0,0,.72),transparent);
+  display:flex;align-items:center;justify-content:space-between;color:#fff;
+}
+.exp-feed-author{display:flex;align-items:center;gap:10px;cursor:pointer}
+.exp-feed-av{width:38px;height:38px;border-radius:50%;overflow:hidden;background:#222;display:grid;place-items:center}
+.exp-feed-av img,.exp-feed-av svg{width:100%;height:100%;object-fit:cover;fill:#aaa}
+.exp-feed-author strong{display:block;font-size:14px;line-height:1.2}
+.exp-feed-author span{display:block;font-size:11px;opacity:.82}
+.exp-feed-more-btn{width:36px;height:36px;border-radius:50%;background:rgba(0,0,0,.62);color:#fff;display:grid;place-items:center}
+.exp-feed-right-rail{
+  position:absolute;right:12px;bottom:74px;display:flex;flex-direction:column;gap:10px;z-index:3;
+}
+.exp-feed-rail-btn{
+  width:42px;height:42px;border-radius:50%;background:rgba(0,0,0,.78);color:#fff;
+  display:grid;place-items:center;box-shadow:0 4px 12px rgba(0,0,0,.45);
+}
+.exp-feed-rail-btn.is-liked{color:#ff2a4b}
+.exp-feed-scrim-bottom{
+  position:absolute;left:0;right:0;bottom:0;padding:28px 66px 14px 66px;
+  background:linear-gradient(0deg,rgba(0,0,0,.78),transparent);color:#fff;
+}
+.exp-feed-cap{font-size:13.5px;line-height:1.35;max-height:56px;overflow:hidden;text-overflow:ellipsis}
+.exp-feed-pager{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:12px}
+.exp-feed-nav-btn{padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.18);color:#fff;font-weight:700;font-size:11.5px}
+
+/* Moments 15er Mosaik */
+.exp-mosaic-scroll{height:100%;overflow-y:auto;padding:4px 4px 18px 56px;display:flex;flex-direction:column;gap:3px}
+.exp-m-row-3x3,.exp-m-row-triple,.exp-m-row-2x2left{display:grid;gap:3px}
+.exp-m-row-3x3{grid-template-columns:1fr}
+.exp-m-row-triple{grid-template-columns:repeat(3,1fr)}
+.exp-m-row-2x2left{grid-template-columns:2fr 1fr}
+.exp-m-right-stack{display:grid;grid-template-rows:1fr 1fr;gap:3px}
+.exp-m-cell{
+  position:relative;overflow:hidden;border-radius:8px;background:var(--input);cursor:pointer;
+  aspect-ratio:1/1;border:1px solid var(--line);
+}
+.exp-m-cell.is-3x3{aspect-ratio:16/9}
+.exp-m-cell.is-2x2-main{aspect-ratio:1/1;height:100%}
+.exp-m-cell.is-placeholder{display:grid;place-items:center;font-size:11.5px;color:var(--mut);border-style:dashed}
+.exp-m-media{width:100%;height:100%;object-fit:cover;display:block}
+.exp-m-ov-top,.exp-m-ov-bot{
+  position:absolute;left:0;right:0;padding:6px 8px;color:#fff;opacity:0;pointer-events:none;transition:opacity .22s ease;
+}
+.exp-m-ov-top{top:0;background:linear-gradient(180deg,rgba(0,0,0,.75),transparent);display:flex;align-items:center;gap:6px}
+.exp-m-ov-bot{bottom:0;background:linear-gradient(0deg,rgba(0,0,0,.8),transparent)}
+.exp-m-cell.show-ov .exp-m-ov-top,.exp-m-cell.show-ov .exp-m-ov-bot{opacity:1;pointer-events:auto}
+.exp-m-ov-av{width:22px;height:22px;border-radius:50%;overflow:hidden;flex:none;background:#222}
+.exp-m-ov-av img,.exp-m-ov-av svg{width:100%;height:100%;object-fit:cover;fill:#aaa}
+.exp-m-ov-meta strong{display:block;font-size:11px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.exp-m-ov-meta span{display:block;font-size:9.5px;opacity:.8}
+.exp-m-ov-line{height:1px;background:rgba(255,255,255,.32);margin-bottom:4px}
+.exp-m-ov-btns{display:flex;justify-content:space-around;align-items:center}
+.exp-m-ov-btns button{color:#fff;padding:2px}
+.exp-m-ov-btns button svg{width:15px;height:15px}
+.exp-m-ov-btns button.is-liked{color:#ff2a4b}
+.exp-m-loading-footer{display:flex;justify-content:center;padding:12px 0}
+.exp-m-spinner{
+  width:22px;height:22px;border-radius:50%;border:2.5px solid rgba(255,0,0,.22);border-top-color:var(--red);
+  animation:expSpin .8s linear infinite;
+}
+@keyframes expSpin{to{transform:rotate(360deg)}}
+
+.exp-ai-badge{
+  position:absolute;top:10px;right:10px;z-index:4;padding:3px 8px;border-radius:999px;
+  background:rgba(0,0,0,.78);border:1px solid var(--red);color:#fff;font-size:11px;font-weight:800;letter-spacing:.4px;
+}
+.exp-ai-badge.sm{top:6px;right:6px;padding:2px 6px;font-size:9.5px}
+
+/* Mein Bereich & Experience Other Profile Card */
+.exp-mine-scroll{height:100%;overflow-y:auto;padding:10px 10px 24px 62px}
+.exp-profile-card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px}
+.exp-prof-top-row{display:flex;align-items:flex-start;gap:14px}
+.exp-prof-avatar-zone{display:flex;align-items:center;gap:8px;flex:none}
+.exp-social-col{display:flex;flex-direction:column;gap:6px}
+.exp-social-icon-btn{
+  width:28px;height:28px;border-radius:50%;background:var(--card2);border:1px solid var(--line);
+  color:var(--txt);display:grid;place-items:center;text-decoration:none;
+}
+.exp-social-icon-btn:hover{border-color:var(--red);color:var(--red)}
+.exp-orbit-stage{position:relative;width:82px;height:82px;display:grid;place-items:center}
+.exp-prof-avatar-76{width:76px;height:76px;border-radius:50%;overflow:hidden;border:2px solid var(--line);background:var(--input);display:grid;place-items:center}
+.exp-prof-avatar-76 img,.exp-prof-avatar-76 svg{width:100%;height:100%;object-fit:cover;fill:#8a8a8a}
+.exp-orbit-bubble{
+  position:absolute;left:50%;top:50%;z-index:5;pointer-events:none;white-space:nowrap;
+  max-width:130px;overflow:hidden;text-overflow:ellipsis;
+  padding:4px 10px;border-radius:999px;background:rgba(15,15,20,.92);color:#fff;
+  border:1.5px solid var(--red);font-size:11px;font-weight:700;box-shadow:0 4px 12px rgba(0,0,0,.45);
+}
+html.light .exp-orbit-bubble{background:#fff;color:#111}
+
+.exp-bio-col{flex:1;min-width:0;cursor:pointer;display:flex;flex-direction:column;gap:4px}
+.exp-bio-clamp{
+  font-size:13px;line-height:1.4;color:var(--txt);display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;
+}
+.exp-bio-clamp.is-empty{color:var(--mut);font-style:italic}
+.exp-bio-more{font-size:12px;font-weight:700;color:var(--red)}
+.exp-follow-btn{
+  align-self:flex-start;margin-top:6px;padding:6px 14px;border-radius:999px;
+  background:var(--red);color:#fff;font-size:12.5px;font-weight:700;
+}
+.exp-follow-btn.following{background:var(--card2);color:var(--txt);border:1px solid var(--line)}
+
+.exp-prof-divider{height:1px;background:var(--line);margin:12px 0 10px}
+.exp-bottom-swap-row{display:flex;align-items:center;gap:10px}
+.exp-hl-toggle-btn{position:relative;width:44px;height:44px;flex:none;display:grid;place-items:center}
+.exp-hl-ring{
+  position:absolute;inset:0;border-radius:50%;border:2px dashed var(--red);animation:expSpin 6s linear infinite;
+}
+.exp-hl-core{
+  width:34px;height:34px;border-radius:50%;background:var(--card2);color:var(--red);display:grid;place-items:center;
+}
+.exp-hl-tri{
+  position:absolute;right:-4px;bottom:-2px;width:16px;height:16px;border-radius:50%;background:var(--bg);
+  color:var(--txt);display:grid;place-items:center;transition:transform .2s ease;
+}
+.exp-hl-toggle-btn.open .exp-hl-tri{transform:rotate(90deg)}
+
+.exp-swap-slot{position:relative;flex:1;min-width:0;height:74px;overflow:hidden}
+.exp-swap-pane{
+  position:absolute;inset:0;display:flex;align-items:center;transition:transform .28s ease,opacity .22s ease;
+}
+.exp-swap-stats{transform:translateY(0);opacity:1}
+.exp-swap-hl{transform:translateY(-100%);opacity:0;pointer-events:none}
+.exp-swap-slot.show-hl .exp-swap-stats{transform:translateY(100%);opacity:0;pointer-events:none}
+.exp-swap-slot.show-hl .exp-swap-hl{transform:translateY(0);opacity:1;pointer-events:auto}
+
+.exp-stats-row{width:100%;display:flex;justify-content:space-around;align-items:center;gap:6px}
+.exp-stat{display:flex;flex-direction:column;align-items:center;text-align:center}
+.exp-stat b{font-size:16px;font-weight:800;color:var(--txt)}
+.exp-stat span{font-size:11.5px;color:var(--mut)}
+.exp-stat-btn{padding:4px 8px;border-radius:10px}
+.exp-stat-btn:hover{background:rgba(255,0,0,.1)}
+
+.exp-hl-strip{display:flex;gap:10px;overflow-x:auto;width:100%;padding:4px 0}
+.exp-hl-chip{flex:none;display:flex;flex-direction:column;align-items:center;gap:3px;max-width:58px}
+.exp-hl-chip-ring{width:46px;height:46px;border-radius:50%;border:2px solid var(--red);overflow:hidden;display:grid;place-items:center;background:var(--card2)}
+.exp-hl-chip-ring img{width:100%;height:100%;object-fit:cover}
+.exp-hl-chip span:last-child{font-size:10.5px;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:56px}
+
+.exp-my-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.exp-my-tile{position:relative;aspect-ratio:1/2;border-radius:10px;overflow:hidden;background:var(--input);border:1px solid var(--line);cursor:pointer}
+.exp-my-tile-media{width:100%;height:100%;object-fit:cover;display:block}
+.exp-profile-empty{
+  padding:28px 14px;text-align:center;border:1px dashed var(--line);border-radius:14px;background:var(--card);
+}
+.exp-profile-empty p{margin:0 0 12px;color:var(--mut);font-size:13.5px}
+.exp-bell-btn{
+  display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;
+  border:1.5px solid var(--line);background:var(--card2);color:var(--txt);font-size:12.5px;font-weight:700;
+}
+.exp-bell-btn.active{border-color:var(--red);color:var(--red);background:rgba(255,0,0,.12)}
+
+/* Blur Modals (Vorschau, Bio, Kommentare, Post-Flow, Story-Viewer) */
+.exp-blur-modal{
+  position:fixed;inset:0;z-index:130;background:rgba(0,0,0,.68);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  display:flex;align-items:center;justify-content:center;padding:16px;
+}
+.exp-modal-card{
+  width:min(460px,94vw);max-height:88vh;background:var(--sheet);border:2px solid var(--red);border-radius:22px;
+  display:flex;flex-direction:column;overflow:hidden;color:var(--txt);box-shadow:0 24px 60px rgba(0,0,0,.7);
+}
+.exp-modal-head{
+  flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:14px 16px;border-bottom:1px solid var(--line);
+}
+.exp-modal-head h3{margin:0;font-size:16px;font-weight:800}
+.exp-modal-x{width:32px;height:32px;border-radius:50%;background:var(--card2);color:var(--txt);display:grid;place-items:center;font-size:16px}
+
+.exp-preview-rect{
+  width:min(460px,94vw);max-height:90vh;background:var(--sheet);border:2px solid var(--red);border-radius:22px;
+  display:flex;flex-direction:column;overflow:hidden;color:var(--txt);box-shadow:0 24px 64px rgba(0,0,0,.75);
+}
+.exp-prev-head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--line)}
+.exp-prev-author{display:flex;align-items:center;gap:10px;cursor:pointer}
+.exp-prev-av{width:38px;height:38px;border-radius:50%;overflow:hidden;background:var(--input);display:grid;place-items:center}
+.exp-prev-av img,.exp-prev-av svg{width:100%;height:100%;object-fit:cover;fill:#8a8a8a}
+.exp-prev-author-txt strong{display:block;font-size:14px}
+.exp-prev-author-txt span{display:block;font-size:11.5px;color:var(--mut)}
+.exp-prev-media{position:relative;flex:1;min-height:220px;max-height:54vh;background:#070709;display:grid;place-items:center;overflow:hidden}
+.exp-prev-media-el{max-width:100%;max-height:54vh;object-fit:contain;display:block}
+.exp-prev-caption{padding:10px 14px;font-size:13px;line-height:1.4;max-height:160px;overflow-y:auto}
+.exp-prev-caption p{margin:0 0 6px}
+.exp-prev-tags{font-size:12px;color:var(--red);font-weight:700;margin-bottom:6px}
+.exp-prev-divider{height:1px;background:var(--line)}
+.exp-prev-actions{display:flex;align-items:center;justify-content:space-around;padding:10px 8px}
+.exp-prev-act-btn{display:inline-flex;align-items:center;gap:5px;padding:6px 12px;border-radius:999px;color:var(--txt);font-size:13px;font-weight:700}
+.exp-prev-act-btn.is-liked{color:#ff2a4b}
+
+.exp-poll-box{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.exp-poll-q{font-weight:700;font-size:13px}
+.exp-poll-opt{
+  position:relative;overflow:hidden;display:flex;justify-content:space-between;align-items:center;
+  padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card2);text-align:left;font-size:12.5px;
+}
+.exp-poll-opt.is-voted{border-color:var(--red)}
+.exp-poll-fill{position:absolute;left:0;top:0;bottom:0;background:rgba(255,0,0,.18);z-index:0}
+.exp-poll-txt,.exp-poll-pct{position:relative;z-index:1}
+
+.exp-comm-list{flex:1;min-height:180px;max-height:52vh;overflow-y:auto;padding:12px 16px;display:flex;flex-direction:column;gap:10px}
+.exp-comm-row{padding-bottom:8px;border-bottom:1px solid var(--line)}
+.exp-comm-meta{font-size:11.5px;color:var(--mut);margin-bottom:2px}
+.exp-comm-body{font-size:13.5px}
+.exp-comm-compose{display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--line)}
+.exp-comm-compose input{flex:1;padding:9px 12px;border-radius:18px;border:1px solid var(--line);background:var(--input);color:var(--txt)}
+.exp-btn-red{padding:9px 16px;border-radius:18px;background:var(--red);color:#fff;font-weight:700;font-size:13px}
+.exp-btn-red:disabled{opacity:.5;cursor:not-allowed}
+.exp-btn-outline{padding:11px 14px;border-radius:14px;border:1.5px solid var(--red);color:var(--txt);font-weight:700;font-size:13px;width:100%}
+.exp-opt-list{display:flex;flex-direction:column;padding:10px 14px;gap:8px}
+.exp-opt-btn{padding:12px;border-radius:12px;background:var(--card2);text-align:left;font-weight:700;font-size:14px}
+.exp-opt-btn.danger{color:#ff5252}
+.exp-bio-preview-body,.exp-sc-body,.exp-comp-form{padding:14px 16px;display:flex;flex-direction:column;gap:10px;overflow-y:auto}
+.exp-bio-counter-row{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:12px}
+.exp-bio-full-text{white-space:pre-wrap;font-size:14.5px;line-height:1.5}
+.exp-sc-hint{font-size:12px;color:var(--mut)}
+
+.exp-comp-type-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:16px}
+.exp-comp-type-btn{
+  padding:18px 10px;border-radius:16px;border:1.5px solid var(--line);background:var(--card2);
+  display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;
+}
+.exp-comp-type-btn:hover{border-color:var(--red)}
+.exp-comp-type-btn span{font-size:11px;color:var(--mut)}
+.exp-comp-stage{height:280px;background:#08080c;display:grid;place-items:center;padding:10px}
+.exp-comp-filters{display:flex;gap:8px;overflow-x:auto;padding:10px 14px;border-top:1px solid var(--line)}
+.exp-flt-btn{padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card2);font-size:12px;font-weight:700;white-space:nowrap}
+.exp-flt-btn.on{border-color:var(--red);background:var(--red);color:#fff}
+.exp-comp-back{font-size:13px;font-weight:700;color:var(--mut)}
+.exp-lbl{font-size:12.5px;font-weight:700;color:var(--txt);margin-top:4px}
+.exp-tag-chips{display:flex;flex-wrap:wrap;gap:6px}
+.exp-tag-chip{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card2);font-size:12px;cursor:pointer}
+.exp-chk-line{display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer}
+.exp-ai-req-box{padding:10px 12px;border-radius:12px;border:1px solid var(--red);background:rgba(255,0,0,.06)}
+.exp-ai-choice-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+.exp-ai-choice-btn{padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card2);font-size:12px;font-weight:700}
+.exp-ai-choice-btn.on{border-color:var(--red);background:var(--red);color:#fff}
+
+.exp-sv-shell{width:min(460px,96vw);height:min(760px,92vh);background:#000;border-radius:20px;overflow:hidden;display:flex;flex-direction:column;border:1px solid #333}
+.exp-sv-bars{display:flex;gap:4px;padding:8px 10px 4px}
+.exp-sv-bar{flex:1;height:3px;border-radius:99px;background:rgba(255,255,255,.28)}
+.exp-sv-bar.on{background:#fff}
+.exp-sv-head{display:flex;align-items:center;justify-content:space-between;padding:6px 12px;color:#fff}
+.exp-sv-author{display:flex;align-items:center;gap:8px;cursor:pointer}
+.exp-sv-av{width:34px;height:34px;border-radius:50%;overflow:hidden;background:#222}
+.exp-sv-av img,.exp-sv-av svg{width:100%;height:100%;object-fit:cover;fill:#aaa}
+.exp-sv-author strong{display:block;font-size:13px}
+.exp-sv-author span{display:block;font-size:11px;opacity:.75}
+.exp-sv-del{padding:4px 10px;border-radius:999px;background:#7f1d1d;color:#fff;font-size:12px;font-weight:700}
+.exp-sv-stage{position:relative;flex:1;min-height:0;display:grid;place-items:center}
+.exp-sv-media{max-width:100%;max-height:100%;object-fit:contain}
+.exp-sv-text{position:absolute;bottom:18px;left:14px;right:14px;padding:10px 14px;border-radius:12px;background:rgba(0,0,0,.68);color:#fff;text-align:center;font-size:13.5px}
+.exp-sv-nav{position:absolute;top:0;bottom:0;width:32%;background:transparent}
+.exp-sv-nav.prev{left:0}.exp-sv-nav.next{right:0}
+
 /* --- Seitenverhältnis-Anpassung aller 4 Mainscreens an die Anzeigefläche --- */
 @media (max-aspect-ratio:4/5){
   :root{--stage-w:min(100%, 620px)}
@@ -1793,27 +2124,50 @@ html.light .join-banner-bar{background:rgba(20,20,24,.82)}
       </div>
     </section>
 
-    <!-- 3. COMMUNITY -->
+    <!-- 3. COMMUNITY (1:1 Experience Layout aus FitnessKindV6 CommunityFragment) -->
     <section id="community">
-      <h1>Community</h1>
-      <div id="cardCommunityNotice" style="display:none;width:100%;margin-bottom:14px;padding:14px;border-radius:16px;border:2px solid #FF0000;background:var(--surf);box-sizing:border-box;">
-        <div id="tvCommunityNoticeTitle" style="font-size:15px;font-weight:800;color:var(--txt);"></div>
-        <div id="tvCommunityNoticeText" style="margin-top:4px;font-size:13px;color:var(--mut);"></div>
-      </div>
-      <label class="search" id="communitySearchBar"><svg viewBox="0 0 24 24"><use href="#i-search"/></svg><input id="communitySearchQuick" placeholder="Nutzer suchen…" readonly></label>
-      <div class="tiles">
-        <button class="tile" id="tileFriends"><span class="cnt-badge hidden" id="friendsBadge">0</span><svg viewBox="0 0 24 24"><use href="#i-user"/></svg>Freunde</button>
-        <button class="tile" id="tileMessages"><span class="cnt-badge hidden" id="messagesBadge">0</span><svg viewBox="0 0 24 24"><use href="#i-chat"/></svg>Nachrichten</button>
-        <!-- WebApp Regel: Community Map mit direkter Websperre (wie Vitalwerte) -->
-        <button class="tile tile-blocked" id="tileMap" type="button" aria-label="Community Map – In der Web App nicht verfügbar. Wechsel in die Mobil App.">
-          <svg viewBox="0 0 24 24"><use href="#i-loc"/></svg>Community Map
-          <span class="tile-blocker">
-            <span class="tile-blocker-hdr"><svg viewBox="0 0 24 24"><use href="#i-lock"/></svg>Community Map</span>
-            <b>In der Web App nicht verfügbar.</b>
-            <span>Wechsel in die Mobil App.</span>
+      <div class="exp-shell-hdr" id="expHeader">
+        <button type="button" class="exp-own-story-btn" id="llExpOwnStory" aria-label="Deine Storie">
+          <span class="exp-own-story-ring">
+            <span id="expOwnStoryAvatar" style="width:100%;height:100%;display:grid;place-items:center;overflow:hidden;border-radius:50%;"><svg viewBox="0 0 24 24"><use href="#i-user"/></svg></span>
+            <span class="exp-own-story-plus">+</span>
           </span>
+          <span class="exp-own-story-lbl">Deine Storie</span>
         </button>
-        <button class="tile" id="tileExperience" type="button"><svg viewBox="0 0 24 24"><use href="#i-experience"/></svg>Experience</button>
+        <h1 class="exp-title-center">Community</h1>
+        <button type="button" class="exp-search-btn" id="btnExpSearch" aria-label="Nutzer suchen" title="Nutzer suchen"><svg viewBox="0 0 24 24"><use href="#i-search"/></svg></button>
+      </div>
+      <div id="cardCommunityNotice" style="display:none;width:100%;margin-bottom:8px;padding:12px;border-radius:14px;border:2px solid #FF0000;background:var(--surf);box-sizing:border-box;">
+        <div id="tvCommunityNoticeTitle" style="font-size:14px;font-weight:800;color:var(--txt);"></div>
+        <div id="tvCommunityNoticeText" style="margin-top:3px;font-size:12.5px;color:var(--mut);"></div>
+      </div>
+      <div id="expStoriesStrip" class="exp-stories-strip"></div>
+      <div id="communityExperienceWrap" class="exp-body-wrap">
+        <div class="exp-left-bar-wrap" id="expLeftBarWrap">
+          <button type="button" class="exp-left-bar-eye" id="btnExpLeftBarEye" aria-pressed="true" title="Experience Bar ein-/ausblenden" aria-label="Experience Bar ein- oder ausblenden"></button>
+          <div class="exp-left-bar" id="expLeftBar">
+            <button type="button" class="exp-bar-btn" data-exp-tab="feed" title="Feed" aria-label="Feed">
+              <svg viewBox="0 0 24 24"><path d="M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-8 12.5v-9l6 4.5-6 4.5z"/></svg>
+            </button>
+            <button type="button" class="exp-bar-btn on" data-exp-tab="moments" title="Moments" aria-label="Moments">
+              <svg viewBox="0 0 24 24"><path d="M3 3h8v8H3V3zm10 0h8v8h-8V3zM3 13h8v8H3v-8zm10 0h8v8h-8v-8z"/></svg>
+            </button>
+            <button type="button" class="exp-bar-btn" id="tileMap" title="Community Map (Mobil-App)" aria-label="Community Map – In der Web App nicht verfügbar">
+              <svg viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg>
+            </button>
+            <button type="button" class="exp-bar-btn" id="btnExpCreatePost" title="Beitrag erstellen" aria-label="Beitrag erstellen">
+              <svg viewBox="0 0 24 24"><use href="#i-add"/></svg>
+            </button>
+            <button type="button" class="exp-bar-btn" id="tileMessages" title="Nachrichten" aria-label="Nachrichten">
+              <span class="cnt-badge hidden" id="messagesBadge">0</span>
+              <svg viewBox="0 0 24 24"><use href="#i-send"/></svg>
+            </button>
+            <button type="button" class="exp-bar-btn exp-bar-av" data-exp-tab="mine" id="btnExpMine" title="Mein Bereich" aria-label="Mein Bereich">
+              <span id="expBarMyAvatar" style="width:100%;height:100%;display:grid;place-items:center;"><svg viewBox="0 0 24 24"><use href="#i-user"/></svg></span>
+            </button>
+          </div>
+        </div>
+        <div id="expMainStage" class="exp-main-stage"></div>
       </div>
       <div class="guest-overlay" id="communityGuestOverlay">
         <svg viewBox="0 0 24 24"><use href="#i-people"/></svg>
@@ -1965,7 +2319,8 @@ Handelsregister: AG Koblenz HRB 6791; St-Nr: 22/651/2396/4</div></details>
   <div class="ph"><button class="sheet-back-btn" data-open="s-pers" aria-label="Zurück"><svg viewBox="0 0 24 24"><use href="#i-back"/></svg></button><h2 style="flex:1;text-align:center">Mein Steckbrief</h2><button class="x" data-close aria-label="Schließen"><svg viewBox="0 0 24 24"><use href="#i-x"/></svg></button></div>
   <div class="sheet-body">
     <div class="fgroup" style="margin-top:0">
-      <textarea class="finput" id="etBio" rows="3" placeholder="Erzähl etwas über dich und deine Trainingsziele…"></textarea>
+      <textarea class="finput" id="etBio" rows="4" maxlength="160" placeholder="Erzähl etwas über dich und deine Trainingsziele…"></textarea>
+      <div id="tvSteckbriefCharCount" style="font-size:12px;text-align:right;color:var(--mut);">0 / 160 Zeichen</div>
       <input class="finput" id="etInsta" placeholder="Instagram (@name)">
       <input class="finput" id="etTiktok" placeholder="TikTok (@name)">
       <input class="finput" id="etXPlatform" placeholder="X (@name)">
@@ -2914,10 +3269,11 @@ Handelsregister: AG Koblenz HRB 6791; St-Nr: 22/651/2396/4</div></details>
         </div>
       </div>
 
-      <div class="hero" style="margin-top:20px">
+      <div id="ouExperienceSlot" style="margin-top:14px"></div>
+
+      <div class="hero" style="margin-top:14px">
         <div class="box"><small id="ouMemberSince">Mitglied seit:<br><b>—</b></small></div>
         <div class="hero-actions">
-          <button type="button" class="pill" id="btnOuSteckbrief">Steckbrief</button>
           <button type="button" class="pill" id="btnOuStudios">Studios</button>
         </div>
       </div>
@@ -3412,7 +3768,8 @@ Hier findest du Informationen zu deinem Studio – also genau dem Standort, an d
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-storage-compat.js"></script>
 <script src="cloud-config.local.js"></script>
-<script src="cloud-sync.js?v=20261216l"></script>
+<script src="cloud-sync.js?v=20261217p"></script>
+<script src="webapp-experience.js?v=20261217a"></script>
 
 <script>
 // ================= STAMMDATEN (aus FitnessKindV6) =================
@@ -3820,6 +4177,9 @@ function startCloudSubscriptions(user) {
         }));
       renderInbox();
     });
+  }
+  if (window.FKWebAppExperience && typeof window.FKWebAppExperience.startCloudSubscriptions === "function") {
+    window.FKWebAppExperience.startCloudSubscriptions(user);
   }
 }
 
@@ -8974,7 +9334,8 @@ document.getElementById("tileHistory").onclick = () => {
 // ================= 3. COMMUNITY SUB-SCREENS (1:1 Android CommunityFragment, Search, FriendsMenu, OtherUserProfile, Messages, Direct/Group Chat) =================
 
 // Community Map -> direkte Websperre wie Vitalwerte
-document.getElementById("tileMap").onclick = () => showWebBlockedModal("Community Map");
+const tileMapBtn = document.getElementById("tileMap");
+if (tileMapBtn) tileMapBtn.onclick = () => showWebBlockedModal("Community Map");
 
 let expMode = "feed";
 function renderExperiencePage() {
@@ -8983,7 +9344,7 @@ function renderExperiencePage() {
   if (!storiesEl || !listEl) return;
   const favStudio = (currentUser && currentUser.favStudio) || "Bergheim";
   storiesEl.innerHTML =
-    "<span class='chip' style='border-color:var(--red);color:var(--txt);font-weight:700;'>Deine Story</span>" +
+    "<span class='chip' style='border-color:var(--red);color:var(--txt);font-weight:700;'>Deine Storie</span>" +
     "<span class='chip'>Studio " + escHtml(favStudio) + "</span>" +
     "<span class='chip'>Training heute</span>";
   if (expMode === "clips") {
@@ -8996,7 +9357,7 @@ function renderExperiencePage() {
     listEl.innerHTML =
       "<div class='card-item'>" +
         "<div class='card-top'><b>Experience Feed &amp; Stories</b><small style='color:var(--mut)'>Studio " + escHtml(favStudio) + "</small></div>" +
-        "<div class='card-meta'>Bereit für Foto-Karussells (mehrere Bilder pro Beitrag), Trainings-Updates und 24h-Studio-Stories im Instagram-Prinzip. Beiträge können direkt in der Android App erstellt werden.</div>" +
+        "<div class='card-meta'>Bereit für Foto-Karussells (mehrere Bilder pro Beitrag), Trainings-Updates und 24h-Studio-Stories im Instagram-Prinzip.</div>" +
       "</div>";
   }
 }
@@ -9007,10 +9368,13 @@ document.querySelectorAll("#expModeTabs button").forEach(btn => {
     renderExperiencePage();
   };
 });
-document.getElementById("tileExperience").onclick = () => {
-  renderExperiencePage();
-  openPage("p-experience");
-};
+const tileExpBtn = document.getElementById("tileExperience");
+if (tileExpBtn) {
+  tileExpBtn.onclick = () => {
+    renderExperiencePage();
+    openPage("p-experience");
+  };
+}
 
 function updateCommunityBadges() {
   const isMember = currentUser && currentUser.isMember && !currentUser.isGuest;
@@ -9023,10 +9387,14 @@ function updateCommunityBadges() {
 
   const fb = document.getElementById("friendsBadge");
   const mb = document.getElementById("messagesBadge");
-  fb.textContent = reqCount > 9 ? "9+" : reqCount;
-  fb.classList.toggle("hidden", !isMember || reqCount === 0);
-  mb.textContent = unreadCount > 9 ? "9+" : unreadCount;
-  mb.classList.toggle("hidden", unreadCount === 0);
+  if (fb) {
+    fb.textContent = reqCount > 9 ? "9+" : reqCount;
+    fb.classList.toggle("hidden", !isMember || reqCount === 0);
+  }
+  if (mb) {
+    mb.textContent = unreadCount > 9 ? "9+" : unreadCount;
+    mb.classList.toggle("hidden", unreadCount === 0);
+  }
   const rc = document.getElementById("reqTabCount");
   if (rc) rc.textContent = isMember ? reqCount : 0;
 }
@@ -9192,7 +9560,8 @@ async function renderUserSearch(q = "") {
   res.appendChild(box);
 }
 
-document.getElementById("communitySearchBar").onclick = () => openUserSearch("");
+const commSearchBarEl = document.getElementById("communitySearchBar");
+if (commSearchBarEl) commSearchBarEl.onclick = () => openUserSearch("");
 document.getElementById("btnSubmitUserSearch").onclick = () => {
   const v = document.getElementById("userSearchInput").value.trim();
   renderUserSearch(v);
@@ -9327,10 +9696,13 @@ function renderFriendsPage() {
   });
 }
 
-document.getElementById("tileFriends").onclick = () => {
-  renderFriendsPage();
-  openOverlay(document.getElementById("s-friends"));
-};
+const tileFriendsBtn = document.getElementById("tileFriends");
+if (tileFriendsBtn) {
+  tileFriendsBtn.onclick = () => {
+    renderFriendsPage();
+    openOverlay(document.getElementById("s-friends"));
+  };
+}
 document.getElementById("btnFriendsToSearch").onclick = () => {
   closeOverlays();
   openUserSearch("");
@@ -9344,6 +9716,9 @@ let otherDashSlides = [];
 
 function stopOtherProfileRotator() {
   if (otherDashTimer) { clearInterval(otherDashTimer); otherDashTimer = null; }
+  if (window.FKWebAppExperience && typeof window.FKWebAppExperience.stopOtherProfile === "function") {
+    window.FKWebAppExperience.stopOtherProfile();
+  }
 }
 
 function updateOtherUserFriendBtn() {
@@ -9409,6 +9784,9 @@ function populateOtherUserUI(u) {
     otherDashIdx = (otherDashIdx + 1) % otherDashSlides.length;
     renderOtherUserDashboard();
   }, 6000);
+  if (window.FKWebAppExperience && typeof window.FKWebAppExperience.renderOtherUserExperience === "function") {
+    window.FKWebAppExperience.renderOtherUserExperience(u);
+  }
 }
 
 async function openOtherUserProfile(userObj) {
@@ -9431,23 +9809,15 @@ document.getElementById("ouDashCard").onclick = () => {
 document.getElementById("btnOuFriend").onclick = () => { if (activeOtherUser) handleFriendAction(activeOtherUser); };
 document.getElementById("btnOuChat").onclick = () => { if (activeOtherUser) openOrCreateDirectChat(activeOtherUser); };
 
-document.getElementById("btnOuSteckbrief").onclick = () => {
-  if (!activeOtherUser) return;
-  const u = activeOtherUser;
-  document.getElementById("ouSteckTitle").textContent = "Steckbrief · " + (u.view_username || "");
-  const statuses = Array.isArray(u.statusList) && u.statusList.length
-    ? ("<div style='display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px'>" + u.statusList.map(s => "<span class='pill-tag red'>" + escHtml(s) + "</span>").join("") + "</div>")
-    : "";
-  const socials = [];
-  if (u.instagram) socials.push("<a class='dr-click' href='https://instagram.com/" + encodeURIComponent(u.instagram.replace(/^@/, "")) + "' target='_blank' rel='noopener' style='text-decoration:none;color:inherit'><b>Instagram</b><em>@" + escHtml(u.instagram.replace(/^@/, "")) + "</em></a>");
-  if (u.tiktok) socials.push("<a class='dr-click' href='https://tiktok.com/@" + encodeURIComponent(u.tiktok.replace(/^@/, "")) + "' target='_blank' rel='noopener' style='text-decoration:none;color:inherit'><b>TikTok</b><em>@" + escHtml(u.tiktok.replace(/^@/, "")) + "</em></a>");
-  if (u.xPlatform) socials.push("<a class='dr-click' href='https://x.com/" + encodeURIComponent(u.xPlatform.replace(/^@/, "")) + "' target='_blank' rel='noopener' style='text-decoration:none;color:inherit'><b>X</b><em>@" + escHtml(u.xPlatform.replace(/^@/, "")) + "</em></a>");
-  document.getElementById("ouSteckBody").innerHTML =
-    statuses +
-    "<div class='card-item' style='margin-bottom:12px'><b>Bio</b><div class='card-meta' style='margin-top:4px;white-space:pre-line'>" + escHtml(u.bio || "Noch keine Bio hinterlegt.") + "</div></div>" +
-    (socials.length ? socials.join("") : "<p style='color:var(--mut);font-size:13.5px;text-align:center'>Keine Social-Media-Links hinterlegt.</p>");
-  openOverlay(document.getElementById("s-other-steckbrief"));
-};
+const btnOuSteckbriefEl = document.getElementById("btnOuSteckbrief");
+if (btnOuSteckbriefEl) {
+  btnOuSteckbriefEl.onclick = () => {
+    if (!activeOtherUser) return;
+    if (window.FKWebAppExperience && typeof window.FKWebAppExperience.renderOtherUserExperience === "function") {
+      window.FKWebAppExperience.renderOtherUserExperience(activeOtherUser);
+    }
+  };
+}
 
 document.getElementById("btnOuStudios").onclick = () => {
   if (!activeOtherUser) return;
@@ -9800,10 +10170,33 @@ document.getElementById("btnChatOptions").onclick = () => {
   if (!activeChatObj) return;
   const body = document.getElementById("chatOptionsBody");
   const isGroup = activeChatObj.type === "group";
+  const targetSave = String((activeChatObj.targetUser && activeChatObj.targetUser.save_username) || "").toLowerCase();
+  const isServiceChat = !isGroup && (activeChatObj.targetUid === "kundenservice" || targetSave === "kundenservice" || targetSave === "fitnessking");
+  const emailCopyChecked = !!(currentUser && currentUser.kundenserviceEmailCopy);
+  const myEmailHint = (currentUser && currentUser.email) ? (" (" + escHtml(currentUser.email) + ")") : "";
   body.innerHTML =
     (!isGroup && activeChatObj.targetUser ? "<button type='button' class='li' id='btnCoProfile'>Profil anzeigen</button>" : "") +
-    "<button type='button' class='li' id='btnCoMedia'>📷 Bild senden</button>" +
+    (isServiceChat
+      ? "<label class='li' style='display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;'>" +
+          "<span>Antworten auch per E-Mail erhalten" + myEmailHint + "</span>" +
+          "<input type='checkbox' id='chkKsEmailCopy' " + (emailCopyChecked ? "checked" : "") + ">" +
+        "</label>"
+      : "") +
+    "<button type='button' class='li' id='btnCoMedia'>Bild senden</button>" +
     "<button type='button' class='li' style='border:0;color:#ff5252' id='btnCoLeave'>" + (isGroup ? "Gruppe verlassen" : "Chat löschen") + "</button>";
+  const chkMail = body.querySelector("#chkKsEmailCopy");
+  if (chkMail) {
+    chkMail.onchange = async () => {
+      if (!currentUser || currentUser.isGuest) return;
+      const enabled = !!chkMail.checked;
+      currentUser.kundenserviceEmailCopy = enabled;
+      upsertSavedUser(currentUser);
+      if (cloudConnected && window.FKCloud && typeof window.FKCloud.setKundenserviceEmailCopy === "function") {
+        await window.FKCloud.setKundenserviceEmailCopy(currentUser.uid, enabled, currentUser.email).catch(() => {});
+      }
+      showToast(enabled ? "E-Mail-Kopie für Kundenservice-Antworten aktiviert." : "E-Mail-Kopie deaktiviert.");
+    };
+  }
   const profBtn = body.querySelector("#btnCoProfile");
   if (profBtn) profBtn.onclick = () => { closeOverlays(); openOtherUserProfile(activeChatObj.targetUser); };
   body.querySelector("#btnCoMedia").onclick = () => { closeOverlays(); document.getElementById("chatMediaFile").click(); };
@@ -9828,7 +10221,8 @@ document.getElementById("btnChatOptions").onclick = () => {
   openOverlay(document.getElementById("s-chat-options"));
 };
 
-document.getElementById("tileMessages").onclick = () => { renderMessagesPage(); openPage("p-messages"); };
+const tileMsgBtn = document.getElementById("tileMessages");
+if (tileMsgBtn) tileMsgBtn.onclick = () => { renderMessagesPage(); openPage("p-messages"); };
 
 // --- E. NEUER CHAT / GRUPPE POPUP (1:1 bottom_sheet_new_chat.xml) ---
 let selectedNewChatUsers = new Map();
@@ -10037,8 +10431,13 @@ function applyRolePermissions(user) {
   document.getElementById("communityGuestOverlay").classList.toggle("on", isGuest);
   // Community Map: direkte Websperre (wie Vitalwerte)
   const tileMap = document.getElementById("tileMap");
-  tileMap.classList.remove("dis"); tileMap.disabled = false; tileMap.setAttribute("aria-disabled", "true");
+  if (tileMap) {
+    tileMap.classList.remove("dis"); tileMap.disabled = false; tileMap.setAttribute("aria-disabled", "true");
+  }
   updateCommunityBadges();
+  if (window.FKWebAppExperience && typeof window.FKWebAppExperience.onProfileUpdated === "function") {
+    window.FKWebAppExperience.onProfileUpdated(user);
+  }
 
   // --- HAUPTMENÜ LINKS ---
   document.getElementById("mReferralSection").classList.toggle("hidden", isGuest);
@@ -10151,6 +10550,9 @@ function logoutToLogin(opts) {
     window.FKCloud.setOffline(currentUser.uid);
   }
   if (window.FKCloud) window.FKCloud.clearListeners();
+  if (window.FKWebAppExperience && typeof window.FKWebAppExperience.stopSubscriptions === "function") {
+    window.FKWebAppExperience.stopSubscriptions();
+  }
   if (activeChatUnsub) { try { activeChatUnsub(); } catch (_) {} activeChatUnsub = null; }
   localStorage.removeItem("fk_webapp_stay_uid");
   localStorage.removeItem("fk_webapp_inbox");
@@ -10302,9 +10704,20 @@ document.getElementById("btnSaveNames").onclick = async () => {
 };
 
 // Steckbrief (nur über Profil Einstellungen -> Persönliche Infos)
+function updateSteckbriefBioCounter() {
+  const inp = document.getElementById("etBio");
+  const cnt = document.getElementById("tvSteckbriefCharCount");
+  if (!inp || !cnt) return;
+  if (inp.value.length > 160) inp.value = inp.value.slice(0, 160);
+  const len = inp.value.length;
+  cnt.textContent = len + " / 160 Zeichen";
+  cnt.style.color = len >= 160 ? "var(--red)" : "var(--mut)";
+}
+document.getElementById("etBio")?.addEventListener("input", updateSteckbriefBioCounter);
 function openSteckbrief() {
   if (!currentUser || currentUser.isGuest) { showToast("Für Gäste nicht verfügbar."); return; }
-  document.getElementById("etBio").value = currentUser.bio || "";
+  document.getElementById("etBio").value = String(currentUser.bio || "").slice(0, 160);
+  updateSteckbriefBioCounter();
   document.getElementById("etInsta").value = currentUser.instagram || "";
   document.getElementById("etTiktok").value = currentUser.tiktok || "";
   document.getElementById("etXPlatform").value = currentUser.xPlatform || "";
@@ -10313,7 +10726,7 @@ function openSteckbrief() {
 document.getElementById("btnOpenSteckbriefFromPers").onclick = openSteckbrief;
 document.getElementById("btnSaveBio").onclick = async () => {
   if (!currentUser) return;
-  currentUser.bio = document.getElementById("etBio").value.trim();
+  currentUser.bio = document.getElementById("etBio").value.trim().slice(0, 160);
   currentUser.instagram = document.getElementById("etInsta").value.trim();
   currentUser.tiktok = document.getElementById("etTiktok").value.trim();
   currentUser.xPlatform = document.getElementById("etXPlatform").value.trim();
@@ -10327,6 +10740,9 @@ document.getElementById("btnSaveBio").onclick = async () => {
         xPlatform: currentUser.xPlatform
       });
     } catch (_) {}
+  }
+  if (window.FKWebAppExperience && typeof window.FKWebAppExperience.onProfileUpdated === "function") {
+    window.FKWebAppExperience.onProfileUpdated(currentUser);
   }
   showToast("Steckbrief gespeichert.");
   openOverlay(document.getElementById("s-pers"));
@@ -10918,6 +11334,9 @@ function show(p) {
   pages.forEach(x => document.getElementById(x).classList.toggle("on", x === p));
   document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("on", b.dataset.p === p));
   if (location.hash !== "#" + p) history.replaceState(null, "", "#" + p);
+  if (p === "community" && window.FKWebAppExperience && typeof window.FKWebAppExperience.render === "function") {
+    window.FKWebAppExperience.render();
+  }
 }
 document.querySelectorAll("#nav button").forEach(b => b.onclick = () => show(b.dataset.p));
 window.addEventListener("hashchange", () => { if (currentUser) show(location.hash.slice(1)); });
@@ -11202,6 +11621,23 @@ window.addEventListener("message", ev => {
 });
 
 (async function initSession() {
+  if (window.FKWebAppExperience && typeof window.FKWebAppExperience.init === "function") {
+    window.FKWebAppExperience.init({
+      getCurrentUser: () => currentUser,
+      isCloudConnected: () => !!cloudConnected,
+      getFriends: () => cloudConnected ? cloudFriends : communityUsers.filter(u => u.isFriend),
+      getAllUsers: () => cloudConnected ? (typeof cloudAllUsers !== "undefined" ? cloudAllUsers : []) : communityUsers,
+      resolveAvatarHtml: (url, sym) => renderAvatarHtml(url, sym),
+      showToast: msg => showToast(msg),
+      escapeHtml: v => escHtml(v),
+      upsertSavedUser: u => upsertSavedUser(u),
+      openOtherUserProfile: u => openOtherUserProfile(u),
+      openUserSearch: q => openUserSearch(q || ""),
+      openMessagesPage: () => { renderMessagesPage(); openPage("p-messages"); },
+      openFriendsSheet: () => { renderFriendsPage(); openOverlay(document.getElementById("s-friends")); },
+      openMapBlockedModal: () => showWebBlockedModal("Community Map")
+    });
+  }
   if (IS_ANDROID_PREVIEW) {
     const isReadOnlyPreview = /(?:^|[?&])readonly=1(?:&|$)/.test(location.search || "");
     if (isReadOnlyPreview) {

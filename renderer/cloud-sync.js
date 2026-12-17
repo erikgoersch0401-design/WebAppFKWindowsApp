@@ -505,6 +505,7 @@
       instagram: data.instagram || "",
       tiktok: data.tiktok || "",
       xPlatform: data.xPlatform || "",
+      kundenserviceEmailCopy: !!data.kundenserviceEmailCopy,
       statusList: Array.isArray(data.statusList) ? data.statusList.map(String) : [],
       studios: Array.isArray(data.studios) ? data.studios.map(String) : [],
       showOnMap: !!data.showOnMap,
@@ -8500,6 +8501,397 @@
       if (init()) {
         await db.collection("email_ticket_meta").doc(String(gmailId)).set(payload, { merge: true });
       }
+    },
+
+    // ================= EXPERIENCE (1:1 Schema zu FitnessKindV6) =================
+
+    subscribeExperiencePosts(onUpdate, limitCount = 60) {
+      if (!init()) return () => {};
+      const mapPost = doc => {
+        const d = doc.data() || {};
+        const likedBy = Array.isArray(d.likedBy) ? d.likedBy.map(String) : [];
+        const mediaUrls = Array.isArray(d.mediaUrls) && d.mediaUrls.length
+          ? d.mediaUrls.map(String)
+          : (d.mediaUrl ? [String(d.mediaUrl)] : []);
+        return {
+          id: doc.id,
+          authorUid: String(d.authorUid || ""),
+          authorName: String(d.authorName || "Mitglied"),
+          studioName: String(d.studioName || ""),
+          location: String(d.location || ""),
+          type: String(d.type || "moment"),
+          mediaType: String(d.mediaType || "image"),
+          caption: String(d.caption || ""),
+          mediaUrls,
+          isAiGenerated: !!d.isAiGenerated,
+          pollQuestion: String(d.pollQuestion || ""),
+          pollOptions: Array.isArray(d.pollOptions) ? d.pollOptions.map(String) : [],
+          pollVotes: d.pollVotes && typeof d.pollVotes === "object" ? d.pollVotes : {},
+          taggedUids: Array.isArray(d.taggedUids) ? d.taggedUids.map(String) : [],
+          taggedUsernames: Array.isArray(d.taggedUsernames) ? d.taggedUsernames.map(String) : [],
+          timestamp: Number(d.timestamp || 0),
+          likesCount: Number(d.likesCount != null ? d.likesCount : likedBy.length),
+          likedBy
+        };
+      };
+      return trackUnsub(
+        db.collection("experience_posts")
+          .orderBy("timestamp", "desc")
+          .limit(Number(limitCount || 60))
+          .onSnapshot(snap => {
+            const list = [];
+            snap.forEach(doc => list.push(mapPost(doc)));
+            if (typeof onUpdate === "function") onUpdate(list);
+          }, err => { console.warn("experience_posts:", err); })
+      );
+    },
+
+    subscribeExperienceStories(onUpdate) {
+      if (!init()) return () => {};
+      return trackUnsub(
+        db.collection("experience_stories")
+          .orderBy("timestamp", "desc")
+          .limit(120)
+          .onSnapshot(snap => {
+            const nowMs = Date.now();
+            const allStories = [];
+            snap.forEach(doc => {
+              const d = doc.data() || {};
+              allStories.push({
+                id: doc.id,
+                authorUid: String(d.authorUid || ""),
+                authorName: String(d.authorName || "Mitglied"),
+                authorPicUrl: String(d.authorPicUrl || "default"),
+                studioName: String(d.studioName || ""),
+                text: String(d.text || ""),
+                mediaUrl: String(d.mediaUrl || ""),
+                mediaType: String(d.mediaType || "image"),
+                timestamp: Number(d.timestamp || 0),
+                expiresAt: Number(d.expiresAt || 0),
+                viewedBy: Array.isArray(d.viewedBy) ? d.viewedBy.map(String) : []
+              });
+            });
+            const activeStories = allStories.filter(s => Number(s.expiresAt || 0) > nowMs);
+            if (typeof onUpdate === "function") onUpdate({ activeStories, allStories });
+          }, err => { console.warn("experience_stories:", err); })
+      );
+    },
+
+    subscribeExperienceHighlights(uid, onUpdate) {
+      if (!init() || !uid) return () => {};
+      return trackUnsub(
+        db.collection("experience_highlights")
+          .where("authorUid", "==", String(uid))
+          .limit(60)
+          .onSnapshot(snap => {
+            const items = [];
+            snap.forEach(doc => {
+              const d = doc.data() || {};
+              items.push(Object.assign({}, d, { id: doc.id }));
+            });
+            items.sort((a, b) => Number(b.timestamp || b.createdAt || 0) - Number(a.timestamp || a.createdAt || 0));
+            if (typeof onUpdate === "function") onUpdate(items);
+          }, () => {})
+      );
+    },
+
+    subscribeExperienceFollows(uid, onUpdate) {
+      if (!init() || !uid) return () => {};
+      const targetUid = String(uid);
+      const followersSet = new Set();
+      const followingSet = new Set();
+      const emit = () => {
+        if (typeof onUpdate === "function") {
+          onUpdate({
+            followersCount: followersSet.size,
+            followingCount: followingSet.size,
+            followerUids: Array.from(followersSet),
+            followingUids: Array.from(followingSet)
+          });
+        }
+      };
+      const u1 = db.collection("experience_follows")
+        .where("followingUid", "==", targetUid)
+        .onSnapshot(snap => {
+          followersSet.clear();
+          snap.forEach(doc => {
+            const d = doc.data() || {};
+            if (d.followerUid) followersSet.add(String(d.followerUid));
+          });
+          emit();
+        }, () => {});
+      const u2 = db.collection("experience_follows")
+        .where("followerUid", "==", targetUid)
+        .onSnapshot(snap => {
+          followingSet.clear();
+          snap.forEach(doc => {
+            const d = doc.data() || {};
+            if (d.followingUid) followingSet.add(String(d.followingUid));
+          });
+          emit();
+        }, () => {});
+      return trackUnsub(() => {
+        try { u1(); } catch (_) {}
+        try { u2(); } catch (_) {}
+      });
+    },
+
+    async toggleExperienceFollow(myUid, targetUid) {
+      if (!init() || !myUid || !targetUid || myUid === targetUid) return { following: false };
+      const docId = `${String(myUid)}_${String(targetUid)}`;
+      const ref = db.collection("experience_follows").doc(docId);
+      const snap = await ref.get();
+      if (snap.exists) {
+        await ref.delete();
+        return { following: false };
+      }
+      await ref.set({
+        followerUid: String(myUid),
+        followingUid: String(targetUid),
+        timestamp: Date.now()
+      });
+      return { following: true };
+    },
+
+    async toggleExperienceLike(postId, myUid) {
+      if (!init() || !postId || !myUid) return null;
+      const uidStr = String(myUid);
+      const ref = db.collection("experience_posts").doc(String(postId));
+      return db.runTransaction(async tx => {
+        const snap = await tx.get(ref);
+        if (!snap.exists) return null;
+        const d = snap.data() || {};
+        const list = Array.isArray(d.likedBy) ? d.likedBy.map(String) : [];
+        const idx = list.indexOf(uidStr);
+        const liked = idx === -1;
+        if (liked) list.push(uidStr);
+        else list.splice(idx, 1);
+        tx.update(ref, { likedBy: list, likesCount: list.length });
+        return { liked, likesCount: list.length };
+      });
+    },
+
+    async voteExperiencePoll(postId, myUid, optionIndex) {
+      if (!init() || !postId || !myUid) return false;
+      const ref = db.collection("experience_posts").doc(String(postId));
+      await ref.set({ pollVotes: { [String(myUid)]: Number(optionIndex) } }, { merge: true });
+      return true;
+    },
+
+    subscribeExperienceComments(postId, onUpdate) {
+      if (!init() || !postId) return () => {};
+      return db.collection("experience_posts")
+        .doc(String(postId))
+        .collection("comments")
+        .orderBy("timestamp", "asc")
+        .limit(100)
+        .onSnapshot(snap => {
+          const list = [];
+          snap.forEach(doc => {
+            const d = doc.data() || {};
+            list.push({
+              id: doc.id,
+              authorUid: String(d.authorUid || ""),
+              authorName: String(d.authorName || "Mitglied"),
+              text: String(d.text || ""),
+              timestamp: Number(d.timestamp || 0)
+            });
+          });
+          if (typeof onUpdate === "function") onUpdate(list);
+        }, () => {});
+    },
+
+    async addExperienceComment(postId, authorUid, authorName, text) {
+      if (!init() || !postId || !authorUid) throw new Error("Cloud nicht bereit");
+      const clean = String(text || "").trim();
+      if (!clean) return false;
+      await db.collection("experience_posts")
+        .doc(String(postId))
+        .collection("comments")
+        .add({
+          authorUid: String(authorUid),
+          authorName: String(authorName || "Mitglied"),
+          text: clean,
+          timestamp: Date.now()
+        });
+      return true;
+    },
+
+    async reportExperiencePost(postId, reporterUid, reporterName, reason) {
+      if (!init() || !postId) return false;
+      await db.collection("experience_reports").add({
+        postId: String(postId),
+        reporterUid: String(reporterUid || ""),
+        reporterName: String(reporterName || ""),
+        reason: String(reason || "Gemeldet"),
+        timestamp: Date.now()
+      });
+      return true;
+    },
+
+    subscribeFirstPostAlert(subscriberUid, targetUid, onUpdate) {
+      if (!init() || !subscriberUid || !targetUid) return () => {};
+      return trackUnsub(
+        db.collection("experience_post_alerts")
+          .doc(`${String(subscriberUid)}_${String(targetUid)}`)
+          .onSnapshot(snap => {
+            const active = !!(snap.exists && snap.data() && snap.data().active);
+            if (typeof onUpdate === "function") onUpdate(active);
+          }, () => {})
+      );
+    },
+
+    async toggleFirstPostAlert(subscriberUid, targetUid, targetName, active) {
+      if (!init() || !subscriberUid || !targetUid) return false;
+      const docId = `${String(subscriberUid)}_${String(targetUid)}`;
+      await db.collection("experience_post_alerts").doc(docId).set({
+        subscriberUid: String(subscriberUid),
+        targetUid: String(targetUid),
+        targetName: String(targetName || ""),
+        active: !!active,
+        updatedAt: Date.now()
+      });
+      return !!active;
+    },
+
+    async uploadExperienceMedia(bucketPrefix, uid, file) {
+      if (!file) return "";
+      const readDataUrlFallback = () => new Promise((resolve, reject) => {
+        if (file.size > 1.5 * 1024 * 1024 || !(file.type || "").startsWith("image/")) {
+          return reject(new Error("Datei zu groß ohne Cloud Storage (max. 1,5 MB für Offline-Fallback)."));
+        }
+        const r = new FileReader();
+        r.onload = () => resolve(String(r.result || ""));
+        r.onerror = () => reject(new Error("Datei konnte nicht gelesen werden."));
+        r.readAsDataURL(file);
+      });
+      if (!init() || !storage) return readDataUrlFallback();
+      const mime = String(file.type || "").toLowerCase();
+      const nameExt = (file.name && file.name.includes(".")) ? file.name.split(".").pop().toLowerCase() : "";
+      const ext = mime.startsWith("video/")
+        ? (mime.includes("webm") ? "webm" : (mime.includes("quicktime") || nameExt === "mov") ? "mov" : "mp4")
+        : (mime === "image/gif" || nameExt === "gif") ? "gif"
+        : (mime === "image/png" || nameExt === "png") ? "png" : "jpg";
+      const safePrefix = String(bucketPrefix || "exp_post").replace(/[^a-z0-9_-]/gi, "_");
+      const safeUid = String(uid || "user").replace(/[^a-z0-9_-]/gi, "_");
+      const storagePath = `chat_media/${safePrefix}_${safeUid}/${Date.now()}_${Math.random().toString(36).slice(2, 6)}.${ext}`;
+      try {
+        const ref = storage.ref().child(storagePath);
+        await ref.put(file, { contentType: file.type || (ext === "mp4" ? "video/mp4" : "image/jpeg") });
+        return await ref.getDownloadURL();
+      } catch (err) {
+        if ((file.type || "").startsWith("image/") && file.size <= 1.5 * 1024 * 1024) {
+          return readDataUrlFallback();
+        }
+        throw err;
+      }
+    },
+
+    async createExperiencePost(payload) {
+      if (!init() || !payload || !payload.authorUid) throw new Error("Cloud nicht bereit");
+      const nowMs = Date.now();
+      const authorUid = String(payload.authorUid);
+      const authorName = String(payload.authorName || "Mitglied");
+      const postData = {
+        authorUid,
+        authorName,
+        studioName: String(payload.studioName || ""),
+        location: String(payload.location || ""),
+        type: String(payload.type || "moment"),
+        mediaType: String(payload.mediaType || "image"),
+        caption: String(payload.caption || ""),
+        mediaUrls: Array.isArray(payload.mediaUrls) ? payload.mediaUrls.map(String) : [],
+        isAiGenerated: !!payload.isAiGenerated,
+        pollQuestion: String(payload.pollQuestion || ""),
+        pollOptions: Array.isArray(payload.pollOptions) ? payload.pollOptions.map(String) : [],
+        pollVotes: {},
+        taggedUids: Array.isArray(payload.taggedUids) ? payload.taggedUids.map(String) : [],
+        taggedUsernames: Array.isArray(payload.taggedUsernames) ? payload.taggedUsernames.map(String) : [],
+        timestamp: nowMs,
+        likesCount: 0,
+        likedBy: []
+      };
+      const addedRef = await db.collection("experience_posts").add(postData);
+
+      try {
+        const alertSnap = await db.collection("experience_post_alerts")
+          .where("targetUid", "==", authorUid)
+          .where("active", "==", true)
+          .get();
+        for (const alertDoc of alertSnap.docs) {
+          const ad = alertDoc.data() || {};
+          const subscriberUid = String(ad.subscriberUid || "").trim();
+          if (!subscriberUid) continue;
+          await this.sendUserNotification(subscriberUid, {
+            type: "EXPERIENCE_FIRST_POST",
+            senderUid: authorUid,
+            senderName: authorName,
+            title: `Neuer Beitrag von ${authorName}`,
+            message: `${authorName} hat den ersten Beitrag in Experience gepostet.`,
+            source: "webapp",
+            extraData: { postId: addedRef.id, authorUid }
+          }).catch(() => {});
+          await alertDoc.ref.update({ active: false }).catch(() => {});
+        }
+      } catch (_) {}
+
+      return Object.assign({ id: addedRef.id }, postData);
+    },
+
+    async createExperienceStory(payload) {
+      if (!init() || !payload || !payload.authorUid) throw new Error("Cloud nicht bereit");
+      const nowMs = Date.now();
+      const data = {
+        authorUid: String(payload.authorUid),
+        authorName: String(payload.authorName || "Mitglied"),
+        authorPicUrl: String(payload.authorPicUrl || "default"),
+        studioName: String(payload.studioName || ""),
+        text: String(payload.text || ""),
+        mediaUrl: String(payload.mediaUrl || ""),
+        mediaType: String(payload.mediaType || "image"),
+        timestamp: nowMs,
+        expiresAt: nowMs + 24 * 60 * 60 * 1000,
+        viewedBy: []
+      };
+      const added = await db.collection("experience_stories").add(data);
+      return Object.assign({ id: added.id }, data);
+    },
+
+    async deleteExperienceStory(storyId) {
+      if (!init() || !storyId) return false;
+      await db.collection("experience_stories").doc(String(storyId)).delete();
+      return true;
+    },
+
+    async markExperienceStoryViewed(storyId, viewerUid) {
+      if (!init() || !storyId || !viewerUid) return;
+      const ref = db.collection("experience_stories").doc(String(storyId));
+      try {
+        await ref.update({
+          viewedBy: firebase.firestore.FieldValue.arrayUnion(String(viewerUid))
+        });
+      } catch (_) {}
+    },
+
+    async setKundenserviceEmailCopy(uid, enabled, email) {
+      if (!init() || !uid) return false;
+      const on = !!enabled;
+      const cleanEmail = String(email || "").trim();
+      await this.updateUserProfile(uid, { kundenserviceEmailCopy: on });
+      try {
+        const snap = await db.collection("support_tickets")
+          .where("customerUid", "==", String(uid))
+          .get();
+        for (const doc of snap.docs) {
+          const d = doc.data() || {};
+          if (String(d.status || "").toLowerCase() !== "erledigt") {
+            const patch = { emailCopyEnabled: on };
+            if (cleanEmail) patch.customerEmail = cleanEmail;
+            await doc.ref.set(patch, { merge: true }).catch(() => {});
+          }
+        }
+      } catch (_) {}
+      return true;
     }
   };
 

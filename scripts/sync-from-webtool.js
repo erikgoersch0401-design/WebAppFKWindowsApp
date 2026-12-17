@@ -12,6 +12,7 @@ const WEBAPP_FILES = [
   "webseite.html",
   "style.css",
   "cloud-sync.js",
+  "webapp-experience.js",
   "webseite-edit-bridge.js",
   "emoji-catalog.js",
   "cloud-config.example.js",
