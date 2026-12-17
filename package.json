@@ -2,6 +2,7 @@
   "name": "webappfk-windows-app",
   "version": "1.0.0",
   "productName": "FitnessKind App",
+  "author": "FitnessKind",
   "description": "Eigenstaendige native Windows-Desktop-Anwendung fuer die FitnessKind Mitglieder-WebApp & Webseite",
   "private": true,
   "main": "main.js",
@@ -9,20 +10,30 @@
     "sync-web": "node scripts/sync-from-webtool.js",
     "prestart": "node scripts/sync-from-webtool.js",
     "start": "electron .",
-    "build:win": "node scripts/sync-from-webtool.js && electron-builder --win"
+    "build:win": "node scripts/sync-from-webtool.js && electron-builder --win nsis",
+    "build:portable": "node scripts/sync-from-webtool.js && electron-builder --win portable"
   },
   "devDependencies": {
     "electron": "^33.2.0",
-    "electron-builder": "^25.1.8"
+    "electron-builder": "^25.1.8",
+    "rcedit": "^4.0.1"
   },
   "build": {
     "appId": "de.fitnesskind.webapp.desktop",
     "productName": "FitnessKind App",
+    "afterPack": "scripts/after-pack.js",
     "asar": true,
+    "asarUnpack": [
+      "renderer/models/**/*"
+    ],
     "files": [
       "main.js",
       "preload.js",
+      "splash.html",
+      "splash-preload.js",
       "package.json",
+      "build/icon.png",
+      "build/icon.ico",
       "renderer/**/*",
       "!renderer/cloud-config.local.js"
     ],
@@ -30,17 +41,43 @@
       "output": "dist"
     },
     "win": {
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": false,
       "target": [
-        "nsis",
-        "portable"
-      ],
-      "artifactName": "FitnessKind-App-Setup-${version}.${ext}"
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
     },
     "nsis": {
       "oneClick": false,
+      "perMachine": false,
+      "allowElevation": true,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "shortcutName": "FitnessKind App"
+      "createStartMenuShortcut": true,
+      "menuCategory": "FitnessKind",
+      "shortcutName": "FitnessKind App",
+      "uninstallDisplayName": "FitnessKind App",
+      "runAfterFinish": true,
+      "installerLanguages": [
+        "de_DE",
+        "en_US"
+      ],
+      "language": "1031",
+      "license": "build/license.txt",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
+      "installerSidebar": "build/installerSidebar.bmp",
+      "installerHeader": "build/installerHeader.bmp",
+      "artifactName": "FitnessKind-App-Setup-${version}.exe"
+    },
+    "portable": {
+      "artifactName": "FitnessKind-App-Portable-${version}.exe"
     }
   }
 }

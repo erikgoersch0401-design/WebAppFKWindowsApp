@@ -1,0 +1,8 @@
+﻿FitnessKind App – Windows Desktop-Anwendung
+Version 1.0.0
+
+Nutzungs- und Installationshinweise:
+1. Diese Anwendung stellt die FitnessKind Mitglieder-WebApp sowie die FitnessKind Webseite nativ unter Windows bereit.
+2. Alle Bereiche (Home, Training, Community/Experience, BitME 3D & Crownbot) entsprechen 1:1 der Browser-Anwendung und FitnessKindV6.
+3. Lokale Einstellungen werden ausschliesslich in Ihrem Windows-Benutzerprofil (%APPDATA%\FitnessKind App) gespeichert.
+4. Mit Klick auf "Annehmen" und "Weiter" wird die Anwendung in das gewaehlte Windows-Verzeichnis installiert.

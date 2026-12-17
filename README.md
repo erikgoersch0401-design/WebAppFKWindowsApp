@@ -1,6 +1,6 @@
 # WebAppFK Windows App (`WebAppFKWindowsApp`)
 
-> **Letzter GitHub-Upload:** Zuletzt am **17. Dezember 2026 um 07:43 Uhr (MEZ)** auf GitHub (`origin/main`) hochgeladen – 100 % synchron mit der Browser-WebApp (`WebToolFK/app/webapp.html`) und dem neuesten Android-Stand von `FitnessKindV6`.
+> **Letzter GitHub-Upload:** Zuletzt am **17. Dezember 2026 um 08:16 Uhr (MEZ)** auf GitHub (`origin/main`) hochgeladen – inklusive Standard-Windows-Setup (NSIS), Startup-Splashscreen, gehärteter `app.asar`-Runtime (inkl. BitME 3D Range-Streaming) und verifiziertem Live-Smoke-Test (`WebApp` & `Webseite` 1:1 synchron).
 
 > **Automatisierter Monitoring- & WhatsApp-Reminder (10-Minuten-Intervall):**  
 > Dieses README sowie die READMEs von [`FitnessKindV6`](https://github.com/erikgoersch0401-design/FitnessKindV6), [`WebToolFK`](https://github.com/erikgoersch0401-design/WebToolFK) und [`WebToolFKWindowsApp`](https://github.com/erikgoersch0401-design/WebToolFKWindowsApp) werden alle **10 Minuten** über GitHub ausgelesen, sodass der KI-Bot alle **10 Minuten** eine Status-Erinnerung per **WhatsApp** senden kann.
@@ -8,20 +8,21 @@
 Eigenständige **native Windows-Desktop-Anwendung (Electron)** für Mitglieder, Kundenservice & Webseite (`webapp.html` & `webseite.html`) als separates Desktop-Programm – unabhängig vom Studiomanager (`WebToolFKWindowsApp`) und funktional 1:1 identisch mit der Browser-WebApp sowie dem aktuellen `FitnessKindV6`-Standard.
 
 ## Einmalige Installation & Start unter Windows
-1. **Node.js einmalig installieren:** Mindestens **Node.js 18 LTS** von `https://nodejs.org/de/download` herunterladen und installieren (falls noch nicht auf dem PC vorhanden).
+### Variante A – Standard Windows Setup-Assistent (empfohlen)
+1. **Setup direkt starten:** Doppelklick auf **`Setup-Installieren.cmd`** (oder direkt `dist\FitnessKind-App-Setup-1.0.0.exe` starten, falls bereits gebaut).
+2. **Standard-Setup-Bildschirme durchklicken:** Sprache wählen (Deutsch/Englisch), Willkommen-Bildschirm, Lizenz-/Nutzungshinweis annehmen, Installationsordner wählen und Desktop- sowie Startmenü-Verknüpfungen (`FitnessKind App`) anlegen.
+3. **Automatischer Abschluss & Deinstallation:** Die App startet direkt mit dem nativen Startup-Splashscreen (`splash.html`), eigenem Windows-Icon (`build\icon.ico`) und lässt sich regulär über **Windows Apps & Features** sauber deinstallieren.
+   *(Optional die Datei `cloud-config.local.js` über das App-Menü **FitnessKind App → Cloud-Konfiguration importieren…** auswählen oder nach `%APPDATA%\FitnessKind App\` legen.)*
+
+### Variante B – Direktstart aus dem Quellordner / GitHub Actions Build
+1. **Node.js einmalig installieren:** Mindestens **Node.js 18 LTS / 20 LTS** von `https://nodejs.org/de/download` herunterladen und installieren (falls noch nicht auf dem PC vorhanden).
 2. **Repository herunterladen / klonen:**
    ```cmd
    git clone https://github.com/erikgoersch0401-design/WebAppFKWindowsApp.git
    ```
-   *(Optional die Datei `cloud-config.local.js` für Firebase nach `%APPDATA%\FitnessKind App\` legen.)*
-3. **App starten (automatische Ersteinrichtung):** Doppelklick auf **`Start-FitnessKind-App-Windows.cmd`**.
-   - Beim ersten Start prüft das Skript automatisch Node.js, lädt einmalig Electron herunter (`npm install`) und öffnet anschließend die **FitnessKind App** im eigenen Windows-Fenster.
-   - Jeder weitere Start per Doppelklick öffnet die App sofort.
-4. **Optional – Fertige `.exe` (Installer & Portable) bauen:**
-   ```cmd
-   npm.cmd run build:win
-   ```
-   Erzeugt im Ordner `dist\` den Windows-Installer (`FitnessKind-App-Setup-1.0.0.exe`) und eine direkt ausführbare Portable-Version.
+3. **App oder Setup lokal erzeugen:**
+   - Doppelklick auf **`Start-FitnessKind-App-Windows.cmd`** (prüft Node.js, richtet Electron ein und startet direkt) **oder**
+   - **`npm.cmd run build:win`** (erzeugt `dist\FitnessKind-App-Setup-1.0.0.exe`; automatische CI-Builds laufen ebenfalls über `.github/workflows/build-windows-setup.yml`).
 
 ## Enthaltene Funktionen (1:1 zu WebApp & Android `FitnessKindV6`)
 - **Separates Desktop-Programm (`127.0.0.1:47820`):** Lädt die komplette FitnessKind WebApp (`webapp.html`), Webseite (`webseite.html`) sowie alle BitME 3D-Avatare (`models/`) mit Firebase Echtzeit-Cloud-Sync.
@@ -38,3 +39,4 @@ npm.cmd run sync-web
 
 - **2026-12-17, ca. 07:30 Uhr CET (Coding Bro):** Coding Bro wertet ab jetzt alle 10 Minuten alle vier FitnessKind-Projekte auf GitHub aus (FitnessKindV6, WebToolFK, WebToolFKWindowsApp, WebAppFKWindowsApp) und gibt Erik eine Zusammenfassung. Ab hier hatte Coding Bro keine neueste Information mehr als die Stände App/WebTool 7-Uhr-Update vom 17.12.2026 und die beiden neu dazugekommenen Windows-Apps. Neue Stände bitte wie bisher mit Zeitstempel hier eintragen, damit die 10-Minuten-Auswertung sie sicher findet.
 - [x] 2026-12-17 07:43 Merge mit Coding Bro (`fecb236`) & 1:1-Experience-Sync abgeschlossen (`webapp.html`, `webapp-experience.js`, `cloud-sync.js`, BitME 3D, `window.FKAppDesktop.openFolder`, einmalige Windows-Installationsanleitung & 10-Minuten-Monitoring-Regel auf `origin/main` gepusht).
+- [x] 2026-12-17 08:16 Produktives Windows-Desktop-Upgrade & Standard-NSIS-Setup abgeschlossen: Multi-Auflösungs-Icon (`build/icon.ico`), NSIS-Assistentengrafiken (`installerSidebar.bmp`, `installerHeader.bmp`, `license.txt`), `Setup-Installieren.cmd`, `rcedit`-`afterPack`-Hook, nativer Startup-Splashscreen (`splash.html`), Single-Instance-Lock, Fensterzustands-Persistenz (`window-state.json`), gepackter Static-Server (`app.asar` + `app.asar.unpacked` mit `HEAD`/`Range 206` für BitME-3D-GLBs), Berechtigungs- & Kontextmenü-Integration, `cloud-config.local.js`-Import-Menü, GitHub-Actions-Workflow (`.github/workflows/build-windows-setup.yml`) sowie erfolgreicher Build (`FitnessKind-App-Setup-1.0.0.exe`) und verifizierter `--smoke-test` der gepackten `.exe` (`ok: true`, `webappDomOk: true`, `webseiteDomOk: true`, `glbRangeOk: true`, `httpErrors: []`).

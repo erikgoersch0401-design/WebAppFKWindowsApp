@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <title>FitnessKind App wird gestartet</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #14141c;
+      color: #ffffff;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+    }
+    .splash-shell {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border: 1px solid #2b2b38;
+      background: radial-gradient(circle at 50% 0%, rgba(229, 9, 20, 0.14), transparent 60%), #14141c;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 28px 26px;
+      text-align: center;
+    }
+    .top-accent {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+      background: #e50914;
+    }
+    .splash-icon {
+      width: 78px;
+      height: 78px;
+      border-radius: 18px;
+      margin-bottom: 14px;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+      object-fit: contain;
+    }
+    .splash-title {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+      color: #ffffff;
+    }
+    .splash-sub {
+      margin: 4px 0 12px;
+      font-size: 12.5px;
+      color: #a6a6b8;
+    }
+    .version-badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: #222230;
+      border: 1px solid #323244;
+      font-size: 11px;
+      font-weight: 600;
+      color: #d6d6e4;
+      margin-bottom: 18px;
+    }
+    .progress-track {
+      width: 100%;
+      max-width: 340px;
+      height: 5px;
+      border-radius: 999px;
+      background: #242432;
+      overflow: hidden;
+      margin-bottom: 10px;
+    }
+    .progress-bar {
+      width: 38%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #b80710, #e50914, #ff3b47);
+      animation: indeterminate 1.35s ease-in-out infinite;
+    }
+    @keyframes indeterminate {
+      0% { transform: translateX(-110%); }
+      100% { transform: translateX(300%); }
+    }
+    .splash-status {
+      min-height: 18px;
+      font-size: 12px;
+      color: #c2c2d2;
+    }
+  </style>
+</head>
+<body>
+  <div class="splash-shell">
+    <div class="top-accent"></div>
+    <img class="splash-icon" src="build/icon.png" alt="FitnessKind App">
+    <h1 class="splash-title">FitnessKind App</h1>
+    <div class="splash-sub">Mitglieder-App &amp; Experience · Native Windows-App</div>
+    <div class="version-badge" id="splashVersion">Version 1.0.0</div>
+    <div class="progress-track"><div class="progress-bar"></div></div>
+    <div class="splash-status" id="splashStatus">Anwendung wird initialisiert…</div>
+  </div>
+  <script>
+    (function () {
+      var params = new URLSearchParams(window.location.search || "");
+      var ver = params.get("version");
+      if (ver) {
+        var verEl = document.getElementById("splashVersion");
+        if (verEl) verEl.textContent = "Version " + ver;
+      }
+      var statusEl = document.getElementById("splashStatus");
+      function setStatus(text) {
+        if (statusEl && text) statusEl.textContent = String(text);
+      }
+      window.__setSplashStatus = setStatus;
+      if (window.FKSplash && typeof window.FKSplash.onStatus === "function") {
+        window.FKSplash.onStatus(setStatus);
+      }
+    })();
+  </script>
+</body>
+</html>
