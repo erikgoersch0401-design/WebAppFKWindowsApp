@@ -330,6 +330,20 @@ html.light .tile.dis,html.light .tile:disabled{border-color:#e2e2e8;color:#999}
 .wa-eye-btn{position:absolute;right:8px;width:32px;height:32px;display:grid;place-items:center;border-radius:50%;color:var(--mut)}
 .wa-eye-btn:hover{color:var(--txt);background:rgba(255,255,255,.08)}
 .wa-sys-msg{font-size:12.5px;font-weight:600;min-height:18px;margin-top:8px}
+.ph.c.has-left h2{padding-left:0}
+.ph-upd-btn{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;color:var(--txt);background:var(--card);border:1px solid var(--line);flex:none;transition:border-color .15s,color .15s}
+.ph-upd-btn:hover{border-color:var(--red);color:var(--red)}
+.ph-upd-btn svg{width:20px;height:20px}
+.wa-prog-wrap{margin:10px 0 6px;padding:10px 12px;border-radius:10px;background:var(--input);border:1px solid var(--line)}
+.wa-prog-head{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12.5px;font-weight:700;margin-bottom:6px;color:var(--txt)}
+.wa-prog-step{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wa-prog-pct{flex:none;color:var(--red);font-variant-numeric:tabular-nums}
+.wa-prog-track{width:100%;height:9px;border-radius:999px;background:rgba(255,255,255,.12);overflow:hidden}
+html.light .wa-prog-track{background:#d6d9e4}
+.wa-prog-bar{height:100%;border-radius:999px;background:linear-gradient(90deg,#c80812,#e50914,#ff3a46);transition:width .4s ease}
+.wa-prog-bar.is-active{animation:waProgPulse 1.4s linear infinite}
+@keyframes waProgPulse{0%{filter:brightness(1)}50%{filter:brightness(1.18)}100%{filter:brightness(1)}}
+.wa-prog-detail{margin-top:6px;font-size:11.5px;color:var(--mut);min-height:15px}
 .u-av img{width:100%;height:100%;object-fit:cover;border-radius:50%}
 .avatar img.av-img{width:100%;height:100%;object-fit:cover;border-radius:50%}
 .m-sender{display:block;font-size:12px;font-weight:700;opacity:.85;margin-bottom:3px}
@@ -2225,11 +2239,10 @@ html.light .exp-orbit-bubble{background:#fff;color:#111}
 
 <!-- Login App Einstellungen PopUp -->
 <div class="sheet" id="s-login-settings" aria-label="App Einstellungen" role="dialog" aria-modal="true">
-  <div class="ph c"><h2>App Einstellungen</h2><button class="x" data-close aria-label="Schließen"><svg viewBox="0 0 24 24"><use href="#i-x"/></svg></button></div>
+  <div class="ph c has-left"><button type="button" class="ph-upd-btn" id="btnLoginSheetUpdater" data-open="s-updater" title="Cloud-Key &amp; App-Updater" aria-label="Cloud-Key &amp; App-Updater"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button><h2>App Einstellungen</h2><button class="x" data-close aria-label="Schließen"><svg viewBox="0 0 24 24"><use href="#i-x"/></svg></button></div>
   <div class="sheet-body">
     <button class="li" data-open="s-appearance">Erscheinungsbild</button>
     <button class="li" data-open="s-notif">Benachrichtigungen</button>
-    <button class="li" data-open="s-updater">Cloud-Key &amp; App-Updater</button>
     <button class="li" data-open="s-sys">System &amp; Daten</button>
     <button class="li" style="border:0" data-open="s-help">Hilfe &amp; Informationen</button>
   </div>
@@ -2306,6 +2319,14 @@ html.light .exp-orbit-bubble{background:#fff;color:#111}
       <h3>App-Updater</h3>
       <div class="wa-sys-stat" id="waUpdaterVersionBox">Version wird ermittelt…</div>
       <div class="wa-sys-note" id="waUpdaterStatusNote">Tippe auf „Nach Updates suchen“, um den aktuellen GitHub-Stand zu prüfen.</div>
+      <div class="wa-prog-wrap" id="waUpdaterProgressWrap" style="display:none" aria-live="polite">
+        <div class="wa-prog-head">
+          <span class="wa-prog-step" id="waUpdaterProgressStep">Update wird vorbereitet…</span>
+          <span class="wa-prog-pct" id="waUpdaterProgressPct">0 %</span>
+        </div>
+        <div class="wa-prog-track"><div class="wa-prog-bar" id="waUpdaterProgressBar" style="width:0%"></div></div>
+        <div class="wa-prog-detail" id="waUpdaterProgressDetail"></div>
+      </div>
       <div class="wa-sys-row">
         <button type="button" class="wa-sys-btn-sec" id="btnWaCheckUpdates">Nach Updates suchen</button>
         <button type="button" class="btn-primary" id="btnWaInstallUpdate" style="display:none;flex:1 1 160px">Update installieren</button>
@@ -2572,10 +2593,9 @@ Handelsregister: AG Koblenz HRB 6791; St-Nr: 22/651/2396/4</div></details>
 
 <!-- ================= SEITENMENÜS (App Shell) ================= -->
 <aside class="panel l" id="menuPanel" aria-label="Menü">
-  <div class="ph c"><h2>Menü</h2><button class="x" data-close aria-label="Schließen"><svg viewBox="0 0 24 24"><use href="#i-x"/></svg></button></div>
+  <div class="ph c has-left"><button type="button" class="ph-upd-btn" id="btnMenuHeaderUpdater" data-open="s-updater" title="Cloud-Key &amp; App-Updater" aria-label="Cloud-Key &amp; App-Updater"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button><h2>Menü</h2><button class="x" data-close aria-label="Schließen"><svg viewBox="0 0 24 24"><use href="#i-x"/></svg></button></div>
   <button class="li" data-open="s-appearance">Erscheinungsbild</button>
   <button class="li" id="mNotif" data-open="s-notif">Benachrichtigungen:</button>
-  <button class="li" data-open="s-updater">Cloud-Key &amp; App-Updater</button>
   <button class="li" data-open="s-sys">System &amp; Daten</button>
   <button class="li" data-open="s-map">Map</button>
   <button class="li" data-open="s-help">Hilfe &amp; Informationen</button>
@@ -4454,6 +4474,31 @@ function refreshWebAppUpdaterSheet() {
 
   const checkBtn = document.getElementById("btnWaCheckUpdates");
   const instBtn = document.getElementById("btnWaInstallUpdate");
+
+  function applyWaUpdateProgress(p) {
+    const wrap = document.getElementById("waUpdaterProgressWrap");
+    const stepEl = document.getElementById("waUpdaterProgressStep");
+    const pctEl = document.getElementById("waUpdaterProgressPct");
+    const barEl = document.getElementById("waUpdaterProgressBar");
+    const detailEl = document.getElementById("waUpdaterProgressDetail");
+    if (!wrap) return;
+    if (!p) { wrap.style.display = "none"; return; }
+    const pct = Math.max(0, Math.min(100, Math.round(Number(p.percent) || 0)));
+    wrap.style.display = "block";
+    if (stepEl && p.step) stepEl.textContent = String(p.step);
+    if (pctEl) pctEl.textContent = p.etaText ? (pct + " % · " + p.etaText) : (pct + " %");
+    if (barEl) {
+      barEl.style.width = pct + "%";
+      barEl.classList.toggle("is-active", Boolean(p.active && pct < 100));
+    }
+    if (detailEl) detailEl.textContent = String(p.detail || "");
+  }
+
+  const initBridge = window.FKAppDesktop || window.FKDesktop;
+  if (initBridge && typeof initBridge.onUpdateProgress === "function") {
+    initBridge.onUpdateProgress(payload => applyWaUpdateProgress(payload));
+  }
+
   if (checkBtn) {
     checkBtn.onclick = async () => {
       const noteEl = document.getElementById("waUpdaterStatusNote");
@@ -4507,21 +4552,55 @@ function refreshWebAppUpdaterSheet() {
       const msgEl = document.getElementById("waUpdaterMsg");
       if (!bridge || typeof bridge.installAppUpdate !== "function") return;
       instBtn.disabled = true;
-      if (msgEl) { msgEl.style.color = "var(--mut)"; msgEl.textContent = "Update wird vorbereitet und geladen…"; }
+      if (checkBtn) checkBtn.disabled = true;
+      if (msgEl) { msgEl.style.color = "var(--mut)"; msgEl.textContent = "Update läuft – Fortschritt siehst du oben im Ladebalken."; }
+      applyWaUpdateProgress({
+        percent: 4,
+        step: "Update wird gestartet…",
+        etaText: "ca. 1 Min. 25 Sek.",
+        detail: "Bereite GitHub-Abruf und Windows-Setup vor…",
+        active: true
+      });
       try {
         const res = await bridge.installAppUpdate();
         if (res && res.ok) {
+          applyWaUpdateProgress({
+            percent: 100,
+            step: "Setup gestartet!",
+            etaText: "Fertig",
+            detail: res.message || "Windows-Setup-Assistent läuft.",
+            active: false,
+            done: true
+          });
           if (msgEl) { msgEl.style.color = "#4caf50"; msgEl.textContent = res.message || "✓ Setup-Installer wurde gestartet."; }
         } else if (res && res.fallbackUrl) {
+          applyWaUpdateProgress(null);
           if (msgEl) { msgEl.style.color = "#f59e0b"; msgEl.textContent = res.error || "GitHub-Seite wird geöffnet…"; }
           if (typeof bridge.openExternal === "function") await bridge.openExternal(res.fallbackUrl);
         } else {
+          applyWaUpdateProgress({
+            percent: 0,
+            step: "Update fehlgeschlagen",
+            etaText: "",
+            detail: (res && res.error) || "Bitte erneut versuchen.",
+            active: false,
+            error: true
+          });
           if (msgEl) { msgEl.style.color = "#f87171"; msgEl.textContent = (res && res.error) || "Update konnte nicht installiert werden."; }
         }
       } catch (err) {
+        applyWaUpdateProgress({
+          percent: 0,
+          step: "Update fehlgeschlagen",
+          etaText: "",
+          detail: err && err.message ? err.message : String(err),
+          active: false,
+          error: true
+        });
         if (msgEl) { msgEl.style.color = "#f87171"; msgEl.textContent = err && err.message ? err.message : String(err); }
       } finally {
         instBtn.disabled = false;
+        if (checkBtn) checkBtn.disabled = false;
       }
     };
   }

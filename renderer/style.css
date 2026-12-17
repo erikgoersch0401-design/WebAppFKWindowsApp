@@ -204,6 +204,43 @@ html.dark-mode, body.dark-mode {
     border-color: #3f3f52; background: #181820; color: #ffffff;
 }
 .dark-mode .sys-secondary-btn:hover { border-color: #ff4444; color: #ff6666; }
+.sys-prog-wrap {
+    margin: 10px 0 6px; padding: 10px 12px; border-radius: 10px;
+    background: #eef0f6; border: 1px solid #d8dbe6;
+}
+.dark-mode .sys-prog-wrap {
+    background: #171720; border-color: #2f2f3e;
+}
+.sys-prog-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    font-size: 12.5px; font-weight: 700; margin-bottom: 6px; color: #111116;
+}
+.dark-mode .sys-prog-head { color: #f4f4f8; }
+.sys-prog-step { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sys-prog-pct { flex: none; color: #d90b16; font-variant-numeric: tabular-nums; }
+.dark-mode .sys-prog-pct { color: #ff4d58; }
+.sys-prog-track {
+    width: 100%; height: 9px; border-radius: 999px; background: #d6d9e4; overflow: hidden;
+}
+.dark-mode .sys-prog-track { background: #2b2b38; }
+.sys-prog-bar {
+    height: 100%; border-radius: 999px;
+    background: linear-gradient(90deg, #c80812, #e50914, #ff3a46);
+    transition: width 0.4s ease;
+}
+.sys-prog-bar.is-active {
+    background-size: 200% 100%;
+    animation: fkProgPulse 1.4s linear infinite;
+}
+@keyframes fkProgPulse {
+    0% { filter: brightness(1); }
+    50% { filter: brightness(1.18); }
+    100% { filter: brightness(1); }
+}
+.sys-prog-detail {
+    margin-top: 6px; font-size: 11.5px; color: #525260; min-height: 15px;
+}
+.dark-mode .sys-prog-detail { color: #a8a8ba; }
 .login-btn {
     background-color: gray; color: white; border: none; padding: 12px;
     border-radius: 8px; cursor: pointer; font-size: 16px; transition: background 0.3s;

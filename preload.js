@@ -15,5 +15,11 @@ contextBridge.exposeInMainWorld("FKAppDesktop", {
   checkForUpdates: () => ipcRenderer.invoke("fk-app-desktop:check-updates"),
   installAppUpdate: () => ipcRenderer.invoke("fk-app-desktop:install-update"),
   notify: (title, body) => ipcRenderer.invoke("fk-app-desktop:notify", { title, body }),
-  openExternal: url => ipcRenderer.invoke("fk-app-desktop:open-external", url)
+  openExternal: url => ipcRenderer.invoke("fk-app-desktop:open-external", url),
+  onUpdateProgress: cb => {
+    if (typeof cb !== "function") return () => {};
+    const handler = (_ev, payload) => cb(payload);
+    ipcRenderer.on("fk-app-desktop:update-progress", handler);
+    return () => ipcRenderer.removeListener("fk-app-desktop:update-progress", handler);
+  }
 });
