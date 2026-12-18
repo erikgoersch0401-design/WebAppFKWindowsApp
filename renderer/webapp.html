@@ -2451,10 +2451,31 @@ html.light .exp-comm-role-badge.is-fr{color:#1d4ed8}
   </div>
 </div>
 
-<!-- Benachrichtigungen PopUp (Inhalt im WebApp geleert) -->
+<!-- Benachrichtigungen PopUp (1:1 Android bottom_sheet_communication.xml inkl. System & Updates) -->
 <div class="sheet" id="s-notif" aria-label="Benachrichtigungen" role="dialog" aria-modal="true">
   <div class="ph c"><h2>Benachrichtigungen:</h2><button class="x" data-close aria-label="Schließen"><svg viewBox="0 0 24 24"><use href="#i-x"/></svg></button></div>
-  <div class="sheet-body"></div>
+  <div class="sheet-body" style="overflow-y:auto">
+    <div class="sheet-sec-hdr">System &amp; Updates</div>
+    <label class="tr" style="padding:12px 2px">
+      <div>
+        <b style="font-size:16px">App-Updates</b>
+        <small style="font-size:12px">Benachrichtigt dich automatisch, sobald ein neues FitnessKind-App-Update verfuegbar ist.</small>
+        <small id="waAppUpdateNotifStatus" style="display:block;font-size:11px;color:var(--mut);margin-top:3px">Quelle: App-Updater · Automatische Update-Hinweise aktiv</small>
+      </div>
+      <div class="tg"><input type="checkbox" id="notifAppUpdates" checked><i></i></div>
+    </label>
+    <div style="padding:4px 2px 12px">
+      <button type="button" class="btn-primary" id="btnNotifCheckAppUpdates" style="margin:0;padding:9px 12px;font-size:13px">Jetzt nach App-Updates suchen</button>
+    </div>
+
+    <div class="sheet-sec-hdr">Profil</div>
+    <label class="tr" style="padding:12px 2px"><div><b style="font-size:16px">Freundschaftsanfragen</b><small style="font-size:12px">Steuert Benachrichtigungen fuer neue Freundschaftsanfragen.</small></div><div class="tg"><input type="checkbox" id="notifFriendReq" checked><i></i></div></label>
+    <label class="tr" style="padding:12px 2px"><div><b style="font-size:16px">Direktnachrichten</b><small style="font-size:12px">Steuert Benachrichtigungen fuer eingehende Direktnachrichten.</small></div><div class="tg"><input type="checkbox" id="notifMessages" checked><i></i></div></label>
+
+    <div class="sheet-sec-hdr">Training &amp; CrownBot</div>
+    <label class="tr" style="padding:12px 2px"><div><b style="font-size:16px">Trainingserinnerungen</b><small style="font-size:12px">Steuert Benachrichtigungen fuer deine Trainingserinnerung.</small></div><div class="tg"><input type="checkbox" id="notifTrainRem" checked><i></i></div></label>
+    <label class="tr" style="padding:12px 2px;border:0"><div><b style="font-size:16px">CrownBot Status-Meldung</b><small style="font-size:12px">Steuert Benachrichtigungen fuer die CrownBot Status-Meldung.</small></div><div class="tg"><input type="checkbox" id="notifCrownBot" checked><i></i></div></label>
+  </div>
 </div>
 
 <!-- System & Daten PopUp -->
@@ -4870,12 +4891,84 @@ function refreshWebAppUpdaterSheet() {
     }
   }
 
+  const WA_NOTIF_PREFS_KEY = "fk_notif_prefs_v1";
+  function loadWaNotifPrefs() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(WA_NOTIF_PREFS_KEY) || "null") || {};
+      return {
+        appUpdates: parsed.appUpdates !== false,
+        friendReq: parsed.friendReq !== false,
+        messages: parsed.messages !== false,
+        trainRem: parsed.trainRem !== false,
+        crownBot: parsed.crownBot !== false,
+        lastCheckAt: Number(parsed.lastCheckAt || 0)
+      };
+    } catch (_) {
+      return { appUpdates: true, friendReq: true, messages: true, trainRem: true, crownBot: true, lastCheckAt: 0 };
+    }
+  }
+  function saveWaNotifPrefs(p) {
+    try { localStorage.setItem(WA_NOTIF_PREFS_KEY, JSON.stringify(p)); } catch (_) {}
+  }
+  function refreshWaAppUpdateNotifStatus() {
+    const p = loadWaNotifPrefs();
+    const stEl = document.getElementById("waAppUpdateNotifStatus");
+    if (!stEl) return;
+    if (!p.appUpdates) {
+      stEl.textContent = "Quelle: App-Updater · Deaktiviert (keine automatischen Update-Hinweise)";
+      return;
+    }
+    const ts = p.lastCheckAt
+      ? new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(p.lastCheckAt)) + " Uhr"
+      : "Aktiv";
+    stEl.textContent = "Quelle: App-Updater · Aktiv · Stand: " + ts;
+  }
+  (function initWaNotifControls() {
+    const p = loadWaNotifPrefs();
+    const map = [
+      ["notifAppUpdates", "appUpdates"],
+      ["notifFriendReq", "friendReq"],
+      ["notifMessages", "messages"],
+      ["notifTrainRem", "trainRem"],
+      ["notifCrownBot", "crownBot"]
+    ];
+    map.forEach(([id, key]) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.checked = p[key] !== false;
+      el.addEventListener("change", () => {
+        const cur = loadWaNotifPrefs();
+        cur[key] = !!el.checked;
+        saveWaNotifPrefs(cur);
+        if (key === "appUpdates") {
+          refreshWaAppUpdateNotifStatus();
+          const banner = document.getElementById("waUpdateBanner");
+          if (!el.checked && banner) banner.style.display = "none";
+          showToast(el.checked ? "App-Update-Benachrichtigungen aktiviert" : "App-Update-Benachrichtigungen deaktiviert");
+        }
+      });
+    });
+    const btnCheckFromNotif = document.getElementById("btnNotifCheckAppUpdates");
+    if (btnCheckFromNotif) {
+      btnCheckFromNotif.onclick = () => {
+        openOverlay(document.getElementById("s-updater"));
+        if (checkBtn) checkBtn.click();
+      };
+    }
+    refreshWaAppUpdateNotifStatus();
+  })();
+
   function applyWaUpdateBadge(res) {
     const badgeIds = ["waLoginMenuUpdateBadge", "waMainMenuUpdateBadge", "waLoginSheetUpdBadge", "waMenuHeaderUpdBadge"];
     const banner = document.getElementById("waUpdateBanner");
     const bannerCount = document.getElementById("waUpdateBannerCount");
     const bannerText = document.getElementById("waUpdateBannerText");
     const noteEl = document.getElementById("waUpdaterStatusNote");
+
+    const notifPrefs = loadWaNotifPrefs();
+    notifPrefs.lastCheckAt = Date.now();
+    saveWaNotifPrefs(notifPrefs);
+    refreshWaAppUpdateNotifStatus();
 
     if (!res || !res.ok || !res.hasUpdate) {
       badgeIds.forEach(id => { const el = document.getElementById(id); if (el) el.style.display = "none"; });
@@ -4896,7 +4989,7 @@ function refreshWebAppUpdaterSheet() {
     if (banner) {
       const isDismissed = res.remoteCommit && waUpdateState.dismissedCommit === res.remoteCommit;
       banner.dataset.remoteCommit = String(res.remoteCommit || "");
-      banner.style.display = isDismissed ? "none" : "";
+      banner.style.display = (isDismissed || !notifPrefs.appUpdates) ? "none" : "";
     }
     if (noteEl && res.remoteVersion) {
       const remSha = res.remoteShortSha ? (" (" + res.remoteShortSha + ")") : "";
