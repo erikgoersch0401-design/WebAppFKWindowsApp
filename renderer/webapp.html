@@ -2526,6 +2526,17 @@ html.light .exp-comm-role-badge.is-fr{color:#1d4ed8}
         <button type="button" class="wa-sys-btn-sec" id="btnWaImportCloudFile" style="display:none;">cloud-config.local.js laden…</button>
       </div>
       <div class="wa-sys-msg" id="waCloudKeyMsg"></div>
+      <details style="margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surf2);font-size:12px;line-height:1.5;color:var(--txt);">
+        <summary style="cursor:pointer;font-weight:700;">Wo finde ich den Firebase Web API-Key? (Anleitung, Links &amp; Gültigkeit)</summary>
+        <ol style="margin:8px 0 6px 18px;padding:0;color:var(--mut);">
+          <li>Firebase Console öffnen: <a href="https://console.firebase.google.com/project/fitnessapp-c2e81/settings/general" target="_blank" rel="noopener noreferrer" style="color:#f87171;font-weight:600;">Projekteinstellungen (fitnessapp-c2e81)</a>.</li>
+          <li>Unter <strong>Allgemein</strong> den <strong>Web-API-Schlüssel</strong> (<code>AIza...</code>) kopieren.</li>
+          <li>Oben einfügen und auf <strong>Key speichern &amp; verbinden</strong> tippen (oder <code>cloud-config.local.js</code> importieren).</li>
+        </ol>
+        <div style="color:var(--mut);font-size:11.5px;">
+          <strong>Verlängerung &amp; Gültigkeit:</strong> Läuft nicht automatisch ab. Bei Sperrung oder Rotation unter <a href="https://console.cloud.google.com/apis/credentials?project=fitnessapp-c2e81" target="_blank" rel="noopener noreferrer" style="color:#f87171;font-weight:600;">Google Cloud Anmeldedaten</a> prüfen oder neu erstellen.
+        </div>
+      </details>
     </div>
 
     <div class="wa-sys-box" style="margin-bottom:0">
@@ -2822,6 +2833,7 @@ Handelsregister: AG Koblenz HRB 6791; St-Nr: 22/651/2396/4</div></details>
       <label id="cbApiEndpointWrap" style="display:none;font-size:12px;color:var(--mut)">Endpunkt-URL (OpenAI-kompatibel)
         <input type="url" id="cbApiEndpointInput" class="finput" placeholder="https://api.example.com/v1/chat/completions" autocomplete="off" style="margin-top:4px">
       </label>
+      <div id="cbApiKeyGuideBox" style="margin-top:4px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surf2);font-size:12px;line-height:1.48;color:var(--txt)"></div>
     </div>
 
     <div id="cbConnTestStatus" style="font-size:12px;color:var(--mut);padding:6px 2px">Status: Noch kein Verbindungstest ausgefuehrt.</div>
@@ -12349,10 +12361,70 @@ let lastUserPrompt = "";
 let latestRealVitalSnapshot = null;
 
 const CROWNBOT_PROVIDERS = {
-  gemini: { name: "Google Gemini", defaultModel: "gemini-2.0-flash", defaultEndpoint: "https://generativelanguage.googleapis.com" },
-  openai: { name: "OpenAI (ChatGPT)", defaultModel: "gpt-4o-mini", defaultEndpoint: "https://api.openai.com/v1/chat/completions" },
-  anthropic: { name: "Anthropic (Claude)", defaultModel: "claude-3-5-sonnet-latest", defaultEndpoint: "https://api.anthropic.com/v1/messages" },
-  custom: { name: "Eigener Anbieter", defaultModel: "gpt-4o-mini", defaultEndpoint: "https://api.example.com/v1/chat/completions" }
+  gemini: {
+    name: "Google Gemini",
+    defaultModel: "gemini-2.0-flash",
+    defaultEndpoint: "https://generativelanguage.googleapis.com",
+    keyHint: "AIza...",
+    keyUrl: "https://aistudio.google.com/app/apikey",
+    keyLabel: "Google AI Studio (API-Key erstellen)",
+    billingUrl: "https://console.cloud.google.com/billing",
+    billingLabel: "Google Cloud Abrechnung & Kontingente",
+    steps: [
+      "Google AI Studio oeffnen und mit deinem Google-Konto anmelden.",
+      "Auf 'Create API key' klicken und dein Google-Cloud-Projekt waehlen.",
+      "Schluessel (beginnt mit 'AIza...') kopieren, oben einfuegen und testen."
+    ],
+    renewal: "Der Gemini-Key laeuft nicht ab. Bei HTTP 429 Kontingent/Billing ueber den Link unten pruefen oder neuen Key anlegen."
+  },
+  openai: {
+    name: "OpenAI (ChatGPT)",
+    defaultModel: "gpt-4o-mini",
+    defaultEndpoint: "https://api.openai.com/v1/chat/completions",
+    keyHint: "sk-...",
+    keyUrl: "https://platform.openai.com/api-keys",
+    keyLabel: "OpenAI Platform (API-Keys)",
+    billingUrl: "https://platform.openai.com/settings/organization/billing/overview",
+    billingLabel: "OpenAI Guthaben & Verlaengerung",
+    steps: [
+      "OpenAI Platform oeffnen und einloggen.",
+      "Auf 'Create new secret key' klicken und Namen (z. B. FitnessKind) vergeben.",
+      "Schluessel ('sk-...') sofort kopieren (wird nur einmal angezeigt) und oben einfuegen."
+    ],
+    renewal: "Key laeuft nicht ab, benoetigt aber Prepaid-API-Guthaben. Bei HTTP 401/429 Credits im Billing-Link aufladen."
+  },
+  anthropic: {
+    name: "Anthropic (Claude)",
+    defaultModel: "claude-3-5-sonnet-latest",
+    defaultEndpoint: "https://api.anthropic.com/v1/messages",
+    keyHint: "sk-ant-...",
+    keyUrl: "https://console.anthropic.com/settings/keys",
+    keyLabel: "Anthropic Console (API-Keys)",
+    billingUrl: "https://console.anthropic.com/settings/billing",
+    billingLabel: "Anthropic Guthaben & Limits",
+    steps: [
+      "Anthropic Console oeffnen und anmelden.",
+      "Unter 'API Keys' auf 'Create Key' klicken und Namen vergeben.",
+      "Schluessel ('sk-ant-...') sofort kopieren und oben einfuegen."
+    ],
+    renewal: "Key bleibt bis zum Widerruf gueltig. Guthaben/Plan bei Limit-Fehlern ueber den Billing-Link verlaengern."
+  },
+  custom: {
+    name: "Eigener Anbieter",
+    defaultModel: "gpt-4o-mini",
+    defaultEndpoint: "https://api.example.com/v1/chat/completions",
+    keyHint: "Eigener API-Key",
+    keyUrl: "",
+    keyLabel: "",
+    billingUrl: "",
+    billingLabel: "",
+    steps: [
+      "Entwickler-Portal deines KI-Anbieters (z. B. Mistral, Groq, OpenRouter, eigener Server) oeffnen.",
+      "Neuen API-Token erzeugen und oben im API-Key-Feld eintragen.",
+      "Vollstaendige Chat-Completions-URL ('/v1/chat/completions') und Modellnamen eintragen."
+    ],
+    renewal: "Ablaufdatum und Token-Rotation richten sich nach deinem Anbieter — abgelaufene Tokens im jeweiligen Portal neu erstellen."
+  }
 };
 const CB_CONN_STORAGE_KEY = "fk_crownbot_connection_v1";
 const CB_LOCAL_VITAL_CACHE_KEY = "fk_crownbot_real_vitals_cache_v1";
@@ -12407,6 +12479,21 @@ function updateCrownBotHeaderUI() {
     );
   }
 }
+function renderCbApiKeyGuide(provKey) {
+  const box = document.getElementById("cbApiKeyGuideBox");
+  if (!box) return;
+  const p = CROWNBOT_PROVIDERS[provKey] || CROWNBOT_PROVIDERS.gemini;
+  const linksHtml = [
+    p.keyUrl ? `<a href="${p.keyUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin:4px 8px 2px 0;color:#f87171;font-weight:700;text-decoration:underline">${p.keyLabel}</a>` : "",
+    p.billingUrl ? `<a href="${p.billingUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin:4px 0 2px 0;color:#93c5fd;font-weight:600;text-decoration:underline">${p.billingLabel}</a>` : ""
+  ].filter(Boolean).join("");
+  box.innerHTML = `
+    <div style="font-weight:700;margin-bottom:4px">Wo finde ich den ${p.name} API-Key?</div>
+    <ol style="margin:4px 0 6px 18px;padding:0;color:var(--mut)">${p.steps.map(s => `<li>${s}</li>`).join("")}</ol>
+    ${linksHtml ? `<div style="margin-bottom:6px">${linksHtml}</div>` : ""}
+    <div style="font-size:11.5px;color:var(--mut)"><strong>Verlaengerung &amp; Gueltigkeit:</strong> ${p.renewal}</div>
+  `;
+}
 function syncCbModalFields() {
   const checked = document.querySelector('input[name="cbConnMode"]:checked');
   const mode = checked ? checked.value : "intern_cloud";
@@ -12414,8 +12501,14 @@ function syncCbModalFields() {
   const prov = provEl ? provEl.value : "gemini";
   const box = document.getElementById("cbApiKeyConfigBox");
   const epWrap = document.getElementById("cbApiEndpointWrap");
+  const keyIn = document.getElementById("cbApiKeyInput");
+  const modIn = document.getElementById("cbApiModelInput");
+  const p = CROWNBOT_PROVIDERS[prov] || CROWNBOT_PROVIDERS.gemini;
   if (box) box.style.display = (mode === "cloud_api_key") ? "flex" : "none";
   if (epWrap) epWrap.style.display = (prov === "custom") ? "block" : "none";
+  if (keyIn) keyIn.placeholder = p.keyHint || "API-Key eingeben";
+  if (modIn) modIn.placeholder = p.defaultModel || "Standard des Anbieters";
+  renderCbApiKeyGuide(prov);
 }
 function openCrownBotConnectionModal() {
   const cfg = loadCrownBotConn();
