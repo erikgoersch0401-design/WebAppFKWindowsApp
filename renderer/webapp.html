@@ -2272,7 +2272,7 @@ html.light .exp-comm-role-badge.is-fr{color:#1d4ed8}
       <button data-p="training"><svg><use href="#i-run"/></svg>Training</button>
       <button data-p="community"><svg><use href="#i-people"/></svg>Community</button>
       <a href="webseite.html" id="navWebsite" title="Webseite"><svg viewBox="0 0 24 24"><use href="#i-globe"/></svg>Webseite</a>
-      <button data-p="crownbot"><svg><use href="#i-crown"/></svg>Crownbot</button>
+      <button data-p="crownbot"><svg><use href="#i-crown"/></svg>CrownBot</button>
     </nav>
   </header>
 
@@ -2835,6 +2835,16 @@ Handelsregister: AG Koblenz HRB 6791; St-Nr: 22/651/2396/4</div></details>
         <input type="url" id="cbApiEndpointInput" class="finput" placeholder="https://api.example.com/v1/chat/completions" autocomplete="off" style="margin-top:4px">
       </label>
       <div id="cbApiKeyGuideBox" style="margin-top:4px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surf2);font-size:12px;line-height:1.48;color:var(--txt)"></div>
+    </div>
+
+    <div id="cbSharedKnowledgeBox" style="padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surf2);display:flex;flex-direction:column;gap:6px">
+      <div style="font-weight:700;font-size:13px">Wie lernt CrownBot? · Gemeinschaftswissen (Opt-in)</div>
+      <div style="font-size:11.5px;color:var(--mut);line-height:1.45">Dein persoenliches Gedaechtnis (Ziele, Vorlieben) bleibt immer nur bei dir. Wenn du zustimmst, teilt CrownBot zusaetzlich streng anonymisierte Trainings- und Lebensstil-Erkenntnisse (ohne Namen, E-Mail, UID oder Einzelmesswerte) mit der FitnessKind-Wissensdatenbank.</div>
+      <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;font-size:12.5px;font-weight:600;margin-top:2px">
+        <input type="checkbox" id="cbShareKnowledgeOptIn" style="margin-top:3px">
+        <span id="cbShareKnowledgeLabel">Anonymisiertes Wissen fuer die Community freigeben (Opt-in)</span>
+      </label>
+      <div id="cbSharedKnowledgeStatus" style="font-size:11px;color:#93c5fd;line-height:1.4">Freigabe-Stand: Standard Aus · Gemeinschaftsdatenbank wird geprueft...</div>
     </div>
 
     <div id="cbConnTestStatus" style="font-size:12px;color:var(--mut);padding:6px 2px">Status: Noch kein Verbindungstest ausgefuehrt.</div>
@@ -12429,6 +12439,7 @@ const CROWNBOT_PROVIDERS = {
 };
 const CB_CONN_STORAGE_KEY = "fk_crownbot_connection_v1";
 const CB_LOCAL_VITAL_CACHE_KEY = "fk_crownbot_real_vitals_cache_v1";
+let cbSharedKnowledgeState = { count: 0, loadedAt: 0, summary: "", error: "" };
 
 function maskApiKeyDisplay(k) {
   const clean = String(k || "").trim();
@@ -12448,10 +12459,22 @@ function loadCrownBotConn() {
       customModel: String(raw.customModel || ""),
       customEndpoint: String(raw.customEndpoint || ""),
       lastTestStatus: String(raw.lastTestStatus || ""),
-      lastTestAt: Number(raw.lastTestAt || 0)
+      lastTestAt: Number(raw.lastTestAt || 0),
+      shareCommunityKnowledge: mode === "local_device" ? false : Boolean(raw.shareCommunityKnowledge),
+      shareKnowledgeUpdatedAt: Number(raw.shareKnowledgeUpdatedAt || 0)
     };
   } catch (_) {
-    return { mode: "intern_cloud", provider: "gemini", apiKey: "", customModel: "", customEndpoint: "", lastTestStatus: "", lastTestAt: 0 };
+    return {
+      mode: "intern_cloud",
+      provider: "gemini",
+      apiKey: "",
+      customModel: "",
+      customEndpoint: "",
+      lastTestStatus: "",
+      lastTestAt: 0,
+      shareCommunityKnowledge: false,
+      shareKnowledgeUpdatedAt: 0
+    };
   }
 }
 function saveCrownBotConn(cfg) {
@@ -12495,6 +12518,68 @@ function renderCbApiKeyGuide(provKey) {
     <div style="font-size:11.5px;color:var(--mut)"><strong>Verlaengerung &amp; Gueltigkeit:</strong> ${p.renewal}</div>
   `;
 }
+function updateCbSharedKnowledgeStatusUI(cfg) {
+  const stEl = document.getElementById("cbSharedKnowledgeStatus");
+  if (!stEl) return;
+  const c = cfg || loadCrownBotConn();
+  const consentTime = c.shareKnowledgeUpdatedAt > 0
+    ? ((c.shareCommunityKnowledge ? "Aktiv" : "Aus") + " (" + formatBerlinDateTime(c.shareKnowledgeUpdatedAt) + ")")
+    : "Standard: Aus";
+  if (cbSharedKnowledgeState.error) {
+    stEl.style.color = "#f59e0b";
+    stEl.textContent = "Freigabe-Stand: " + consentTime + " · Hinweis: " + cbSharedKnowledgeState.error;
+    return;
+  }
+  stEl.style.color = "#93c5fd";
+  const dbPart = cbSharedKnowledgeState.loadedAt > 0
+    ? ("Gemeinschaftsdatenbank: " + cbSharedKnowledgeState.count + " Eintraege (Quelle: Firestore · Stand: " + formatBerlinDateTime(cbSharedKnowledgeState.loadedAt) + ")")
+    : ("Gemeinschaftsdatenbank: " + cbSharedKnowledgeState.count + " Eintraege (Quelle: Firestore)");
+  stEl.textContent = "Freigabe-Stand: " + consentTime + " · " + dbPart;
+}
+async function refreshCrownBotSharedKnowledge() {
+  const cfg = loadCrownBotConn();
+  if (cfg.mode === "local_device") {
+    cbSharedKnowledgeState = { count: 0, loadedAt: 0, summary: "", error: "" };
+    updateCbSharedKnowledgeStatusUI(cfg);
+    return;
+  }
+  if (!window.firebase || !firebase.firestore) return;
+  try {
+    const snap = await firebase.firestore()
+      .collection("crownbot_shared_knowledge")
+      .orderBy("createdAt", "desc")
+      .limit(25)
+      .get();
+    const lines = [];
+    snap.forEach(doc => {
+      const d = doc.data() || {};
+      const txt = String(d.insight || "").trim();
+      const cat = String(d.category || "allgemein").trim() || "allgemein";
+      if (txt.length >= 6) lines.push("- [" + cat + "] " + txt);
+    });
+    cbSharedKnowledgeState = {
+      count: lines.length,
+      loadedAt: Date.now(),
+      summary: lines.join("\n").slice(0, 2500),
+      error: ""
+    };
+  } catch (err) {
+    cbSharedKnowledgeState.error = "Gemeinschaftswissen nicht abrufbar: " + (err?.message || String(err));
+  }
+  updateCbSharedKnowledgeStatusUI(cfg);
+}
+async function syncCrownBotShareConsentToCloud(enabled) {
+  const cfg = loadCrownBotConn();
+  if (cfg.mode === "local_device") return;
+  const uid = currentUser && currentUser.uid ? String(currentUser.uid) : "";
+  if (!uid || !window.firebase || !firebase.firestore) return;
+  try {
+    await firebase.firestore().collection("users").document(uid).update({
+      crownBotShareKnowledgeConsent: Boolean(enabled),
+      crownBotShareKnowledgeUpdatedAt: Date.now()
+    });
+  } catch (_) {}
+}
 function syncCbModalFields() {
   const checked = document.querySelector('input[name="cbConnMode"]:checked');
   const mode = checked ? checked.value : "intern_cloud";
@@ -12504,11 +12589,23 @@ function syncCbModalFields() {
   const epWrap = document.getElementById("cbApiEndpointWrap");
   const keyIn = document.getElementById("cbApiKeyInput");
   const modIn = document.getElementById("cbApiModelInput");
+  const shareCb = document.getElementById("cbShareKnowledgeOptIn");
+  const shareLbl = document.getElementById("cbShareKnowledgeLabel");
   const p = CROWNBOT_PROVIDERS[prov] || CROWNBOT_PROVIDERS.gemini;
   if (box) box.style.display = (mode === "cloud_api_key") ? "flex" : "none";
   if (epWrap) epWrap.style.display = (prov === "custom") ? "block" : "none";
   if (keyIn) keyIn.placeholder = p.keyHint || "API-Key eingeben";
   if (modIn) modIn.placeholder = p.defaultModel || "Standard des Anbieters";
+  if (shareCb) {
+    const isLocal = mode === "local_device";
+    shareCb.disabled = isLocal;
+    if (isLocal) {
+      shareCb.checked = false;
+      if (shareLbl) shareLbl.textContent = "Im Lokal-Modus deaktiviert (keine Cloud-Uebertragung)";
+    } else if (shareLbl) {
+      shareLbl.textContent = "Anonymisiertes Wissen fuer die Community freigeben (Opt-in)";
+    }
+  }
   renderCbApiKeyGuide(prov);
 }
 function openCrownBotConnectionModal() {
@@ -12520,38 +12617,48 @@ function openCrownBotConnectionModal() {
   const epEl = document.getElementById("cbApiEndpointInput");
   const maskEl = document.getElementById("cbApiKeyMaskedHint");
   const stEl = document.getElementById("cbConnTestStatus");
+  const shareCb = document.getElementById("cbShareKnowledgeOptIn");
   if (provEl) provEl.value = cfg.provider;
   if (keyEl) keyEl.value = cfg.apiKey;
   if (modEl) modEl.value = cfg.customModel;
   if (epEl) epEl.value = cfg.customEndpoint;
   if (maskEl) maskEl.textContent = maskApiKeyDisplay(cfg.apiKey);
+  if (shareCb) shareCb.checked = Boolean(cfg.shareCommunityKnowledge && cfg.mode !== "local_device");
   if (stEl) {
     stEl.textContent = cfg.lastTestStatus
       ? ("Letzter Test (" + formatBerlinDateTime(cfg.lastTestAt) + "): " + cfg.lastTestStatus)
       : "Status: Noch kein Verbindungstest ausgefuehrt.";
   }
   syncCbModalFields();
+  updateCbSharedKnowledgeStatusUI(cfg);
+  refreshCrownBotSharedKnowledge();
   openOverlay(document.getElementById("s-model-picker"));
 }
 function readCbModalDraft() {
   const checked = document.querySelector('input[name="cbConnMode"]:checked');
   const mode = checked ? checked.value : "intern_cloud";
   const provider = document.getElementById("cbApiProvider")?.value || "gemini";
-  return Object.assign(loadCrownBotConn(), {
+  const prev = loadCrownBotConn();
+  const shareOptIn = mode === "local_device" ? false : Boolean(document.getElementById("cbShareKnowledgeOptIn")?.checked);
+  return Object.assign(prev, {
     mode,
     provider,
     apiKey: String(document.getElementById("cbApiKeyInput")?.value || "").trim(),
     customModel: String(document.getElementById("cbApiModelInput")?.value || "").trim(),
-    customEndpoint: String(document.getElementById("cbApiEndpointInput")?.value || "").trim()
+    customEndpoint: String(document.getElementById("cbApiEndpointInput")?.value || "").trim(),
+    shareCommunityKnowledge: shareOptIn,
+    shareKnowledgeUpdatedAt: Date.now()
   });
 }
 
 document.querySelectorAll('input[name="cbConnMode"]').forEach(r => r.addEventListener("change", syncCbModalFields));
 document.getElementById("cbApiProvider")?.addEventListener("change", syncCbModalFields);
 document.getElementById("btnModelSwitcher").onclick = () => openCrownBotConnectionModal();
-document.getElementById("btnCbSaveConn").onclick = () => {
+document.getElementById("btnCbSaveConn").onclick = async () => {
   const draft = readCbModalDraft();
   saveCrownBotConn(draft);
+  syncCrownBotShareConsentToCloud(draft.shareCommunityKnowledge);
+  if (draft.mode !== "local_device") refreshCrownBotSharedKnowledge();
   showToast("CrownBot Modus aktiviert: " + getCrownBotModeLabel(draft));
   closeOverlays();
 };
@@ -12573,7 +12680,10 @@ document.getElementById("btnCbTestConn").onclick = async () => {
 async function callExternalCrownBotApi(cfg, promptText) {
   const p = CROWNBOT_PROVIDERS[cfg.provider] || CROWNBOT_PROVIDERS.gemini;
   const model = cfg.customModel || p.defaultModel;
-  const sys = "Du bist CrownBot, der Gesundheits- und Fitness-Coach von FitnessKind. Erklaere echte Vitalwerte verstaendlich fuer einen gesunden Lebensstil und gib konkrete Tipps auf Deutsch. Erfinde niemals fehlende Messwerte.";
+  const sharedPart = cbSharedKnowledgeState.summary
+    ? ("\n\nANONYMISIERTES GEMEINSCHAFTSWISSEN (FitnessKind Opt-in):\n" + cbSharedKnowledgeState.summary)
+    : "";
+  const sys = "Du bist CrownBot, der Gesundheits- und Fitness-Coach von FitnessKind. Erklaere echte Vitalwerte verstaendlich fuer einen gesunden Lebensstil, ordne Messwerte zeitlich (Europe/Berlin & Sync-Zeitpunkt) ein und gib konkrete Tipps auf Deutsch. Erfinde niemals fehlende Messwerte." + sharedPart;
   if (cfg.provider === "gemini") {
     const url = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent?key=" + encodeURIComponent(cfg.apiKey);
     const resp = await fetch(url, {
@@ -12638,10 +12748,63 @@ async function testCrownBotConnection(cfg) {
   }
 }
 
-// --- Echte Vitalwerte aus Android Health Connect (Firestore Sync) + Lebensstil-Erklaerungen (KEINE Simulationen) ---
-function evaluateRealVitalMetric(reading) {
+// --- Echte Vitalwerte aus Android Health Connect (Firestore Sync) + zeitliche Einordnung & Lebensstil-Erklaerungen ---
+function getBerlinNowParts() {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Berlin",
+    year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hour12: false
+  }).formatToParts(new Date());
+  const map = {};
+  parts.forEach(p => { map[p.type] = p.value; });
+  return {
+    dateIso: map.year + "-" + map.month + "-" + map.day,
+    hour: Number(map.hour || 0),
+    minute: Number(map.minute || 0)
+  };
+}
+function formatBerlinTimeOnly(ms) {
+  const n = Number(ms || 0);
+  if (!n) return "--:-- Uhr";
+  return new Intl.DateTimeFormat("de-DE", {
+    timeZone: "Europe/Berlin",
+    hour: "2-digit",
+    minute: "2-digit"
+  }).format(new Date(n)) + " Uhr";
+}
+function formatVitalLagDuration(mins) {
+  if (mins < 60) return mins + " Min.";
+  const hrs = Math.floor(mins / 60);
+  const rem = mins % 60;
+  return rem > 0 ? (hrs + " Std. " + rem + " Min.") : (hrs + " Std.");
+}
+function computeVitalSyncLagMin(reading, snapDateIso) {
+  const nowB = getBerlinNowParts();
+  if (snapDateIso && snapDateIso !== nowB.dateIso) return 0;
+  const ms = Number(reading.measuredAtMillis || 0);
+  if (!ms || reading.isFallbackLatest) return 0;
+  return Math.max(0, Math.floor((Date.now() - ms) / 60000));
+}
+function formatVitalWindow(reading) {
+  const endMs = Number(reading.measuredAtMillis || 0);
+  const startMs = Number(reading.windowStartMillis || 0);
+  if (reading.isFallbackLatest) return "Letzte Messung: " + formatBerlinDateTime(endMs);
+  if (startMs > 0 && endMs > startMs + 60000) {
+    return "Zeitraum: " + formatBerlinTimeOnly(startMs) + " bis " + formatBerlinTimeOnly(endMs);
+  }
+  return "Stand: " + formatBerlinTimeOnly(endMs);
+}
+
+function evaluateRealVitalMetric(reading, snapDateIso) {
   const val = Number(reading.value || 0);
-  const srcTime = "Quelle: " + (reading.sourceApp || "Health Connect") + " · Stand: " + formatBerlinDateTime(reading.measuredAtMillis);
+  const lagMin = computeVitalSyncLagMin(reading, snapDateIso);
+  const showLag = lagMin >= 45 && ["steps", "calories", "heart_rate", "distance"].includes(reading.key);
+  const lagHint = showLag
+    ? ("Tracker-Sync vor " + formatVitalLagDuration(lagMin) + " (Stand " + formatBerlinTimeOnly(reading.measuredAtMillis) + ")")
+    : "";
+  const winStr = formatVitalWindow(reading);
+  const brStr = reading.sourceBreakdown ? (" (" + reading.sourceBreakdown + ")") : "";
+  const srcTime = "Quelle: " + (reading.sourceApp || "Health Connect") + brStr + " · " + winStr + (lagHint ? (" · " + lagHint) : "");
   switch (reading.key) {
     case "heart_rate": {
       const bpm = Math.round(val);
@@ -12650,6 +12813,8 @@ function evaluateRealVitalMetric(reading) {
         label: reading.label || "Herzschlag",
         display: reading.formattedValue || (bpm + " BPM"),
         srcTime,
+        lagMin,
+        lagHint,
         status: ok ? "Optimal" : (bpm > 100 ? "Hinweis" : "Aktiv"),
         color: ok ? "#22c55e" : (bpm > 100 ? "#ef4444" : "#f59e0b"),
         meaning: "Der Herzschlag zeigt, wie stark dein Herz-Kreislauf-System im Alltag arbeitet. Ein ruhiger, stabiler Puls spricht langfristig fuer gute Regeneration und Herzgesundheit.",
@@ -12663,6 +12828,8 @@ function evaluateRealVitalMetric(reading) {
         label: reading.label || "Ruhepuls",
         display: reading.formattedValue || (rhr + " BPM"),
         srcTime,
+        lagMin: 0,
+        lagHint: "",
         status: opt ? "Optimal" : (rhr <= 80 ? "Gut" : "Hinweis"),
         color: opt ? "#22c55e" : (rhr <= 80 ? "#38bdf8" : "#f59e0b"),
         meaning: "Der Ruhepuls ist einer der zuverlaessigsten Indikatoren fuer Ausdauerfitness und Erholungszustand.",
@@ -12671,15 +12838,36 @@ function evaluateRealVitalMetric(reading) {
     }
     case "steps": {
       const steps = Math.round(val);
-      const opt = steps >= 10000;
+      const goal = 10000;
+      const pct = Math.round((steps * 100) / goal);
+      const nowB = getBerlinNowParts();
+      const isToday = !snapDateIso || snapDateIso === nowB.dateIso;
+      const hourFloat = nowB.hour + (nowB.minute / 60);
+      const expectedFraction = isToday ? Math.min(1, Math.max(0.1, (hourFloat - 7) / 15)) : 1;
+      const expectedByNow = Math.round(goal * expectedFraction);
+      const timeNote = (isToday && hourFloat < 21.5)
+        ? (" (Uhrzeit-Soll aktuell ca. " + expectedByNow.toLocaleString("de-DE") + " Schritte)")
+        : "";
+      const lagExplanation = showLag
+        ? (" Hinweis zur moeglichen Schritt-Differenz: Letzte uebertragene Messung in Health Connect war um " + formatBerlinTimeOnly(reading.measuredAtMillis) + " (vor " + formatVitalLagDuration(lagMin) + "). Oeffne kurz " + (reading.sourceApp || "deine Tracker-App") + ", damit aktuelle Uhr-Schritte nachsynchronisiert werden.")
+        : "";
+      const opt = steps >= goal;
+      const onPace = isToday && steps >= Math.round(expectedByNow * 0.85);
+      const baseTip = opt
+        ? ("Tagesziel erreicht (" + pct + " %)! Eine kurze Dehnung fuer Waden und Huefte rundet den Tag ab.")
+        : (onPace
+          ? ("Zeitlich voll im Plan: " + pct + " % vom Tagesziel" + timeNote + ". Bleibe bei kleinen Bewegungspausen, dann erreichst du dein Ziel entspannt.")
+          : ("Du bist bei " + pct + " % deines Ziels" + timeNote + ". Ein zuegiger 15-Minuten-Spaziergang bringt rund 1.500-2.000 zusaetzliche Schritte."));
       return {
         label: reading.label || "Schritte",
         display: reading.formattedValue || steps.toLocaleString("de-DE"),
         srcTime,
-        status: opt ? "Optimal" : (steps >= 7000 ? "Gut" : "Ausbaufaehig"),
-        color: opt ? "#22c55e" : (steps >= 7000 ? "#38bdf8" : "#f59e0b"),
+        lagMin,
+        lagHint,
+        status: opt ? "Optimal" : ((onPace || steps >= 7000) ? "Gut" : "Ausbaufaehig"),
+        color: opt ? "#22c55e" : ((onPace || steps >= 7000) ? "#38bdf8" : "#f59e0b"),
         meaning: "Schritte repraesentieren deine Alltagsbewegung (NEAT) und staerken Stoffwechsel, Gelenke und Kreislauf.",
-        tip: opt ? "Tagesziel erreicht! Eine kurze Dehnung fuer Waden und Huefte rundet den Tag ab." : "Ein zuegiger 15-Minuten-Spaziergang bringt rund 1.500-2.000 zusaetzliche Schritte."
+        tip: baseTip + lagExplanation
       };
     }
     case "sleep": {
@@ -12688,6 +12876,8 @@ function evaluateRealVitalMetric(reading) {
         label: reading.label || "Schlaf",
         display: reading.formattedValue || (val.toFixed(1).replace(".", ",") + " h"),
         srcTime,
+        lagMin: 0,
+        lagHint: "",
         status: opt ? "Optimal" : (val < 6.0 ? "Hinweis" : "Ausbaufaehig"),
         color: opt ? "#22c55e" : (val < 6.0 ? "#ef4444" : "#f59e0b"),
         meaning: "Im Schlaf finden Muskelreparatur, Immunsystem-Staerkung und die Steuerung von Stress- und Hungerhormonen statt.",
@@ -12700,6 +12890,8 @@ function evaluateRealVitalMetric(reading) {
         label: reading.label || "Trinken",
         display: reading.formattedValue || (val.toFixed(2).replace(".", ",") + " L"),
         srcTime,
+        lagMin: 0,
+        lagHint: "",
         status: opt ? "Optimal" : (val >= 1.6 ? "Gut" : "Ausbaufaehig"),
         color: opt ? "#22c55e" : (val >= 1.6 ? "#38bdf8" : "#f59e0b"),
         meaning: "Ausreichende Fluessigkeit haelt Blutvolumen, Konzentration, Gelenkschmierung und Trainingsleistung stabil.",
@@ -12712,6 +12904,8 @@ function evaluateRealVitalMetric(reading) {
         label: reading.label || "Kalorien",
         display: reading.formattedValue || (kcal + " kcal"),
         srcTime,
+        lagMin,
+        lagHint,
         status: "Aktiv",
         color: "#38bdf8",
         meaning: "Der Kalorienverbrauch zeigt deinen Energieumsatz aus Grundumsatz und Aktivitaet und steuert langfristig deine Energiebilanz.",
@@ -12723,6 +12917,8 @@ function evaluateRealVitalMetric(reading) {
         label: reading.label || "Gewicht",
         display: reading.formattedValue || (val.toFixed(1).replace(".", ",") + " kg"),
         srcTime,
+        lagMin: 0,
+        lagHint: "",
         status: "Gut",
         color: "#38bdf8",
         meaning: "Das Koerpergewicht ist ein langfristiger Trendwert; kurzfristige Schwankungen sind meist normale Wasser- und Glykogenspeicher.",
@@ -12735,6 +12931,8 @@ function evaluateRealVitalMetric(reading) {
         label: reading.label || "Blutsauerstoff",
         display: reading.formattedValue || (val.toFixed(1).replace(".", ",") + " %"),
         srcTime,
+        lagMin: 0,
+        lagHint: "",
         status: opt ? "Optimal" : "Hinweis",
         color: opt ? "#22c55e" : "#f59e0b",
         meaning: "Die Sauerstoffsattigung (SpO2) zeigt, wie effektiv Sauerstoff in Muskeln und Organe transportiert wird.",
@@ -12746,6 +12944,8 @@ function evaluateRealVitalMetric(reading) {
         label: reading.label || "Distanz",
         display: reading.formattedValue || (val.toFixed(2).replace(".", ",") + " km"),
         srcTime,
+        lagMin,
+        lagHint,
         status: val >= 6 ? "Optimal" : "Gut",
         color: val >= 6 ? "#22c55e" : "#38bdf8",
         meaning: "Die zurueckgelegte Distanz zeigt dein aktives Bewegungsvolumen und foerdert deine Grundausdauer.",
@@ -12757,6 +12957,8 @@ function evaluateRealVitalMetric(reading) {
         label: reading.label || reading.key,
         display: reading.formattedValue || String(val),
         srcTime,
+        lagMin: 0,
+        lagHint: "",
         status: "Aktiv",
         color: "#38bdf8",
         meaning: "Echter Messwert aus Health Connect zur Beobachtung deines taeglichen Gesundheitsverlaufs.",
@@ -12812,9 +13014,13 @@ function buildRealVitalsChatPrompt(snap) {
   if (!list.length) {
     return "Es liegen aktuell noch keine echten Health-Connect-Messwerte vor. Erklaere mir kurz, welche Vitalwerte fuer einen gesunden Lebensstil am wichtigsten sind.";
   }
-  const lines = list.map(m => "- " + (m.label || m.key) + ": " + (m.formattedValue || m.value) + " (Quelle: " + (m.sourceApp || "Health Connect") + ")");
-  return "Analysiere meine echten Health-Connect-Vitalwerte fuer " + (snap.dateIso || "heute") + " (nur diese realen Werte, keine Simulationen):\n" +
-    lines.join("\n") + "\n\nErklaere zu jedem Wert, was er fuer meinen gesunden Lebensstil bedeutet, und gib mir konkrete Tipps.";
+  const nowStr = formatBerlinDateTime(Date.now());
+  const lines = list.map(m => {
+    const ev = evaluateRealVitalMetric(m, snap.dateIso);
+    return "- " + ev.label + ": " + ev.display + " (" + ev.srcTime + ", Einschaetzung: " + ev.status + ")";
+  });
+  return "Analysiere meine echten Health-Connect-Vitalwerte fuer " + (snap.dateIso || "heute") + " (aktuelle Uhrzeit Europe/Berlin: " + nowStr + "; nur diese realen Werte, keine Simulationen):\n" +
+    lines.join("\n") + "\n\nErklaere zu jedem Wert, was er fuer meinen gesunden Lebensstil bedeutet, ordne ihn zeitlich ein (inkl. Hinweis falls ein Tracker-Sync aelter als 45 Min. ist) und gib mir konkrete Tipps.";
 }
 
 async function openVitalsOverview() {
@@ -12850,7 +13056,7 @@ async function renderVitalsOverview() {
   const standText = snap && snap.syncedAtMillis ? formatBerlinDateTime(snap.syncedAtMillis) : "Noch nicht synchronisiert";
 
   if (statusEl) {
-    statusEl.textContent = "Quelle: " + srcText + " · Stand: " + standText + " · " + metricList.length + " echte Messwerte";
+    statusEl.textContent = "Quelle: " + srcText + " · Abruf: " + standText + " · " + metricList.length + " echte Messwerte";
   }
 
   if (!metricList.length) {
@@ -12870,7 +13076,7 @@ async function renderVitalsOverview() {
   if (emptyEl) emptyEl.style.display = "none";
   if (gridEl) gridEl.style.display = "grid";
 
-  const insights = metricList.map(evaluateRealVitalMetric);
+  const insights = metricList.map(m => evaluateRealVitalMetric(m, snap.dateIso));
   metricList.forEach((m, idx) => {
     const ins = insights[idx];
     const card = document.createElement("div");
@@ -12881,13 +13087,17 @@ async function renderVitalsOverview() {
         '<span style="font-size:10.5px;font-weight:700;color:' + ins.color + '">' + escapeHtml(ins.status) + '</span>' +
       '</div>' +
       '<div style="font-size:18px;font-weight:800">' + escapeHtml(ins.display) + '</div>' +
-      '<div style="font-size:10.5px;color:var(--mut)">' + escapeHtml(ins.srcTime) + '</div>';
+      '<div style="font-size:10.5px;color:' + (ins.lagHint ? "#f59e0b" : "var(--mut)") + ';line-height:1.35">' + escapeHtml(ins.srcTime) + '</div>';
     gridEl.appendChild(card);
   });
 
   const optCount = insights.filter(i => i.status === "Optimal" || i.status === "Gut").length;
+  const staleItems = insights.filter(i => i.lagHint);
+  const lagSummary = staleItems.length
+    ? (" Zeit-Hinweis: " + staleItems[0].label + " (" + staleItems[0].lagHint + ") – falls deine Uhr mehr anzeigt, fehlt dort noch der Sync zu Health Connect.")
+    : "";
   if (cbSummaryEl) {
-    cbSummaryEl.textContent = "CrownBot Analyse fuer " + insights.length + " echte Messwerte: " + optCount + " von " + insights.length + " im gruenen Bereich (" + srcText + ", Stand: " + standText + ").";
+    cbSummaryEl.textContent = "CrownBot Analyse fuer " + insights.length + " echte Messwerte: " + optCount + " von " + insights.length + " im gruenen Bereich (" + srcText + ", Abruf: " + standText + ")." + lagSummary;
   }
 
   insights.forEach(ins => {
@@ -12898,6 +13108,7 @@ async function renderVitalsOverview() {
         '<strong style="font-size:13px">' + escapeHtml(ins.label) + ': ' + escapeHtml(ins.display) + '</strong>' +
         '<span style="font-size:11px;font-weight:700;color:' + ins.color + '">' + escapeHtml(ins.status) + '</span>' +
       '</div>' +
+      '<div style="font-size:11px;color:' + (ins.lagHint ? "#f59e0b" : "var(--mut)") + '">' + escapeHtml(ins.srcTime) + '</div>' +
       '<div style="font-size:12px;color:var(--mut);line-height:1.4">Bedeutung fuer deinen Lebensstil: ' + escapeHtml(ins.meaning) + '</div>' +
       '<div style="font-size:12px;font-weight:600;line-height:1.4">CrownBot Tipp: ' + escapeHtml(ins.tip) + '</div>';
     cbInsightsEl.appendChild(item);
@@ -12955,15 +13166,15 @@ function welcome() {
 
 function buildLocalCrownBotReply(v, snap) {
   const low = String(v || "").toLowerCase();
-  const asksVitals = /vital|health|puls|herz|schlaf|schritt|trink|wasser|kalor|gewicht|sauerstoff|lebensstil|werte/.test(low);
+  const asksVitals = /vital|health|puls|herz|schlaf|schritt|trink|wasser|kalor|gewicht|sauerstoff|lebensstil|werte|sync|differenz/.test(low);
   if (asksVitals) {
     const list = snap && snap.metrics ? Object.values(snap.metrics).filter(m => Number(m.value) > 0) : [];
     if (!list.length) {
       return "Fuer heute liegen aktuell noch keine echten Messwerte aus Health Connect vor (keine Simulationen). Synchronisiere Health Connect in der Android-App, dann gebe ich dir Tipps zu jedem vorhandenen Wert.";
     }
-    const insights = list.map(evaluateRealVitalMetric);
+    const insights = list.map(m => evaluateRealVitalMetric(m, snap.dateIso));
     return "CrownBot Vitalwerte-Auswertung (" + insights.length + " echte Werte):\n" +
-      insights.map(i => "• " + i.label + ": " + i.display + " [" + i.status + "]\n  Bedeutung: " + i.meaning + "\n  Tipp: " + i.tip).join("\n\n");
+      insights.map(i => "• " + i.label + ": " + i.display + " [" + i.status + "] (" + i.srcTime + ")\n  Bedeutung: " + i.meaning + "\n  Tipp: " + i.tip).join("\n\n");
   }
   if (/anmeld|mitglied/i.test(v)) {
     return "Tippe im Login-Screen auf 'Mitglied werden' oder wechsle ueber das Menue, um direkt deine Mitgliedschaft abzuschliessen.";
@@ -12987,6 +13198,9 @@ async function replyCrownbot(v) {
   if (cfg.mode !== "local_device" && !latestRealVitalSnapshot) {
     await fetchRealSyncedVitalsSnapshot();
   }
+  if (cfg.mode !== "local_device" && !cbSharedKnowledgeState.loadedAt) {
+    refreshCrownBotSharedKnowledge();
+  }
   if (cfg.mode === "local_device") {
     add("[Lokal] " + buildLocalCrownBotReply(v, latestRealVitalSnapshot));
     return;
@@ -12997,9 +13211,13 @@ async function replyCrownbot(v) {
       return;
     }
     try {
+      const nowStr = formatBerlinDateTime(Date.now());
       const vitalCtx = latestRealVitalSnapshot && latestRealVitalSnapshot.metrics && Object.keys(latestRealVitalSnapshot.metrics).length
-        ? ("\n\nEchte Health-Connect-Werte (" + (latestRealVitalSnapshot.dateIso || "heute") + "): " +
-            Object.values(latestRealVitalSnapshot.metrics).map(m => (m.label || m.key) + ": " + (m.formattedValue || m.value)).join("; "))
+        ? ("\n\nAktuelle Uhrzeit Europe/Berlin: " + nowStr + ". Echte Health-Connect-Werte (" + (latestRealVitalSnapshot.dateIso || "heute") + "): " +
+            Object.values(latestRealVitalSnapshot.metrics).map(m => {
+              const ev = evaluateRealVitalMetric(m, latestRealVitalSnapshot.dateIso);
+              return ev.label + ": " + ev.display + " (" + ev.srcTime + ")";
+            }).join("; "))
         : "";
       const out = await callExternalCrownBotApi(cfg, v + vitalCtx);
       add(out || buildLocalCrownBotReply(v, latestRealVitalSnapshot));
