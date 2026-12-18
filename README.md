@@ -1,6 +1,6 @@
 # WebAppFK Windows App (`WebAppFKWindowsApp`)
 
-> **Letzter GitHub-Upload:** Zuletzt am **18. Dezember 2026 um 23:28 Uhr (MEZ)** auf GitHub (`origin/main`) hochgeladen – **Goal erreicht:** 1:1-Sync mit WebToolFK (CrownBot Tageszeit-Analyse, Vital-Zeitstempel/Sync-Lag & Opt-in Gemeinschaftswissen).
+> **Letzter GitHub-Upload:** Zuletzt am **18. Dezember 2026 um 23:48 Uhr (MEZ)** auf GitHub (`origin/main`) hochgeladen – **Goal erreicht:** 1:1-Sync mit WebToolFK (Trainingsplaner Dual-Codec, Geräte-Katalog & Live-Biomechanik-Check).
 
 > **Automatisierter Monitoring- & WhatsApp-Reminder (10-Minuten-Intervall):**  
 > Dieses README sowie die READMEs von [`FitnessKindV6`](https://github.com/erikgoersch0401-design/FitnessKindV6), [`WebToolFK`](https://github.com/erikgoersch0401-design/WebToolFK) und [`WebToolFKWindowsApp`](https://github.com/erikgoersch0401-design/WebToolFKWindowsApp) werden alle **10 Minuten** über GitHub ausgelesen, sodass der KI-Bot alle **10 Minuten** eine Status-Erinnerung per **WhatsApp** senden kann.
@@ -46,6 +46,7 @@ npm.cmd run sync-web
 
 ## Update-Log
 
+- [x] **18.12.2026, 23:48 Uhr MEZ – 1:1-Sync mit `WebToolFK` (Goal erreicht):** `renderer/webapp.html` identisch synchronisiert (SHA-256 verifiziert): einheitlicher Trainingsplan-Dual-Parser, zentraler Geräte-Katalog und Live-Biomechanik-Hinweise im Member-Bereich (Rollback-Commit: `34925b2`).
 - [x] **18.12.2026, 23:28 Uhr MEZ – 1:1-Sync mit `WebToolFK` (Goal erreicht):** `renderer/webapp.html` identisch synchronisiert (SHA-256 verifiziert): **CrownBot** Tageszeit- & Sync-Lag-Auswertung fuer echte Health-Connect-Vitalwerte, Zeitstempel/Sync-Hinweis pro Karte sowie 1-Klick-Opt-in fuer anonymisiertes Gemeinschaftswissen direkt im bestehenden Dialog **CrownBot Verbindung**.
 - **2026-12-17, ca. 07:30 Uhr CET (Coding Bro):** Coding Bro wertet ab jetzt alle 10 Minuten alle vier FitnessKind-Projekte auf GitHub aus (FitnessKindV6, WebToolFK, WebToolFKWindowsApp, WebAppFKWindowsApp) und gibt Erik eine Zusammenfassung. Ab hier hatte Coding Bro keine neueste Information mehr als die Stände App/WebTool 7-Uhr-Update vom 17.12.2026 und die beiden neu dazugekommenen Windows-Apps. Neue Stände bitte wie bisher mit Zeitstempel hier eintragen, damit die 10-Minuten-Auswertung sie sicher findet.
 - [x] 2026-12-17 07:43 Merge mit Coding Bro (`fecb236`) & 1:1-Experience-Sync abgeschlossen (`webapp.html`, `webapp-experience.js`, `cloud-sync.js`, BitME 3D, `window.FKAppDesktop.openFolder`, einmalige Windows-Installationsanleitung & 10-Minuten-Monitoring-Regel auf `origin/main` gepusht).

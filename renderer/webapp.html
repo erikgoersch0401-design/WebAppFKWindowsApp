@@ -9623,6 +9623,85 @@ function cpSuggestPlanName() {
   }
 }
 
+// Einheitlicher Trainingsplan-Kern (1:1 FitnessKindV6 TrainingPlanDomain.kt)
+const FK_MACHINE_CONFIGS = {
+  "Beinstrecker": ["Rückenpolster (1-8)", "Fußpolster (1-4)"],
+  "Latzug": ["Beinpolster (1-4)"],
+  "Rückenzug (Latzug)": ["Beinpolster (1-4)"],
+  "Beinbeuger, liegend": ["Fußpolster (1-5)", "Armpolster (1-4)", "Hüftradius (1-5)"],
+  "Rückenstrecker": ["Beinpolster (1-8)", "Hüftradius (1-5)", "Schulterpolster (1-5)"],
+  "Abduktionsmaschine": ["Fußpolster (1-6)"],
+  "Adduktionsmaschine": ["Fußpolster (1-6)"],
+  "Butterfly": ["Griffe (1-6)", "Sitzpolster (1-8)"],
+  "Rotatory Torso": ["Winkel (0-70°)"],
+  "Rudern, sitzend": ["Sitzpolster (1-7)", "Brustpolster (1-8)"],
+  "Brustpresse": ["Sitzpolster (1-7)"],
+  "Bauchmuskelmaschine": ["Sitzpolster (1-7)", "Brustpolster (-1 bis 4)"],
+  "Wadenpresse": ["Sitzpolster (1-8)"],
+  "Trizepsmaschine": ["Sitzpolster (1-8)"],
+  "Bizepsmaschine": ["Sitzpolster (1-8)"],
+  "Schulterpresse": ["Sitzpolster (1-7)"],
+  "Seitehebemaschine": ["Sitzpolster (1-8)"]
+};
+
+function fkParseExercisesDual(raw) {
+  if (Array.isArray(raw)) return raw;
+  const input = String(raw || "").trim();
+  if (!input) return [];
+  if (input.startsWith("[")) {
+    try {
+      const arr = JSON.parse(input);
+      if (Array.isArray(arr)) {
+        return arr.filter(x => x && (x.name || x.originalName)).map(x => ({
+          name: String(x.name || x.originalName || "").trim(),
+          sets: String(x.sets || "3"),
+          reps: String(x.reps || "12"),
+          weight: String(x.weight || "0"),
+          settings: String(x.settings || x.machineSettings || ""),
+          note: String(x.note || "")
+        }));
+      }
+    } catch (_) {}
+  }
+  return input.split(";").map(s => s.trim()).filter(Boolean).map(seg => {
+    const name = seg.split("|")[0].trim();
+    const rest = seg.includes("|") ? seg.slice(seg.indexOf("|") + 1) : "";
+    const noteM = rest.match(/\{(.*?)\}/);
+    const note = noteM ? noteM[1].trim() : "";
+    const noNote = rest.replace(/\{.*?\}/g, "").trim();
+    const setM = noNote.match(/\[(.*?)\]/);
+    const settings = setM ? setM[1].replace(/\|/g, " | ").trim() : "";
+    const stats = noNote.replace(/\[.*?\]/g, "").trim();
+    const sets = (stats.match(/(\d+)\s*x/i) || [])[1] || "3";
+    const reps = (stats.match(/x\s*(\d+(?:-\d+)?)/i) || [])[1] || "12";
+    const weight = ((stats.match(/-\s*([\d.,]+)\s*kg/i) || [])[1] || "0").replace(",", ".");
+    return { name, sets, reps, weight, settings, note };
+  }).filter(x => x.name);
+}
+
+function fkValidateTrainingPlan(exerciseNames, location, level) {
+  const names = (exerciseNames || []).map(x => String(x || "").trim()).filter(Boolean);
+  const hints = [];
+  if (!names.length) return hints;
+  const loc = String(location || "");
+  const lvl = String(level || "");
+  if (names.length > 8 && /anfänger|einsteiger/i.test(lvl)) {
+    hints.push({ severity: 1, title: "Trainingsumfang", message: "Mehr als 8 Übungen sind für Einsteiger oft zu viel. Fokus auf 5–6 Grundübungen bringt meist bessere Fortschritte." });
+  }
+  if (/home|zuhause/i.test(loc)) {
+    const studioEx = names.filter(n => /matrix|gerät|maschine/i.test(n) || Object.keys(FK_MACHINE_CONFIGS).some(k => n.toLowerCase().includes(k.toLowerCase())));
+    if (studioEx.length) {
+      hints.push({ severity: 2, title: "Ort vs. Geräte", message: "Dein Plan enthält Studio-Geräte (" + studioEx.slice(0, 2).join(", ") + "), ist aber für zuhause geplant." });
+    }
+  }
+  const hasPush = names.some(n => /bankdrücken|brustpresse|butterfly/i.test(n));
+  const hasPull = names.some(n => /rücken|latzug|rudern|klimmz/i.test(n));
+  if (hasPush && !hasPull && names.length >= 3) {
+    hints.push({ severity: 1, title: "Push/Pull-Balance", message: "Dein Plan enthält Brust-Übungen ohne Rücken-Gegenspieler. Ergänze z. B. Latzug oder Rudern für eine gesunde Schulterhaltung." });
+  }
+  return hints;
+}
+
 function cpRenderStep5Summary() {
   if (!cpState) return;
   const dayNames = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
@@ -9640,13 +9719,19 @@ function cpRenderStep5Summary() {
     listEl.innerHTML = "<p style='color:var(--mut);text-align:center'>Bitte Übungen wählen</p>";
     return;
   }
+  const valHints = fkValidateTrainingPlan(cpState.selectedExercises, cpState.location, cpState.difficulty);
+  const hintsHtml = valHints.length
+    ? ("<div style='margin-top:8px;padding:8px 10px;border-radius:10px;border:1px solid rgba(245,158,11,.45);background:rgba(245,158,11,.12);font-size:12px;line-height:1.4'>" +
+        valHints.map(h => "<div><strong>" + escHtml(h.title) + ":</strong> " + escHtml(h.message) + "</div>").join("") +
+      "</div>")
+    : "";
   listEl.innerHTML = cpState.selectedExercises.map(name => {
     const st = cpState.statsMap[name];
     const detail = (st && st.hasUserOverriddenValues)
       ? (st.sets + " x " + st.reps + " - " + st.weight + "kg")
       : "--";
     return "<div class='cp-sum-ex-item'><span>" + escHtml(name) + "</span><em>(" + escHtml(detail) + ")</em></div>";
-  }).join("");
+  }).join("") + hintsHtml;
 }
 
 function cpUpdateStepUI() {
@@ -13319,8 +13404,7 @@ function applyAndroidPreviewSync(msg) {
   }
   if (Array.isArray(d.plans)) {
     plans = d.plans.map(p => {
-      let exList = [];
-      try { const parsed = JSON.parse(p.exercisesJson || "[]"); if (Array.isArray(parsed)) exList = parsed; } catch (_) {}
+      const exList = fkParseExercisesDual(p.exercisesJson || p.exercises || "[]");
       return Object.assign({
         id: p.id || p.docId,
         name: p.name || "Trainingsplan",
