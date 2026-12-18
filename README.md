@@ -1,6 +1,6 @@
 # WebAppFK Windows App (`WebAppFKWindowsApp`)
 
-> **Letzter GitHub-Upload:** Zuletzt am **18. Dezember 2026 um 23:48 Uhr (MEZ)** auf GitHub (`origin/main`) hochgeladen – **Goal erreicht:** 1:1-Sync mit WebToolFK (Trainingsplaner Dual-Codec, Geräte-Katalog & Live-Biomechanik-Check).
+> **Letzter GitHub-Upload:** Zuletzt am **19. Dezember 2026 um 00:12 Uhr (MEZ)** auf GitHub (`origin/main`) hochgeladen – **Goal erreicht: Live-Renderer-Override (%APPDATA%\FitnessKind Member App\live-renderer) für sofortige Together-Coding-Updates + 1:1-Sync Plandetails-Header, Profilbildrahmen, Status & Kundenservice-Fallback.**
 
 > **Automatisierter Monitoring- & WhatsApp-Reminder (10-Minuten-Intervall):**  
 > Dieses README sowie die READMEs von [`FitnessKindV6`](https://github.com/erikgoersch0401-design/FitnessKindV6), [`WebToolFK`](https://github.com/erikgoersch0401-design/WebToolFK) und [`WebToolFKWindowsApp`](https://github.com/erikgoersch0401-design/WebToolFKWindowsApp) werden alle **10 Minuten** über GitHub ausgelesen, sodass der KI-Bot alle **10 Minuten** eine Status-Erinnerung per **WhatsApp** senden kann.
@@ -45,6 +45,8 @@ npm.cmd run sync-web
 - [x] 2026-12-17 09:58 **App auf dem Desktop als FitnessKind Member App benannt:** Windows-Anwendung, Verknüpfungen, Installer und `%APPDATA%`-Migration (`migrateLegacyUserDataDir()` aus `%APPDATA%\FitnessKind App`) passend auf **FitnessKind Member App** umgestellt.
 
 ## Update-Log
+
+- **19.12.2026, 00:12 Uhr (MEZ) · Goal erreicht:** `main.js` um automatischen `live-renderer`-Override (`%APPDATA%\FitnessKind Member App\live-renderer`) erweitert, sodass Together-Coding-Updates sofort live in der Windows-Member-App wirken; 1:1-Sync der aktualisierten `webapp.html` (fixierter Plandetails-Header, Profilbildrahmen, Status & Kundenservice-Profilbild-Fallback).
 
 - [x] **18.12.2026, 23:48 Uhr MEZ – 1:1-Sync mit `WebToolFK` (Goal erreicht):** `renderer/webapp.html` identisch synchronisiert (SHA-256 verifiziert): einheitlicher Trainingsplan-Dual-Parser, zentraler Geräte-Katalog und Live-Biomechanik-Hinweise im Member-Bereich (Rollback-Commit: `34925b2`).
 - [x] **18.12.2026, 23:28 Uhr MEZ – 1:1-Sync mit `WebToolFK` (Goal erreicht):** `renderer/webapp.html` identisch synchronisiert (SHA-256 verifiziert): **CrownBot** Tageszeit- & Sync-Lag-Auswertung fuer echte Health-Connect-Vitalwerte, Zeitstempel/Sync-Hinweis pro Karte sowie 1-Klick-Opt-in fuer anonymisiertes Gemeinschaftswissen direkt im bestehenden Dialog **CrownBot Verbindung**.

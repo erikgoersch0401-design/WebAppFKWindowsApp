@@ -159,11 +159,21 @@ function resolveLocalCloudConfigPath() {
   return found;
 }
 
+function getLiveRendererDir() {
+  try {
+    const dir = path.join(app.getPath("userData"), "live-renderer");
+    if (fs.existsSync(path.join(dir, "webapp.html"))) return dir;
+  } catch (_) {}
+  return "";
+}
+
 function resolveSafeRendererFile(relPath) {
   const cleaned = String(relPath || "").replace(/^\/+/, "");
-  const bases = UNPACKED_RENDERER_DIR !== RENDERER_DIR
-    ? [UNPACKED_RENDERER_DIR, RENDERER_DIR]
-    : [RENDERER_DIR];
+  const liveDir = getLiveRendererDir();
+  const bases = [];
+  if (liveDir) bases.push(liveDir);
+  if (UNPACKED_RENDERER_DIR !== RENDERER_DIR) bases.push(UNPACKED_RENDERER_DIR);
+  bases.push(RENDERER_DIR);
 
   for (const base of bases) {
     const candidate = path.resolve(base, cleaned);

@@ -874,19 +874,34 @@ button.mem-v6-row:hover{background:rgba(255,255,255,.04)}
   width:min(460px,92vw);
   height:min(660px,88vh);
   aspect-ratio:auto;
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
 }
 #s-plan-details>.ph{
-  position:relative;justify-content:center;padding:16px 46px 12px;
+  position:relative;justify-content:center;padding:16px 46px 10px;flex:0 0 auto;
 }
 #s-plan-details>.ph .x{
   position:absolute;right:14px;top:14px;
+}
+#s-plan-details>.pd-fixed-top{
+  flex:0 0 auto;
+  padding:2px 20px 0;
+  border-bottom:1px solid var(--line);
+}
+#s-plan-details>.pd-scroll-area{
+  flex:1 1 auto;
+  min-height:0;
+  overflow-y:auto;
+  padding:10px 20px 20px;
+  overscroll-behavior:contain;
 }
 .pd-hdr-titles{text-align:center;min-width:0}
 .pd-hdr-titles h2{margin:0;font-size:21px;font-weight:700;line-height:1.25;word-break:break-word}
 .pd-subtitle{font-size:13px;color:var(--mut);margin-top:3px}
 .pd-hero{
   display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:12px;
-  padding:6px 4px 10px;
+  padding:4px 4px 8px;
 }
 .pd-side-col{display:flex;flex-direction:column;gap:8px;align-items:center}
 .pd-sq-btn{
@@ -902,20 +917,48 @@ button.mem-v6-row:hover{background:rgba(255,255,255,.04)}
 .pd-sq-btn.green svg{fill:#4caf50}
 .pd-sq-btn.unsub svg{fill:#f44336}
 .pd-avatar-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center}
+.pd-avatar-frame{
+  position:relative;
+  width:84px;height:84px;
+  display:grid;place-items:center;
+}
 .pd-avatar{
   width:80px;height:80px;border-radius:50%;
-  background:var(--card);border:1.5px solid var(--line);
+  background:var(--card);border:2.5px solid var(--red);
   overflow:hidden;display:grid;place-items:center;
+  box-shadow:0 4px 14px rgba(0,0,0,.22);
 }
-.pd-avatar svg{width:46px;height:46px;fill:#8a8a8a}
-.pd-avatar img{width:100%;height:100%;object-fit:cover}
-.pd-creator{text-align:center;margin-top:4px}
-.pd-creator-name{font-size:14px;color:var(--mut);line-height:1.35}
-.pd-creator-date{font-size:12px;color:var(--mut);opacity:.85;margin-top:2px}
-.pd-divider{height:1px;background:var(--line);margin:14px 0 16px}
-.pd-tab-row{display:flex;justify-content:center;gap:24px;margin-bottom:14px}
+.pd-avatar.verified{border-color:#ffd700}
+.pd-avatar svg{width:44px;height:44px;fill:#8a8a8a}
+.pd-avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.pd-status-dot{
+  position:absolute;right:3px;bottom:3px;
+  width:16px;height:16px;border-radius:50%;
+  background:#64748b;border:2.5px solid var(--bg,#121212);
+  box-shadow:0 1px 4px rgba(0,0,0,.35);
+}
+.pd-status-dot.online{background:#4caf50}
+.pd-creator{text-align:center;margin-top:2px;display:flex;flex-direction:column;align-items:center;gap:3px}
+.pd-creator-row{display:inline-flex;align-items:center;gap:5px}
+.pd-creator-name{font-size:14px;font-weight:700;color:var(--txt);line-height:1.3}
+.pd-verified-badge{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:16px;height:16px;border-radius:50%;background:#ffd700;color:#111;
+  font-size:10px;font-weight:900;line-height:1;
+}
+.pd-creator-status{
+  display:inline-block;padding:2px 9px;border-radius:999px;
+  background:rgba(220,38,38,.18);border:1px solid rgba(220,38,38,.45);
+  color:var(--txt);font-size:11px;font-weight:700;line-height:1.3;
+}
+.pd-creator-status.official{
+  background:rgba(255,215,0,.16);border-color:rgba(255,215,0,.55);color:#ffd700;
+}
+.pd-creator-date{font-size:12px;color:var(--mut);opacity:.85}
+.pd-divider{height:1px;background:var(--line);margin:10px 0 12px}
+.pd-tab-row{display:flex;justify-content:center;gap:24px;margin-bottom:12px}
 .pd-tab-sq{
-  width:72px;height:72px;border-radius:14px;
+  width:70px;height:70px;border-radius:14px;
   background:var(--card);border:2px solid var(--line);
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
   color:var(--txt);font-size:12px;font-weight:600;
@@ -3404,7 +3447,7 @@ Handelsregister: AG Koblenz HRB 6791; St-Nr: 22/651/2396/4</div></details>
     </div>
     <button class="x" data-close aria-label="Schließen"><svg viewBox="0 0 24 24"><use href="#i-x"/></svg></button>
   </div>
-  <div class="sheet-body">
+  <div class="pd-fixed-top">
     <div class="pd-hero">
       <div class="pd-side-col">
         <button type="button" class="pd-sq-btn red" id="btnPdPdf" title="PDF herunterladen" aria-label="PDF herunterladen">
@@ -3416,8 +3459,11 @@ Handelsregister: AG Koblenz HRB 6791; St-Nr: 22/651/2396/4</div></details>
         </button>
       </div>
       <div class="pd-avatar-wrap">
-        <div class="pd-avatar" id="pdCreatorAvatar">
-          <svg viewBox="0 0 24 24"><use href="#i-user"/></svg>
+        <div class="pd-avatar-frame">
+          <div class="pd-avatar" id="pdCreatorAvatar">
+            <svg viewBox="0 0 24 24"><use href="#i-user"/></svg>
+          </div>
+          <span class="pd-status-dot online" id="pdCreatorOnlineDot" title="Status"></span>
         </div>
       </div>
       <div class="pd-side-col">
@@ -3431,7 +3477,11 @@ Handelsregister: AG Koblenz HRB 6791; St-Nr: 22/651/2396/4</div></details>
     </div>
 
     <div class="pd-creator">
-      <div class="pd-creator-name" id="pdCreatorInfo">Von: FitnessKind</div>
+      <div class="pd-creator-row">
+        <div class="pd-creator-name" id="pdCreatorInfo">Von: FitnessKind</div>
+        <span class="pd-verified-badge hidden" id="pdCreatorVerified" title="Verifiziert">✓</span>
+      </div>
+      <span class="pd-creator-status hidden" id="pdCreatorStatus">Kundenservice</span>
       <div class="pd-creator-date" id="pdPublishDate">Veröffentlicht am: --.--.----</div>
     </div>
 
@@ -3447,7 +3497,8 @@ Handelsregister: AG Koblenz HRB 6791; St-Nr: 22/651/2396/4</div></details>
         <span>Muskeln</span>
       </button>
     </div>
-
+  </div>
+  <div class="pd-scroll-area">
     <div class="pd-ex-list" id="pdBody"></div>
   </div>
 </div>
@@ -8460,12 +8511,102 @@ function openPlanDetailsSheet(plan) {
   document.getElementById("pdSubtitle").classList.add("hidden");
 
   const avEl = document.getElementById("pdCreatorAvatar");
-  const avatarSrc = plan.creatorAvatarUrl || (plan.isMine && currentUser && currentUser.photo ? currentUser.photo : "");
-  avEl.innerHTML = avatarSrc
-    ? "<img src='" + escHtml(avatarSrc) + "' alt='Ersteller'>"
-    : "<svg viewBox='0 0 24 24'><use href='#i-user'/></svg>";
+  const dotEl = document.getElementById("pdCreatorOnlineDot");
+  const verEl = document.getElementById("pdCreatorVerified");
+  const stEl = document.getElementById("pdCreatorStatus");
+  const infoEl = document.getElementById("pdCreatorInfo");
 
-  document.getElementById("pdCreatorInfo").textContent = "Von: " + (plan.creatorName || "FitnessKind");
+  const systemNames = new Set(["", "fitnesskind", "fitnesskind team", "system", "admin", "kundenservice", "offiziell", "ersteller"]);
+  const rawCreatorUid = String(plan.creatorUid || "").trim();
+  const rawCreatorName = String(plan.creatorName || "").trim();
+  const isOfficialCreator = !!(plan.isOfficial || !rawCreatorUid || systemNames.has(rawCreatorUid.toLowerCase()) || systemNames.has(rawCreatorName.toLowerCase()));
+  const staffLabels = new Set(["Trainer", "Studioleitung", "Admin", "Kundenservice", "Redakteur", "Empfang", "Service"]);
+  const validPhoto = (u) => {
+    const s = String(u || "").trim();
+    return s && s !== "default" && s !== "default_group" ? s : "";
+  };
+
+  const findCachedProfile = (uid) => {
+    if (!uid) return null;
+    if (currentUser && currentUser.uid === uid) return currentUser;
+    if (Array.isArray(cloudFriends)) {
+      const hit = cloudFriends.find(u => u && (u.uid === uid || String(u.save_username || "").toLowerCase() === uid.toLowerCase()));
+      if (hit) return hit;
+    }
+    return null;
+  };
+
+  const applyCreatorVisuals = (creatorProf, ksProf) => {
+    if (currentDetailPlan !== plan) return;
+    const ksPhoto = validPhoto(ksProf && (ksProf.profilePicUrl || ksProf.photo));
+    const creatorPhoto = !isOfficialCreator
+      ? (validPhoto(plan.creatorAvatarUrl) || validPhoto(creatorProf && (creatorProf.profilePicUrl || creatorProf.photo)) || (plan.isMine && currentUser ? validPhoto(currentUser.photo || currentUser.profilePicUrl) : ""))
+      : "";
+    const finalPhoto = creatorPhoto || ksPhoto;
+
+    avEl.innerHTML = finalPhoto
+      ? "<img src='" + escHtml(finalPhoto) + "' alt='Ersteller'>"
+      : "<svg viewBox='0 0 24 24'><use href='#i-user'/></svg>";
+
+    if (!isOfficialCreator && creatorProf) {
+      const hasStaff = staffLabels.has(creatorProf.userLabel) ||
+        (Array.isArray(creatorProf.statusList) && creatorProf.statusList.some(s => staffLabels.has(s))) ||
+        !!creatorProf.isAdmin || !!creatorProf.isServiceAccount;
+      const isVer = !!creatorProf.isVerified || hasStaff;
+      const isOnline = !!creatorProf.isOnline;
+      const dispName = creatorProf.view_username || creatorProf.profileName || rawCreatorName || "Mitglied";
+      infoEl.textContent = "Von: " + dispName;
+      avEl.classList.toggle("verified", isVer);
+      if (verEl) verEl.classList.toggle("hidden", !isVer);
+      if (dotEl) dotEl.classList.toggle("online", isOnline);
+      if (stEl) {
+        const roleTxt = (Array.isArray(creatorProf.statusList) && creatorProf.statusList.find(s => s && s !== "Keines"))
+          || (creatorProf.userLabel && creatorProf.userLabel !== "Keines" && creatorProf.userLabel !== "Verifiziert" ? creatorProf.userLabel : "")
+          || (creatorProf.isAdmin ? "Admin" : "Mitglied");
+        stEl.textContent = roleTxt + (isOnline ? " · Online" : "");
+        stEl.classList.remove("hidden");
+        stEl.classList.toggle("official", isVer);
+      }
+    } else if (!isOfficialCreator && plan.isMine && currentUser) {
+      const isVer = !!currentUser.isVerified || !!currentUser.isAdmin;
+      infoEl.textContent = "Von: " + (currentUser.view_username || currentUser.name || rawCreatorName || "Du");
+      avEl.classList.toggle("verified", isVer);
+      if (verEl) verEl.classList.toggle("hidden", !isVer);
+      if (dotEl) dotEl.classList.add("online");
+      if (stEl) {
+        stEl.textContent = (currentUser.userLabel || "Mitglied") + " · Online";
+        stEl.classList.remove("hidden");
+        stEl.classList.toggle("official", isVer);
+      }
+    } else {
+      infoEl.textContent = "Von: " + (rawCreatorName || "FitnessKind Kundenservice");
+      avEl.classList.add("verified");
+      if (verEl) verEl.classList.remove("hidden");
+      if (dotEl) dotEl.classList.add("online");
+      if (stEl) {
+        stEl.textContent = plan.isOfficial ? "Kundenservice · Offiziell" : "Kundenservice";
+        stEl.classList.remove("hidden");
+        stEl.classList.add("official");
+      }
+    }
+  };
+
+  // Sofort mit lokalem Cache rendern und danach live aus Firestore aktualisieren
+  const cachedKs = findCachedProfile("kundenservice");
+  const cachedCreator = !isOfficialCreator ? findCachedProfile(rawCreatorUid) : null;
+  applyCreatorVisuals(cachedCreator, cachedKs);
+
+  if (cloudConnected && window.FKCloud && typeof window.FKCloud.getUsersByUids === "function") {
+    const uids = ["kundenservice"];
+    if (!isOfficialCreator && rawCreatorUid) uids.push(rawCreatorUid);
+    window.FKCloud.getUsersByUids(uids).then(map => {
+      if (!map) return;
+      const ksLoaded = map["kundenservice"] || cachedKs;
+      const crLoaded = (!isOfficialCreator && rawCreatorUid ? map[rawCreatorUid] : null) || cachedCreator;
+      applyCreatorVisuals(crLoaded, ksLoaded);
+    }).catch(() => {});
+  }
+
   const pubDate = plan.publishDate || (plan.createdAt ? new Date(plan.createdAt).toLocaleDateString("de-DE") : "--.--.----");
   document.getElementById("pdPublishDate").textContent = "Veröffentlicht am: " + pubDate;
 
