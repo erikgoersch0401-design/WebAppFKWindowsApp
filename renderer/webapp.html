@@ -2333,13 +2333,8 @@ html.light .exp-comm-role-badge.is-fr{color:#1d4ed8}
         <button class="tile" id="tilePlans"><svg viewBox="0 0 24 24"><use href="#i-cal"/></svg>Trainingspläne</button>
         <button class="tile" id="tileCourses"><svg viewBox="0 0 24 24"><use href="#i-star"/></svg>Wettkämpfe und Kurse</button>
         <button class="tile" id="tileHistory"><svg viewBox="0 0 24 24"><use href="#i-clock"/></svg>Historie</button>
-        <button class="tile tile-blocked" id="tileVitals" type="button" aria-label="Vitalwerte – In der WebApp nicht verfügbar. Wechsel in die Mobil App">
+        <button class="tile" id="tileVitals" type="button" aria-label="Vitalwerte – Echte Health-Connect-Messwerte und CrownBot Tipps">
           <svg viewBox="0 0 24 24"><use href="#i-heart"/></svg>Vitalwerte
-          <span class="tile-blocker">
-            <span class="tile-blocker-hdr"><svg viewBox="0 0 24 24"><use href="#i-lock"/></svg>Vitalwerte</span>
-            <b>In der WebApp nicht verfügbar.</b>
-            <span>Wechsel in die Mobil App</span>
-          </span>
         </button>
       </div>
       <div class="guest-overlay" id="trainingGuestOverlay">
@@ -2407,7 +2402,7 @@ html.light .exp-comm-role-badge.is-fr{color:#1d4ed8}
     <section id="crownbot">
       <div class="chat">
         <div class="top">
-          <button class="model" id="btnModelSwitcher"><span id="currentModelLabel">Modell: Gemini 2.0 Flash</span> ▾</button>
+          <button class="model" id="btnModelSwitcher"><span id="currentModelLabel">CrownBot · InternCloud</span> ▾</button>
           <button class="trash" id="clear" aria-label="Chat löschen"><svg viewBox="0 0 24 24"><use href="#i-trash"/></svg></button>
         </div>
         <div class="date" id="date"></div>
@@ -2418,10 +2413,10 @@ html.light .exp-comm-role-badge.is-fr{color:#1d4ed8}
           <button type="button" id="btnCancelSel">✕</button>
         </div>
         <div class="chips" id="botChips">
+          <button type="button" class="chip" data-prompt="Analysiere meine echten Vitalwerte und gib mir Tipps fuer einen gesunden Lebensstil">Vitalwerte &amp; Tipps</button>
           <button type="button" class="chip" data-prompt="Erstelle mir einen Trainingsplan">Trainingsplan erstellen</button>
           <button type="button" class="chip" data-prompt="Wie ist die Studio-Auslastung?">Studio-Auslastung</button>
           <button type="button" class="chip" data-prompt="Gib mir einen Ernährungstipp">Ernährungstipp</button>
-          <button type="button" class="chip" data-prompt="Anmelden">Mitglied werden</button>
         </div>
         <div class="input"><input id="inp" placeholder="Nachricht an Crownbot…" autocomplete="off"><button id="send" aria-label="Senden"><svg viewBox="0 0 24 24"><use href="#i-send"/></svg></button></div>
       </div>
@@ -2758,13 +2753,92 @@ Handelsregister: AG Koblenz HRB 6791; St-Nr: 22/651/2396/4</div></details>
   <div class="sheet-body" id="memTermBody"></div>
 </div>
 
-<!-- Crownbot Modell-Auswahl PopUp -->
-<div class="sheet" id="s-model-picker" aria-label="KI-Modell wählen" role="dialog" aria-modal="true">
-  <div class="ph c"><h2>KI-Modell wählen</h2><button class="x" data-close aria-label="Schließen"><svg viewBox="0 0 24 24"><use href="#i-x"/></svg></button></div>
-  <div class="sheet-body">
-    <button class="li" data-pick-model="Gemini 2.0 Flash">Gemini 2.0 Flash <span style="color:var(--mut);font-size:14px">· Schnell &amp; Standard</span></button>
-    <button class="li" data-pick-model="Gemini 2.5 Pro">Gemini 2.5 Pro <span style="color:var(--mut);font-size:14px">· Detaillierte Trainingspläne</span></button>
-    <button class="li" style="border:0" data-pick-model="LocalBrain (Offline)">LocalBrain (Offline) <span style="color:var(--mut);font-size:14px">· Ohne Internet</span></button>
+<!-- CrownBot 3-Modi-Verbindung PopUp (InternCloud / Cloud API-Keys / Lokal) -->
+<div class="sheet" id="s-model-picker" aria-label="CrownBot Verbindung" role="dialog" aria-modal="true">
+  <div class="ph c"><h2>CrownBot Verbindung</h2><button class="x" data-close aria-label="Schließen"><svg viewBox="0 0 24 24"><use href="#i-x"/></svg></button></div>
+  <div class="sheet-body" style="overflow-y:auto;display:flex;flex-direction:column;gap:10px">
+    <p style="margin:0;color:var(--mut);font-size:12.5px;line-height:1.45">Waehle, wie CrownBot verbunden ist und wo gelernt wird. Eigene API-Keys werden ausschliesslich lokal auf diesem Geraet gespeichert.</p>
+
+    <label style="display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:12px;cursor:pointer;background:var(--surf2)">
+      <input type="radio" name="cbConnMode" value="intern_cloud" style="margin-top:3px">
+      <div>
+        <div style="font-weight:700;font-size:14px">InternCloud (FitnessKind)</div>
+        <div style="font-size:12px;color:var(--mut);margin-top:2px">Synchronisiert Wissen, Profilkontext und echte Android-Health-Connect-Vitalwerte ueber die interne FitnessKind-Cloud.</div>
+      </div>
+    </label>
+
+    <label style="display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:12px;cursor:pointer;background:var(--surf2)">
+      <input type="radio" name="cbConnMode" value="cloud_api_key" style="margin-top:3px">
+      <div>
+        <div style="font-weight:700;font-size:14px">Cloud via API-Keys</div>
+        <div style="font-size:12px;color:var(--mut);margin-top:2px">Eigener API-Key (Gemini, OpenAI, Anthropic oder Custom) – lernt direkt mit dem gewaehlten Herausgeber.</div>
+      </div>
+    </label>
+
+    <label style="display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:12px;cursor:pointer;background:var(--surf2)">
+      <input type="radio" name="cbConnMode" value="local_device" style="margin-top:3px">
+      <div>
+        <div style="font-weight:700;font-size:14px">Lokal (nur dieses Geraet)</div>
+        <div style="font-size:12px;color:var(--mut);margin-top:2px">100 % lokal auf diesem Geraet ohne Cloud-Uebertragung. Gedaechtnis und Vital-Tipps bleiben lokal gespeichert.</div>
+      </div>
+    </label>
+
+    <div id="cbApiKeyConfigBox" style="display:none;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surf)">
+      <label style="font-size:12px;color:var(--mut)">Herausgeber / Cloud-Anbieter
+        <select id="cbApiProvider" class="finput" style="margin-top:4px">
+          <option value="gemini">Google Gemini (gemini-2.0-flash)</option>
+          <option value="openai">OpenAI / ChatGPT (gpt-4o-mini)</option>
+          <option value="anthropic">Anthropic / Claude (claude-3-5-sonnet-latest)</option>
+          <option value="custom">Eigener Anbieter (OpenAI-kompatibel)</option>
+        </select>
+      </label>
+      <label style="font-size:12px;color:var(--mut)">Persoenlicher API-Key (lokal gespeichert · <span id="cbApiKeyMaskedHint">Kein Key</span>)
+        <input type="password" id="cbApiKeyInput" class="finput" placeholder="API-Key eingeben" autocomplete="off" style="margin-top:4px">
+      </label>
+      <label style="font-size:12px;color:var(--mut)">Modellname (optional)
+        <input type="text" id="cbApiModelInput" class="finput" placeholder="Standard des Anbieters" autocomplete="off" style="margin-top:4px">
+      </label>
+      <label id="cbApiEndpointWrap" style="display:none;font-size:12px;color:var(--mut)">Endpunkt-URL (OpenAI-kompatibel)
+        <input type="url" id="cbApiEndpointInput" class="finput" placeholder="https://api.example.com/v1/chat/completions" autocomplete="off" style="margin-top:4px">
+      </label>
+    </div>
+
+    <div id="cbConnTestStatus" style="font-size:12px;color:var(--mut);padding:6px 2px">Status: Noch kein Verbindungstest ausgefuehrt.</div>
+    <div style="display:flex;gap:8px">
+      <button type="button" id="btnCbTestConn" style="flex:1;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surf2);color:var(--txt);font-weight:700;cursor:pointer">Verbindung testen</button>
+      <button type="button" id="btnCbSaveConn" class="btn-primary" style="flex:1;margin:0">Speichern &amp; Aktivieren</button>
+    </div>
+  </div>
+</div>
+
+<!-- Vitalwerte & CrownBot Vital-Coach PopUp (ausschliesslich echte Health-Connect-Messwerte, keine Simulationen) -->
+<div class="sheet" id="s-vitals-overview" aria-label="Vitalwerte &amp; CrownBot" role="dialog" aria-modal="true">
+  <div class="ph c"><h2>Vitalwerte</h2><button class="x" data-close aria-label="Schließen"><svg viewBox="0 0 24 24"><use href="#i-x"/></svg></button></div>
+  <div class="sheet-body" style="overflow-y:auto;display:flex;flex-direction:column;gap:12px">
+    <div id="vitalsStatusLine" style="font-size:12px;color:var(--mut);text-align:center">Quelle: Health Connect · Lade echte Messwerte...</div>
+    <div id="vitalsErrorBox" style="display:none;padding:10px 12px;border-radius:10px;background:rgba(239,68,68,.16);border:1px solid rgba(239,68,68,.4);color:#fca5a5;font-size:12px"></div>
+    <div id="vitalsRealGrid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px"></div>
+    <div id="vitalsEmptyState" style="display:none;padding:14px;border-radius:12px;border:1px solid var(--line);background:var(--surf2);text-align:center">
+      <div style="font-weight:700;font-size:14px;margin-bottom:4px">Keine echten Messwerte vorhanden</div>
+      <div id="vitalsEmptyHint" style="font-size:12.5px;color:var(--mut);line-height:1.45">Es werden ausschliesslich echte Werte aus Health Connect angezeigt (keine Simulationen). Synchronisiere deine Daten in der Android-App (FitnessKindV6) ueber Health Connect.</div>
+      <button type="button" id="btnVitalsReload" style="margin-top:10px;padding:8px 14px;border-radius:9px;border:1px solid var(--line);background:var(--surf);color:var(--txt);font-weight:700;cursor:pointer">Neu laden</button>
+    </div>
+
+    <div style="padding:14px;border-radius:12px;border:1px solid var(--line);background:var(--surf2);display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+        <div>
+          <div style="font-weight:700;font-size:15px">CrownBot Vital-Coach</div>
+          <div id="vitalsCrownBotMode" style="font-size:12px;color:var(--red);font-weight:700;margin-top:2px">Modus: InternCloud (FitnessKind)</div>
+        </div>
+        <button type="button" id="btnVitalsOpenCbConfig" style="padding:7px 11px;border-radius:8px;border:1px solid var(--line);background:var(--surf);color:var(--txt);font-size:12px;font-weight:700;cursor:pointer">Verbindung</button>
+      </div>
+      <div id="vitalsCrownBotSummary" style="font-size:12.5px;color:var(--mut);line-height:1.45">CrownBot erklaert jeden echten Messwert fuer deinen gesunden Lebensstil.</div>
+      <div id="vitalsCrownBotInsights" style="display:flex;flex-direction:column;gap:8px"></div>
+      <div style="display:flex;gap:8px">
+        <button type="button" id="btnVitalsRefreshCb" style="flex:1;padding:9px 10px;border-radius:9px;border:1px solid var(--line);background:var(--surf);color:var(--txt);font-size:12.5px;font-weight:700;cursor:pointer">Aktualisieren</button>
+        <button type="button" id="btnVitalsAskCrownBot" class="btn-primary" style="flex:1;margin:0;padding:9px 10px;font-size:12.5px">CrownBot fragen</button>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -7722,8 +7796,14 @@ document.getElementById("homeAvatar").onclick = e => {
 
 // ================= 2. TRAINING SUB-SCREENS (1:1 Android Trainingsplaene, Wettkampf, Historie, Vitalwerte) =================
 
-// --- A. VITALWERTE BLOCKER (direkt auf Kachel sichtbar) ---
-document.getElementById("tileVitals").onclick = () => showToast("In der WebApp nicht verfügbar. Wechsel in die Mobil App");
+// --- A. VITALWERTE (echte Health-Connect-Messwerte + CrownBot Vital-Coach, keine Simulationen) ---
+document.getElementById("tileVitals").onclick = () => {
+  if (currentUser && currentUser.isGuest) {
+    showToast("Vitalwerte sind fuer Gaeste nicht verfuegbar.");
+    return;
+  }
+  if (typeof openVitalsOverview === "function") openVitalsOverview();
+};
 
 // --- B. TRAININGSKALENDER (1:1 TrainingCalendarActivity.kt) ---
 let calWeekOffset = 0;
@@ -11238,9 +11318,9 @@ function applyRolePermissions(user) {
   tileHistory.disabled = isProspect;
   tileHistory.setAttribute("aria-disabled", String(isProspect));
 
-  // Vitalwerte: Blocker liegt direkt sichtbar über der Kachel (keine Graustufe auf Blocker)
+  // Vitalwerte: Echte Health-Connect-Messwerte + CrownBot Vital-Coach
   const tileVitals = document.getElementById("tileVitals");
-  tileVitals.classList.remove("dis"); tileVitals.disabled = false; tileVitals.setAttribute("aria-disabled", "true");
+  tileVitals.classList.remove("dis"); tileVitals.disabled = false; tileVitals.setAttribute("aria-disabled", String(isGuest));
 
   // --- COMMUNITY ---
   document.getElementById("communityGuestOverlay").classList.toggle("on", isGuest);
@@ -12158,18 +12238,496 @@ window.addEventListener("hashchange", () => { if (currentUser) show(location.has
 document.getElementById("openMenu").onclick = () => openOverlay(document.getElementById("menuPanel"));
 document.getElementById("openProfile").onclick = () => openOverlay(document.getElementById("profilePanel"));
 
-// ================= 4. CROWNBOT =================
+// ================= 4. CROWNBOT (3-MODI: InternCloud / Cloud API-Keys / Lokal + Echte Vitalwerte) =================
 const msgs = document.getElementById("msgs"), inp = document.getElementById("inp");
-const now = () => new Date().toLocaleTimeString("de-DE", { hour:"2-digit", minute:"2-digit" });
+const now = () => new Date().toLocaleTimeString("de-DE", { timeZone: "Europe/Berlin", hour:"2-digit", minute:"2-digit" });
+const formatBerlinDateTime = (ms) => {
+  if (!ms) return "Noch nicht geprueft";
+  try {
+    return new Intl.DateTimeFormat("de-DE", {
+      timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", year: "numeric",
+      hour: "2-digit", minute: "2-digit"
+    }).format(new Date(ms)) + " Uhr";
+  } catch (_) { return new Date(ms).toLocaleString("de-DE"); }
+};
 document.getElementById("date").textContent = todayStr;
 let selectedBotMsg = null;
 let lastUserPrompt = "";
+let latestRealVitalSnapshot = null;
 
-document.getElementById("btnModelSwitcher").onclick = () => openOverlay(document.getElementById("s-model-picker"));
-document.querySelectorAll("[data-pick-model]").forEach(b => b.onclick = () => {
-  document.getElementById("currentModelLabel").textContent = "Modell: " + b.dataset.pickModel;
-  showToast("Modell gewechselt: " + b.dataset.pickModel);
+const CROWNBOT_PROVIDERS = {
+  gemini: { name: "Google Gemini", defaultModel: "gemini-2.0-flash", defaultEndpoint: "https://generativelanguage.googleapis.com" },
+  openai: { name: "OpenAI (ChatGPT)", defaultModel: "gpt-4o-mini", defaultEndpoint: "https://api.openai.com/v1/chat/completions" },
+  anthropic: { name: "Anthropic (Claude)", defaultModel: "claude-3-5-sonnet-latest", defaultEndpoint: "https://api.anthropic.com/v1/messages" },
+  custom: { name: "Eigener Anbieter", defaultModel: "gpt-4o-mini", defaultEndpoint: "https://api.example.com/v1/chat/completions" }
+};
+const CB_CONN_STORAGE_KEY = "fk_crownbot_connection_v1";
+const CB_LOCAL_VITAL_CACHE_KEY = "fk_crownbot_real_vitals_cache_v1";
+
+function maskApiKeyDisplay(k) {
+  const clean = String(k || "").trim();
+  if (!clean) return "Kein Key hinterlegt";
+  if (clean.length <= 8) return "********";
+  return clean.slice(0, 4) + "..." + clean.slice(-4);
+}
+function loadCrownBotConn() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(CB_CONN_STORAGE_KEY) || "null") || {};
+    const mode = ["intern_cloud", "cloud_api_key", "local_device"].includes(raw.mode) ? raw.mode : "intern_cloud";
+    const provider = CROWNBOT_PROVIDERS[raw.provider] ? raw.provider : "gemini";
+    return {
+      mode,
+      provider,
+      apiKey: String(raw.apiKey || ""),
+      customModel: String(raw.customModel || ""),
+      customEndpoint: String(raw.customEndpoint || ""),
+      lastTestStatus: String(raw.lastTestStatus || ""),
+      lastTestAt: Number(raw.lastTestAt || 0)
+    };
+  } catch (_) {
+    return { mode: "intern_cloud", provider: "gemini", apiKey: "", customModel: "", customEndpoint: "", lastTestStatus: "", lastTestAt: 0 };
+  }
+}
+function saveCrownBotConn(cfg) {
+  try { localStorage.setItem(CB_CONN_STORAGE_KEY, JSON.stringify(cfg)); } catch (_) {}
+  updateCrownBotHeaderUI();
+}
+function getCrownBotModeLabel(cfg) {
+  const c = cfg || loadCrownBotConn();
+  if (c.mode === "local_device") return "CrownBot · Lokal (nur Geraet)";
+  if (c.mode === "cloud_api_key") {
+    const p = CROWNBOT_PROVIDERS[c.provider] || CROWNBOT_PROVIDERS.gemini;
+    return "CrownBot · Cloud API (" + p.name + ")";
+  }
+  return "CrownBot · InternCloud";
+}
+function updateCrownBotHeaderUI() {
+  const cfg = loadCrownBotConn();
+  const lbl = document.getElementById("currentModelLabel");
+  if (lbl) lbl.textContent = getCrownBotModeLabel(cfg);
+  const vMode = document.getElementById("vitalsCrownBotMode");
+  if (vMode) {
+    vMode.textContent = "Modus: " + (
+      cfg.mode === "local_device" ? "Lokal (nur dieses Geraet)" :
+      cfg.mode === "cloud_api_key" ? ("Cloud API-Key (" + (CROWNBOT_PROVIDERS[cfg.provider]?.name || "API") + ")") :
+      "InternCloud (FitnessKind)"
+    );
+  }
+}
+function syncCbModalFields() {
+  const checked = document.querySelector('input[name="cbConnMode"]:checked');
+  const mode = checked ? checked.value : "intern_cloud";
+  const provEl = document.getElementById("cbApiProvider");
+  const prov = provEl ? provEl.value : "gemini";
+  const box = document.getElementById("cbApiKeyConfigBox");
+  const epWrap = document.getElementById("cbApiEndpointWrap");
+  if (box) box.style.display = (mode === "cloud_api_key") ? "flex" : "none";
+  if (epWrap) epWrap.style.display = (prov === "custom") ? "block" : "none";
+}
+function openCrownBotConnectionModal() {
+  const cfg = loadCrownBotConn();
+  document.querySelectorAll('input[name="cbConnMode"]').forEach(r => { r.checked = (r.value === cfg.mode); });
+  const provEl = document.getElementById("cbApiProvider");
+  const keyEl = document.getElementById("cbApiKeyInput");
+  const modEl = document.getElementById("cbApiModelInput");
+  const epEl = document.getElementById("cbApiEndpointInput");
+  const maskEl = document.getElementById("cbApiKeyMaskedHint");
+  const stEl = document.getElementById("cbConnTestStatus");
+  if (provEl) provEl.value = cfg.provider;
+  if (keyEl) keyEl.value = cfg.apiKey;
+  if (modEl) modEl.value = cfg.customModel;
+  if (epEl) epEl.value = cfg.customEndpoint;
+  if (maskEl) maskEl.textContent = maskApiKeyDisplay(cfg.apiKey);
+  if (stEl) {
+    stEl.textContent = cfg.lastTestStatus
+      ? ("Letzter Test (" + formatBerlinDateTime(cfg.lastTestAt) + "): " + cfg.lastTestStatus)
+      : "Status: Noch kein Verbindungstest ausgefuehrt.";
+  }
+  syncCbModalFields();
+  openOverlay(document.getElementById("s-model-picker"));
+}
+function readCbModalDraft() {
+  const checked = document.querySelector('input[name="cbConnMode"]:checked');
+  const mode = checked ? checked.value : "intern_cloud";
+  const provider = document.getElementById("cbApiProvider")?.value || "gemini";
+  return Object.assign(loadCrownBotConn(), {
+    mode,
+    provider,
+    apiKey: String(document.getElementById("cbApiKeyInput")?.value || "").trim(),
+    customModel: String(document.getElementById("cbApiModelInput")?.value || "").trim(),
+    customEndpoint: String(document.getElementById("cbApiEndpointInput")?.value || "").trim()
+  });
+}
+
+document.querySelectorAll('input[name="cbConnMode"]').forEach(r => r.addEventListener("change", syncCbModalFields));
+document.getElementById("cbApiProvider")?.addEventListener("change", syncCbModalFields);
+document.getElementById("btnModelSwitcher").onclick = () => openCrownBotConnectionModal();
+document.getElementById("btnCbSaveConn").onclick = () => {
+  const draft = readCbModalDraft();
+  saveCrownBotConn(draft);
+  showToast("CrownBot Modus aktiviert: " + getCrownBotModeLabel(draft));
   closeOverlays();
+};
+document.getElementById("btnCbTestConn").onclick = async () => {
+  const draft = readCbModalDraft();
+  saveCrownBotConn(draft);
+  const stEl = document.getElementById("cbConnTestStatus");
+  if (stEl) stEl.textContent = "Pruefe Verbindung...";
+  const res = await testCrownBotConnection(draft);
+  draft.lastTestStatus = res.message;
+  draft.lastTestAt = Date.now();
+  saveCrownBotConn(draft);
+  if (stEl) {
+    stEl.style.color = res.ok ? "#22c55e" : "#f87171";
+    stEl.textContent = "Test (" + formatBerlinDateTime(draft.lastTestAt) + "): " + res.message;
+  }
+};
+
+async function callExternalCrownBotApi(cfg, promptText) {
+  const p = CROWNBOT_PROVIDERS[cfg.provider] || CROWNBOT_PROVIDERS.gemini;
+  const model = cfg.customModel || p.defaultModel;
+  const sys = "Du bist CrownBot, der Gesundheits- und Fitness-Coach von FitnessKind. Erklaere echte Vitalwerte verstaendlich fuer einen gesunden Lebensstil und gib konkrete Tipps auf Deutsch. Erfinde niemals fehlende Messwerte.";
+  if (cfg.provider === "gemini") {
+    const url = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent?key=" + encodeURIComponent(cfg.apiKey);
+    const resp = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: sys }] },
+        contents: [{ role: "user", parts: [{ text: promptText }] }]
+      })
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) throw new Error((data.error && data.error.message) || ("HTTP " + resp.status));
+    return (data.candidates?.[0]?.content?.parts || []).map(x => x.text || "").join("\n").trim();
+  }
+  if (cfg.provider === "anthropic") {
+    const resp = await fetch(cfg.customEndpoint || p.defaultEndpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": cfg.apiKey,
+        "anthropic-version": "2023-06-01"
+      },
+      body: JSON.stringify({ model, max_tokens: 900, system: sys, messages: [{ role: "user", content: promptText }] })
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) throw new Error((data.error && data.error.message) || ("HTTP " + resp.status));
+    return (data.content || []).map(x => x.text || "").join("\n").trim();
+  }
+  const resp = await fetch(cfg.customEndpoint || p.defaultEndpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Authorization": "Bearer " + cfg.apiKey },
+    body: JSON.stringify({
+      model,
+      temperature: 0.6,
+      messages: [{ role: "system", content: sys }, { role: "user", content: promptText }]
+    })
+  });
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok) throw new Error((data.error && data.error.message) || ("HTTP " + resp.status));
+  return String(data.choices?.[0]?.message?.content || "").trim();
+}
+
+async function testCrownBotConnection(cfg) {
+  if (cfg.mode === "local_device") {
+    return { ok: true, message: "Lokal aktiv (nur dieses Geraet) – bereit ohne Cloud-Uebertragung." };
+  }
+  if (cfg.mode === "intern_cloud") {
+    if (typeof cloudConnected !== "undefined" && cloudConnected && window.FKCloud) {
+      return { ok: true, message: "InternCloud (FitnessKind) aktiv – Profil- & Vital-Sync verfuegbar." };
+    }
+    return { ok: false, message: "InternCloud derzeit offline oder nicht verbunden." };
+  }
+  if (!cfg.apiKey) {
+    return { ok: false, message: "Bitte eigenen API-Key fuer " + (CROWNBOT_PROVIDERS[cfg.provider]?.name || "Anbieter") + " eintragen." };
+  }
+  try {
+    const out = await callExternalCrownBotApi(cfg, "Verbindungstest: Antworte kurz mit 'Verbindung aktiv'.");
+    if (out) return { ok: true, message: "Cloud API-Key (" + (CROWNBOT_PROVIDERS[cfg.provider]?.name || cfg.provider) + ") erfolgreich verbunden." };
+    return { ok: false, message: "Leere Antwort vom Anbieter." };
+  } catch (err) {
+    return { ok: false, message: "Anbieter-Fehler: " + (err?.message || String(err)) };
+  }
+}
+
+// --- Echte Vitalwerte aus Android Health Connect (Firestore Sync) + Lebensstil-Erklaerungen (KEINE Simulationen) ---
+function evaluateRealVitalMetric(reading) {
+  const val = Number(reading.value || 0);
+  const srcTime = "Quelle: " + (reading.sourceApp || "Health Connect") + " · Stand: " + formatBerlinDateTime(reading.measuredAtMillis);
+  switch (reading.key) {
+    case "heart_rate": {
+      const bpm = Math.round(val);
+      const ok = bpm >= 55 && bpm <= 85;
+      return {
+        label: reading.label || "Herzschlag",
+        display: reading.formattedValue || (bpm + " BPM"),
+        srcTime,
+        status: ok ? "Optimal" : (bpm > 100 ? "Hinweis" : "Aktiv"),
+        color: ok ? "#22c55e" : (bpm > 100 ? "#ef4444" : "#f59e0b"),
+        meaning: "Der Herzschlag zeigt, wie stark dein Herz-Kreislauf-System im Alltag arbeitet. Ein ruhiger, stabiler Puls spricht langfristig fuer gute Regeneration und Herzgesundheit.",
+        tip: ok ? "Ausgeglichener Bereich – bleibe bei deiner Mischung aus Alltagsbewegung und 2-3 Trainingseinheiten pro Woche." : "Plane heute bewusste Erholung, ruhige Atmung und ausreichend Fluessigkeit ein."
+      };
+    }
+    case "resting_heart_rate": {
+      const rhr = Math.round(val);
+      const opt = rhr >= 48 && rhr <= 68;
+      return {
+        label: reading.label || "Ruhepuls",
+        display: reading.formattedValue || (rhr + " BPM"),
+        srcTime,
+        status: opt ? "Optimal" : (rhr <= 80 ? "Gut" : "Hinweis"),
+        color: opt ? "#22c55e" : (rhr <= 80 ? "#38bdf8" : "#f59e0b"),
+        meaning: "Der Ruhepuls ist einer der zuverlaessigsten Indikatoren fuer Ausdauerfitness und Erholungszustand.",
+        tip: opt ? "Starke Regeneration – gute Basis fuer produktives Training." : "Lockere Ausdauereinheiten (Zone 2) und guter Schlaf senken den Ruhepuls nachhaltig."
+      };
+    }
+    case "steps": {
+      const steps = Math.round(val);
+      const opt = steps >= 10000;
+      return {
+        label: reading.label || "Schritte",
+        display: reading.formattedValue || steps.toLocaleString("de-DE"),
+        srcTime,
+        status: opt ? "Optimal" : (steps >= 7000 ? "Gut" : "Ausbaufaehig"),
+        color: opt ? "#22c55e" : (steps >= 7000 ? "#38bdf8" : "#f59e0b"),
+        meaning: "Schritte repraesentieren deine Alltagsbewegung (NEAT) und staerken Stoffwechsel, Gelenke und Kreislauf.",
+        tip: opt ? "Tagesziel erreicht! Eine kurze Dehnung fuer Waden und Huefte rundet den Tag ab." : "Ein zuegiger 15-Minuten-Spaziergang bringt rund 1.500-2.000 zusaetzliche Schritte."
+      };
+    }
+    case "sleep": {
+      const opt = val >= 7.0 && val <= 9.2;
+      return {
+        label: reading.label || "Schlaf",
+        display: reading.formattedValue || (val.toFixed(1).replace(".", ",") + " h"),
+        srcTime,
+        status: opt ? "Optimal" : (val < 6.0 ? "Hinweis" : "Ausbaufaehig"),
+        color: opt ? "#22c55e" : (val < 6.0 ? "#ef4444" : "#f59e0b"),
+        meaning: "Im Schlaf finden Muskelreparatur, Immunsystem-Staerkung und die Steuerung von Stress- und Hungerhormonen statt.",
+        tip: opt ? "Sehr gute Schlafdauer – halte moeglichst regelmaessige Aufstehzeiten bei." : "Plane heute Abend 30 Minuten frueher Bildschirm-Pause ein und priorisiere Regeneration."
+      };
+    }
+    case "hydration": {
+      const opt = val >= 2.5;
+      return {
+        label: reading.label || "Trinken",
+        display: reading.formattedValue || (val.toFixed(2).replace(".", ",") + " L"),
+        srcTime,
+        status: opt ? "Optimal" : (val >= 1.6 ? "Gut" : "Ausbaufaehig"),
+        color: opt ? "#22c55e" : (val >= 1.6 ? "#38bdf8" : "#f59e0b"),
+        meaning: "Ausreichende Fluessigkeit haelt Blutvolumen, Konzentration, Gelenkschmierung und Trainingsleistung stabil.",
+        tip: opt ? "Starke Hydration! Bei intensivem Training bei Bedarf Elektrolyte ergaenzen." : "Stelle dir jetzt direkt ein grosses Glas Wasser (0,4-0,5 L) griffbereit hin."
+      };
+    }
+    case "calories": {
+      const kcal = Math.round(val);
+      return {
+        label: reading.label || "Kalorien",
+        display: reading.formattedValue || (kcal + " kcal"),
+        srcTime,
+        status: "Aktiv",
+        color: "#38bdf8",
+        meaning: "Der Kalorienverbrauch zeigt deinen Energieumsatz aus Grundumsatz und Aktivitaet und steuert langfristig deine Energiebilanz.",
+        tip: "Stimme Protein (1,4-2,0 g/kg) und komplexe Kohlenhydrate auf deinen heutigen Verbrauch ab."
+      };
+    }
+    case "weight": {
+      return {
+        label: reading.label || "Gewicht",
+        display: reading.formattedValue || (val.toFixed(1).replace(".", ",") + " kg"),
+        srcTime,
+        status: "Gut",
+        color: "#38bdf8",
+        meaning: "Das Koerpergewicht ist ein langfristiger Trendwert; kurzfristige Schwankungen sind meist normale Wasser- und Glykogenspeicher.",
+        tip: "Bewerte dein Gewicht im 7-Tage-Durchschnitt unter aehnlichen Messbedingungen."
+      };
+    }
+    case "spo2": {
+      const opt = val >= 95.0;
+      return {
+        label: reading.label || "Blutsauerstoff",
+        display: reading.formattedValue || (val.toFixed(1).replace(".", ",") + " %"),
+        srcTime,
+        status: opt ? "Optimal" : "Hinweis",
+        color: opt ? "#22c55e" : "#f59e0b",
+        meaning: "Die Sauerstoffsattigung (SpO2) zeigt, wie effektiv Sauerstoff in Muskeln und Organe transportiert wird.",
+        tip: opt ? "Normaler gesunder Bereich (95-100 %)." : "Messung in Ruhe pruefen und bei wiederholt niedrigen Werten aerztlich abklaeren."
+      };
+    }
+    case "distance": {
+      return {
+        label: reading.label || "Distanz",
+        display: reading.formattedValue || (val.toFixed(2).replace(".", ",") + " km"),
+        srcTime,
+        status: val >= 6 ? "Optimal" : "Gut",
+        color: val >= 6 ? "#22c55e" : "#38bdf8",
+        meaning: "Die zurueckgelegte Distanz zeigt dein aktives Bewegungsvolumen und foerdert deine Grundausdauer.",
+        tip: "Achte bei groesseren Strecken auf gutes Schuhwerk und lockere Mobilitaet."
+      };
+    }
+    default:
+      return {
+        label: reading.label || reading.key,
+        display: reading.formattedValue || String(val),
+        srcTime,
+        status: "Aktiv",
+        color: "#38bdf8",
+        meaning: "Echter Messwert aus Health Connect zur Beobachtung deines taeglichen Gesundheitsverlaufs.",
+        tip: "Beobachte diesen Wert ueber mehrere Tage im Trend."
+      };
+  }
+}
+
+async function fetchRealSyncedVitalsSnapshot() {
+  const cfg = loadCrownBotConn();
+  if (cfg.mode === "local_device") {
+    try {
+      const cached = JSON.parse(localStorage.getItem(CB_LOCAL_VITAL_CACHE_KEY) || "null");
+      latestRealVitalSnapshot = cached && cached.metrics ? cached : null;
+    } catch (_) { latestRealVitalSnapshot = null; }
+    return { snapshot: latestRealVitalSnapshot, error: null, localOnly: true };
+  }
+  const uid = currentUser && currentUser.uid ? String(currentUser.uid) : "";
+  if (!uid || !window.firebase || !firebase.firestore) {
+    return { snapshot: null, error: null, localOnly: false };
+  }
+  try {
+    const doc = await firebase.firestore().collection("users").document(uid)
+      .collection("vital_snapshots").document("latest").get();
+    if (!doc.exists) {
+      latestRealVitalSnapshot = null;
+      return { snapshot: null, error: null, localOnly: false };
+    }
+    const raw = doc.data() || {};
+    const rawMetrics = raw.metrics && typeof raw.metrics === "object" ? raw.metrics : {};
+    const cleanMetrics = {};
+    Object.keys(rawMetrics).forEach(k => {
+      const m = rawMetrics[k];
+      if (m && Number(m.value) > 0) cleanMetrics[k] = Object.assign({ key: k }, m);
+    });
+    const snap = {
+      dateIso: raw.dateIso || "",
+      syncedAtMillis: Number(raw.syncedAtMillis || 0),
+      deviceModel: raw.deviceModel || "Android",
+      detectedSources: Array.isArray(raw.detectedSources) ? raw.detectedSources : [],
+      metrics: cleanMetrics
+    };
+    latestRealVitalSnapshot = snap;
+    try { localStorage.setItem(CB_LOCAL_VITAL_CACHE_KEY, JSON.stringify(snap)); } catch (_) {}
+    return { snapshot: snap, error: null, localOnly: false };
+  } catch (err) {
+    return { snapshot: null, error: "Vitalwerte konnten nicht aus der Cloud geladen werden: " + (err?.message || String(err)), localOnly: false };
+  }
+}
+
+function buildRealVitalsChatPrompt(snap) {
+  const list = snap && snap.metrics ? Object.values(snap.metrics) : [];
+  if (!list.length) {
+    return "Es liegen aktuell noch keine echten Health-Connect-Messwerte vor. Erklaere mir kurz, welche Vitalwerte fuer einen gesunden Lebensstil am wichtigsten sind.";
+  }
+  const lines = list.map(m => "- " + (m.label || m.key) + ": " + (m.formattedValue || m.value) + " (Quelle: " + (m.sourceApp || "Health Connect") + ")");
+  return "Analysiere meine echten Health-Connect-Vitalwerte fuer " + (snap.dateIso || "heute") + " (nur diese realen Werte, keine Simulationen):\n" +
+    lines.join("\n") + "\n\nErklaere zu jedem Wert, was er fuer meinen gesunden Lebensstil bedeutet, und gib mir konkrete Tipps.";
+}
+
+async function openVitalsOverview() {
+  updateCrownBotHeaderUI();
+  openOverlay(document.getElementById("s-vitals-overview"));
+  await renderVitalsOverview();
+}
+
+async function renderVitalsOverview() {
+  updateCrownBotHeaderUI();
+  const statusEl = document.getElementById("vitalsStatusLine");
+  const errEl = document.getElementById("vitalsErrorBox");
+  const gridEl = document.getElementById("vitalsRealGrid");
+  const emptyEl = document.getElementById("vitalsEmptyState");
+  const emptyHintEl = document.getElementById("vitalsEmptyHint");
+  const cbSummaryEl = document.getElementById("vitalsCrownBotSummary");
+  const cbInsightsEl = document.getElementById("vitalsCrownBotInsights");
+
+  if (statusEl) statusEl.textContent = "Quelle: Health Connect · Lade echte Messwerte...";
+  if (errEl) { errEl.style.display = "none"; errEl.textContent = ""; }
+  if (gridEl) gridEl.innerHTML = "";
+  if (cbInsightsEl) cbInsightsEl.innerHTML = "";
+
+  const res = await fetchRealSyncedVitalsSnapshot();
+  if (res.error && errEl) {
+    errEl.style.display = "block";
+    errEl.textContent = res.error;
+  }
+
+  const snap = res.snapshot;
+  const metricList = snap && snap.metrics ? Object.values(snap.metrics).filter(m => Number(m.value) > 0) : [];
+  const srcText = snap && snap.detectedSources && snap.detectedSources.length ? snap.detectedSources.join(", ") : "Health Connect";
+  const standText = snap && snap.syncedAtMillis ? formatBerlinDateTime(snap.syncedAtMillis) : "Noch nicht synchronisiert";
+
+  if (statusEl) {
+    statusEl.textContent = "Quelle: " + srcText + " · Stand: " + standText + " · " + metricList.length + " echte Messwerte";
+  }
+
+  if (!metricList.length) {
+    if (gridEl) gridEl.style.display = "none";
+    if (emptyEl) emptyEl.style.display = "block";
+    if (emptyHintEl) {
+      emptyHintEl.textContent = res.localOnly
+        ? "CrownBot ist im Modus Lokal (nur dieses Geraet). Ohne Cloud-Sync werden keine Android-Health-Connect-Daten uebertragen. Es werden niemals simulierte Werte angezeigt."
+        : "Es werden ausschliesslich echte Werte aus Health Connect angezeigt (keine Simulationen). Oeffne Vitalwerte in der Android-App (FitnessKindV6) und verbinde Health Connect.";
+    }
+    if (cbSummaryEl) {
+      cbSummaryEl.textContent = "Sobald echte Messwerte aus Health Connect vorliegen, liefert CrownBot fuer jeden vorhandenen Wert eine Lebensstil-Erklaerung und konkrete Tipps.";
+    }
+    return;
+  }
+
+  if (emptyEl) emptyEl.style.display = "none";
+  if (gridEl) gridEl.style.display = "grid";
+
+  const insights = metricList.map(evaluateRealVitalMetric);
+  metricList.forEach((m, idx) => {
+    const ins = insights[idx];
+    const card = document.createElement("div");
+    card.style.cssText = "padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--surf2);display:flex;flex-direction:column;gap:4px";
+    card.innerHTML =
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px">' +
+        '<span style="font-size:12px;color:var(--mut);font-weight:700">' + escapeHtml(ins.label) + '</span>' +
+        '<span style="font-size:10.5px;font-weight:700;color:' + ins.color + '">' + escapeHtml(ins.status) + '</span>' +
+      '</div>' +
+      '<div style="font-size:18px;font-weight:800">' + escapeHtml(ins.display) + '</div>' +
+      '<div style="font-size:10.5px;color:var(--mut)">' + escapeHtml(ins.srcTime) + '</div>';
+    gridEl.appendChild(card);
+  });
+
+  const optCount = insights.filter(i => i.status === "Optimal" || i.status === "Gut").length;
+  if (cbSummaryEl) {
+    cbSummaryEl.textContent = "CrownBot Analyse fuer " + insights.length + " echte Messwerte: " + optCount + " von " + insights.length + " im gruenen Bereich (" + srcText + ", Stand: " + standText + ").";
+  }
+
+  insights.forEach(ins => {
+    const item = document.createElement("div");
+    item.style.cssText = "padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surf);display:flex;flex-direction:column;gap:4px";
+    item.innerHTML =
+      '<div style="display:flex;justify-content:space-between;align-items:center">' +
+        '<strong style="font-size:13px">' + escapeHtml(ins.label) + ': ' + escapeHtml(ins.display) + '</strong>' +
+        '<span style="font-size:11px;font-weight:700;color:' + ins.color + '">' + escapeHtml(ins.status) + '</span>' +
+      '</div>' +
+      '<div style="font-size:12px;color:var(--mut);line-height:1.4">Bedeutung fuer deinen Lebensstil: ' + escapeHtml(ins.meaning) + '</div>' +
+      '<div style="font-size:12px;font-weight:600;line-height:1.4">CrownBot Tipp: ' + escapeHtml(ins.tip) + '</div>';
+    cbInsightsEl.appendChild(item);
+  });
+}
+
+document.getElementById("btnVitalsReload")?.addEventListener("click", renderVitalsOverview);
+document.getElementById("btnVitalsRefreshCb")?.addEventListener("click", renderVitalsOverview);
+document.getElementById("btnVitalsOpenCbConfig")?.addEventListener("click", () => {
+  closeOverlays();
+  openCrownBotConnectionModal();
+});
+document.getElementById("btnVitalsAskCrownBot")?.addEventListener("click", () => {
+  const prompt = buildRealVitalsChatPrompt(latestRealVitalSnapshot);
+  closeOverlays();
+  show("crownbot");
+  send(prompt);
 });
 
 function add(t, u) {
@@ -12199,29 +12757,74 @@ document.getElementById("btnRegenMsg").onclick = () => {
 document.getElementById("btnCancelSel").onclick = () => document.getElementById("msgSelBar").classList.add("hidden");
 
 function welcome() {
+  updateCrownBotHeaderUI();
+  const cfg = loadCrownBotConn();
   if (currentUser && currentUser.isMember) {
-    add("Hallo " + currentUser.view_username + "! 👑 Ich bin dein Crownbot. Wie kann ich dir heute bei deinem Training helfen?");
+    add("Hallo " + currentUser.view_username + "! Ich bin CrownBot (" + getCrownBotModeLabel(cfg) + "). Ich helfe dir mit deinen echten Vitalwerten, einem gesunden Lebensstil und deinem Training.");
   } else {
-    add("Willkommen bei FitnessKind! 👑 Ich bin Crownbot. Als Interessent kannst du dich hier umschauen. Möchtest du Teil unserer Community werden und alle Features freischalten? Schreib einfach „Anmelden“!");
+    add("Willkommen bei FitnessKind! Ich bin CrownBot (" + getCrownBotModeLabel(cfg) + "). Schreib einfach 'Anmelden' oder stelle mir eine Frage zu Training und Lebensstil.");
   }
 }
-function replyCrownbot(v) {
-  setTimeout(() => {
-    if (/anmeld|mitglied/i.test(v)) {
-      add("Super! Tippe im Login-Screen auf „Mitglied werden“ oder wechsle über das Menü, um direkt deine Mitgliedschaft abzuschließen.");
-    } else if (/plan|training|brust|rücken|bein/i.test(v)) {
-      add("Klar! 💪 Für den Start empfehle ich dir 3×10 Brustpresse, 3×12 Latzug und 3×12 Beinstrecker. Unter Training → Trainingspläne kannst du den Plan direkt starten oder anpassen!");
-    } else if (/auslastung|studio/i.test(v)) {
-      const fav = (currentUser && currentUser.favStudio) || "Bergheim";
-      const st = STUDIOS_DATA.find(s => s.name === fav) || STUDIOS_DATA[1];
-      add("Dein Studio FitnessKing " + st.name + " ist aktuell „" + st.occupancy + "“. Perfekte Zeit für dein Training! 🏋️");
-    } else if (/ernährung|essen|wasser|tipp/i.test(v)) {
-      add("Ernährungstipp 🥗: Achte auf ca. 1,6–2 g Eiweiß pro kg Körpergewicht und trinke 0,5 L Wasser vor jeder Mahlzeit.");
-    } else {
-      add("Verstanden! Frag mich gerne nach einem Trainingsplan, der Studio-Auslastung oder einem Ernährungstipp. 💪");
+
+function buildLocalCrownBotReply(v, snap) {
+  const low = String(v || "").toLowerCase();
+  const asksVitals = /vital|health|puls|herz|schlaf|schritt|trink|wasser|kalor|gewicht|sauerstoff|lebensstil|werte/.test(low);
+  if (asksVitals) {
+    const list = snap && snap.metrics ? Object.values(snap.metrics).filter(m => Number(m.value) > 0) : [];
+    if (!list.length) {
+      return "Fuer heute liegen aktuell noch keine echten Messwerte aus Health Connect vor (keine Simulationen). Synchronisiere Health Connect in der Android-App, dann gebe ich dir Tipps zu jedem vorhandenen Wert.";
     }
-  }, 420);
+    const insights = list.map(evaluateRealVitalMetric);
+    return "CrownBot Vitalwerte-Auswertung (" + insights.length + " echte Werte):\n" +
+      insights.map(i => "• " + i.label + ": " + i.display + " [" + i.status + "]\n  Bedeutung: " + i.meaning + "\n  Tipp: " + i.tip).join("\n\n");
+  }
+  if (/anmeld|mitglied/i.test(v)) {
+    return "Tippe im Login-Screen auf 'Mitglied werden' oder wechsle ueber das Menue, um direkt deine Mitgliedschaft abzuschliessen.";
+  }
+  if (/plan|training|brust|rücken|ruecken|bein/i.test(v)) {
+    return "Fuer den Start empfehle ich 3x10 Brustpresse, 3x12 Latzug und 3x12 Beinstrecker. Unter Training -> Trainingsplaene kannst du den Plan direkt starten oder anpassen.";
+  }
+  if (/auslastung|studio/i.test(v)) {
+    const fav = (currentUser && currentUser.favStudio) || "Bergheim";
+    const st = STUDIOS_DATA.find(s => s.name === fav) || STUDIOS_DATA[1];
+    return "Dein Studio FitnessKind " + st.name + " ist aktuell '" + st.occupancy + "'.";
+  }
+  if (/ernährung|ernaehrung|essen|wasser|tipp/i.test(v)) {
+    return "Ernaehrungstipp: Achte auf ca. 1,6-2,0 g Eiweiss pro kg Koerpergewicht, reichlich Gemuese und trinke regelmaessig Wasser ueber den Tag verteilt.";
+  }
+  return "Verstanden! Frag mich gerne nach deinen echten Vitalwerten, einem gesunden Lebensstil, Trainingsplaenen oder der Studio-Auslastung.";
 }
+
+async function replyCrownbot(v) {
+  const cfg = loadCrownBotConn();
+  if (cfg.mode !== "local_device" && !latestRealVitalSnapshot) {
+    await fetchRealSyncedVitalsSnapshot();
+  }
+  if (cfg.mode === "local_device") {
+    add("[Lokal] " + buildLocalCrownBotReply(v, latestRealVitalSnapshot));
+    return;
+  }
+  if (cfg.mode === "cloud_api_key") {
+    if (!cfg.apiKey) {
+      add("Cloud API-Key Modus aktiv, aber kein API-Key gespeichert. Oeffne oben 'CrownBot Verbindung', um deinen eigenen API-Key einzutragen oder auf InternCloud / Lokal zu wechseln.");
+      return;
+    }
+    try {
+      const vitalCtx = latestRealVitalSnapshot && latestRealVitalSnapshot.metrics && Object.keys(latestRealVitalSnapshot.metrics).length
+        ? ("\n\nEchte Health-Connect-Werte (" + (latestRealVitalSnapshot.dateIso || "heute") + "): " +
+            Object.values(latestRealVitalSnapshot.metrics).map(m => (m.label || m.key) + ": " + (m.formattedValue || m.value)).join("; "))
+        : "";
+      const out = await callExternalCrownBotApi(cfg, v + vitalCtx);
+      add(out || buildLocalCrownBotReply(v, latestRealVitalSnapshot));
+    } catch (err) {
+      add("Verbindungsfehler bei " + (CROWNBOT_PROVIDERS[cfg.provider]?.name || cfg.provider) + ": " + (err?.message || String(err)) + "\n\nLokale Antwort:\n" + buildLocalCrownBotReply(v, latestRealVitalSnapshot));
+    }
+    return;
+  }
+  // InternCloud (FitnessKind)
+  add(buildLocalCrownBotReply(v, latestRealVitalSnapshot));
+}
+
 function send(textOverride) {
   const v = (textOverride !== undefined ? textOverride : inp.value).trim();
   if (!v) return;
@@ -12234,6 +12837,7 @@ document.getElementById("send").onclick = () => send();
 inp.addEventListener("keydown", e => { if (e.key === "Enter") send(); });
 document.getElementById("clear").onclick = () => { msgs.innerHTML = ""; document.getElementById("msgSelBar").classList.add("hidden"); welcome(); };
 document.querySelectorAll("#botChips .chip").forEach(c => c.onclick = () => send(c.dataset.prompt));
+updateCrownBotHeaderUI();
 
 // ================= AUTO-SESSION CHECK & ANDROID-EDITOR 1:1 LIVE-PREVIEW BRIDGE =================
 const IS_ANDROID_PREVIEW = /(?:^|[?&])androidPreview=1(?:&|$)/.test(location.search || "");
