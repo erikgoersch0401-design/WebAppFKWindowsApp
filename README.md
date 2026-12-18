@@ -1,15 +1,19 @@
 # WebAppFK Windows App (`WebAppFKWindowsApp`)
 
-> **Letzter GitHub-Upload:** Zuletzt am **19. Dezember 2026 um 00:26 Uhr (MEZ)** auf GitHub (`origin/main`) hochgeladen – **Goal erreicht: 1:1-Sync mit WebToolFK — vereinfachte 3-Schritte-Trainingsplan-Erstellung.**
+> **Letzter GitHub-Upload:** Zuletzt am **19. Dezember 2026 um 00:48 Uhr (MEZ)** auf GitHub (`origin/main`) hochgeladen – **Goal erreicht: Eindeutig benannter Direkt-Installer (`HIER-KLICKEN-FitnessKind-Member-App-INSTALLER.exe`) direkt unter GitHub Releases ohne ZIP-Entpacken + automatischer Release-Upload im Windows-Build-Workflow.**
 
 > **Automatisierter Monitoring- & WhatsApp-Reminder (10-Minuten-Intervall):**  
 > Dieses README sowie die READMEs von [`FitnessKindV6`](https://github.com/erikgoersch0401-design/FitnessKindV6), [`WebToolFK`](https://github.com/erikgoersch0401-design/WebToolFK) und [`WebToolFKWindowsApp`](https://github.com/erikgoersch0401-design/WebToolFKWindowsApp) werden alle **10 Minuten** über GitHub ausgelesen, sodass der KI-Bot alle **10 Minuten** eine Status-Erinnerung per **WhatsApp** senden kann.
 
 Eigenständige **native Windows-Desktop-Anwendung (Electron)** für Mitglieder, Kundenservice & Webseite (`webapp.html` & `webseite.html`) als separates Desktop-Programm – unabhängig vom Studiomanager (`WebToolFKWindowsApp`) und funktional 1:1 identisch mit der Browser-WebApp sowie dem aktuellen `FitnessKindV6`-Standard.
 
-## So startest du es
+## Direkt-Download (1 Klick — kein ZIP-Entpacken nötig!)
+- **Direkt-Installer herunterladen:** [**HIER-KLICKEN-FitnessKind-Member-App-INSTALLER.exe**](https://github.com/erikgoersch0401-design/WebAppFKWindowsApp/releases/download/v1.0.0/HIER-KLICKEN-FitnessKind-Member-App-INSTALLER.exe) *(oder über die [Release-Übersicht `v1.0.0`](https://github.com/erikgoersch0401-design/WebAppFKWindowsApp/releases/tag/v1.0.0))*
+- **Einfach starten:** Heruntergeladene `.exe`-Datei per **Doppelklick** starten — fertig! Kein ZIP-Entpacken, kein Suchen in Unterordnern. *(Wichtig: Über „Code → Download ZIP“ kommt nur Quellcode ohne Installer — immer die Release-`.exe` nutzen!)*
+
+## So startest du es (falls aus lokalem Quellordner)
 - **Richtiger Desktop-Ordner:** Öffne auf deinem PC den Ordner **`WebAppFKWindowsApp`**.
-- **Option 1 – Richtig auf Windows installieren (empfohlen):** Doppelklick auf **`Setup-Installieren.cmd`** (oder direkt auf **`dist\FitnessKind-Member-App-Setup-1.0.0.exe`**). Damit startet der Standard-Windows-Setup-Assistent. Nach der Installation findest du das Programm **FitnessKind Member App** dauerhaft auf dem **Desktop** und im **Startmenü → FitnessKind**.
+- **Option 1 – Richtig auf Windows installieren (empfohlen):** Doppelklick auf **`HIER-KLICKEN-FitnessKind-Member-App-INSTALLER.exe`** (aus dem GitHub-Release) oder lokal auf **`Setup-Installieren.cmd`**. Nach der Installation findest du das Programm **FitnessKind Member App** dauerhaft auf dem **Desktop** und im **Startmenü → FitnessKind**.
 - **Option 2 – Direkt ohne Installation starten:** Doppelklick auf **`Start-FitnessKind-App-Windows.cmd`** direkt im Ordner **`WebAppFKWindowsApp`** (startet sofort `dist\win-unpacked\FitnessKind Member App.exe`, falls gebaut, bzw. richtet die lokale Laufzeit einmalig ein und hält bei Fehlern sauber an).
 
 ## Einmalige Installation & Start unter Windows
@@ -46,6 +50,7 @@ npm.cmd run sync-web
 
 ## Update-Log
 
+- [x] **19.12.2026, 00:48 Uhr (MEZ) · Goal erreicht:** Direkt-Installer **`HIER-KLICKEN-FitnessKind-Member-App-INSTALLER.exe`** direkt unter GitHub Release `v1.0.0` (ohne ZIP-Entpacken!) eingerichtet; `.github/workflows/build-windows-setup.yml` auf automatischen Release-Upload bei jedem App-Push auf `main` erweitert und `README.md` ganz oben mit 1-Klick-Direktlink versehen.
 - **19.12.2026, 00:26 Uhr (MEZ) · Goal erreicht:** 1:1-Sync der aktualisierten `renderer/webapp.html` (3-Schritte-Trainingsplan-Erstellung mit 1-Klick-Split-Vorlagen, Auswählen/Anpassen-Tabs & Live-Biomechanik-Prüfung).
 
 - **19.12.2026, 00:12 Uhr (MEZ) · Goal erreicht:** `main.js` um automatischen `live-renderer`-Override (`%APPDATA%\FitnessKind Member App\live-renderer`) erweitert, sodass Together-Coding-Updates sofort live in der Windows-Member-App wirken; 1:1-Sync der aktualisierten `webapp.html` (fixierter Plandetails-Header, Profilbildrahmen, Status & Kundenservice-Profilbild-Fallback).

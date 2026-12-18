@@ -3,8 +3,19 @@ name: Build Windows Setup
 on:
   workflow_dispatch:
   push:
-    tags:
-      - "v*"
+    branches:
+      - "main"
+    paths:
+      - "main.js"
+      - "preload.js"
+      - "splash.html"
+      - "splash-preload.js"
+      - "package.json"
+      - "renderer/**"
+      - "build/**"
+
+permissions:
+  contents: write
 
 jobs:
   build-windows:
@@ -24,8 +35,37 @@ jobs:
       - name: Build NSIS Windows Setup
         run: npm run build:win
 
+      - name: Prepare unmistakable installer filename
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path dist -Filter "*.exe" | Where-Object { $_.Name -notlike "HIER-KLICKEN-*" } | Select-Object -First 1
+          if (-not $exe) { throw "Kein Windows-Setup (.exe) in dist/ gefunden." }
+          Copy-Item -Path $exe.FullName -Destination "dist/HIER-KLICKEN-FitnessKind-Member-App-INSTALLER.exe" -Force
+
+      - name: Publish direct EXE to GitHub Release v1.0.0
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $asset = "dist/HIER-KLICKEN-FitnessKind-Member-App-INSTALLER.exe"
+          $shortSha = $env:GITHUB_SHA.Substring(0, 7)
+          $notes = "Direkt-Download ohne ZIP-Entpacken:`n1. Unten auf **HIER-KLICKEN-FitnessKind-Member-App-INSTALLER.exe** klicken.`n2. Heruntergeladene Datei per Doppelklick starten — fertig!`n`nCommit: $shortSha"
+          $ErrorActionPreference = "Continue"
+          gh release view v1.0.0 2>&1 | Out-Null
+          $exists = ($LASTEXITCODE -eq 0)
+          $ErrorActionPreference = "Stop"
+          if ($exists) {
+            gh release upload v1.0.0 $asset --clobber
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            gh release edit v1.0.0 --target main --title "FitnessKind Member App — Windows Installer (Direkt-Download)" --notes $notes
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } else {
+            gh release create v1.0.0 $asset --target main --title "FitnessKind Member App — Windows Installer (Direkt-Download)" --notes $notes
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
       - name: Upload Windows Setup Artifact
         uses: actions/upload-artifact@v4
         with:
           name: FitnessKind-Member-App-Windows-Setup
-          path: dist/*.exe
+          path: dist/HIER-KLICKEN-FitnessKind-Member-App-INSTALLER.exe
