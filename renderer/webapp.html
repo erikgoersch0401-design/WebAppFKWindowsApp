@@ -3222,51 +3222,64 @@ Handelsregister: AG Koblenz HRB 6791; St-Nr: 22/651/2396/4</div></details>
   </div>
 </section>
 
-<!-- TRAINING -> PLAN ERSTELLEN (1:1 Android CreateTrainingPlanActivity.kt · 5 Schritte) -->
+<!-- TRAINING -> PLAN ERSTELLEN (1:1 Android CreateTrainingPlanActivity.kt · 3 kompakte Schritte) -->
 <section class="pg top2" id="p-create-plan">
   <div class="cp-hotbar">
-    <h2 id="cpStepTitle">Schritt 1 / 5</h2>
+    <h2 id="cpStepTitle">Schritt 1 / 3 · Ort &amp; Muskeln</h2>
     <button type="button" class="cp-cancel-btn" id="btnCpCancel">Abbrechen</button>
   </div>
 
   <div class="cp-body">
-    <!-- SCHRITT 1: TRAININGSORT -->
+    <!-- SCHRITT 1 / 3: TRAININGSORT + SCHNELLAUSWAHL + MUSKELGRUPPEN -->
     <div class="cp-step" id="cpStep1">
-      <h3 class="cp-title">Trainingsort</h3>
-      <p class="cp-sub">Wo möchtest du diesen Plan trainieren?</p>
-      <label class="cp-loc-row" id="cpRowGym" style="margin-top:22px">
-        <input type="checkbox" id="cbCpGym">
-        <span id="cpGymLabel">Gym / Studio</span>
-      </label>
-      <div class="cp-loc-div"></div>
-      <label class="cp-loc-row" id="cpRowOutdoor">
-        <input type="checkbox" id="cbCpOutdoor">
-        <span>Outdoor</span>
-      </label>
-      <label class="cp-loc-row" id="cpRowHome">
-        <input type="checkbox" id="cbCpHome">
-        <span>Home</span>
-      </label>
-    </div>
+      <span class="ep-label" style="margin-top:0">1. Trainingsort</span>
+      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px;margin-bottom:14px">
+        <label class="cp-loc-row" id="cpRowGym" style="margin:0;padding:10px;border:1.5px solid var(--line);border-radius:10px;justify-content:center">
+          <input type="checkbox" id="cbCpGym">
+          <span id="cpGymLabel">Gym</span>
+        </label>
+        <label class="cp-loc-row" id="cpRowOutdoor" style="margin:0;padding:10px;border:1.5px solid var(--line);border-radius:10px;justify-content:center">
+          <input type="checkbox" id="cbCpOutdoor">
+          <span>Outdoor</span>
+        </label>
+        <label class="cp-loc-row" id="cpRowHome" style="margin:0;padding:10px;border:1.5px solid var(--line);border-radius:10px;justify-content:center">
+          <input type="checkbox" id="cbCpHome">
+          <span>Home</span>
+        </label>
+      </div>
 
-    <!-- SCHRITT 2: MUSKELGRUPPEN -->
-    <div class="cp-step hidden" id="cpStep2">
-      <div class="cp-search-bar" style="margin-top:0">
+      <span class="ep-label" style="margin-top:6px">2. Schnellauswahl oder Muskelgruppen</span>
+      <div class="cp-diff-row" id="cpSplitPresets" style="margin:6px 0 10px;flex-wrap:wrap;gap:6px">
+        <button type="button" class="cp-diff-chip" data-cp-preset="Ganzkörper">Ganzkörper</button>
+        <button type="button" class="cp-diff-chip" data-cp-preset="Oberkörper">Oberkörper</button>
+        <button type="button" class="cp-diff-chip" data-cp-preset="Unterkörper">Unterkörper</button>
+        <button type="button" class="cp-diff-chip" data-cp-preset="Push">Push</button>
+        <button type="button" class="cp-diff-chip" data-cp-preset="Pull">Pull</button>
+      </div>
+
+      <div class="cp-search-bar" style="margin-top:4px">
         <svg viewBox="0 0 24 24"><use href="#i-search"/></svg>
         <input id="cpSearchMuscle" type="text" placeholder="Muskeln suchen...">
         <button type="button" class="cp-search-go" id="btnCpSearchMuscle" aria-label="Suchen"><svg viewBox="0 0 24 24"><use href="#i-play"/></svg></button>
       </div>
       <div class="cp-muscle-grid" id="cpMuscleGrid"></div>
-      <p id="cpNoMuscleResults" class="hidden" style="text-align:center;color:var(--mut);margin-top:26px"></p>
+      <p id="cpNoMuscleResults" class="hidden" style="text-align:center;color:var(--mut);margin-top:20px"></p>
     </div>
 
-    <!-- SCHRITT 3 (AUSWAHL): ÜBUNGEN AUSWÄHLEN -->
+    <!-- Kompatibilitäts-Placeholder für cpStep2 -->
+    <div class="cp-step hidden" id="cpStep2"></div>
+
+    <!-- SCHRITT 2 / 3 (AUSWAHL): ÜBUNGEN AUSWÄHLEN -->
     <div class="cp-step hidden" id="cpStep3Select">
       <div class="cp-title-row">
         <h3 class="cp-title">Übungen auswählen</h3>
         <span class="cp-count" id="cpExCountSelect">0 Übungen</span>
       </div>
-      <div class="cp-search-bar">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 10px">
+        <button type="button" class="cp-diff-chip on" id="btnCpTabSelectA" style="width:100%">Auswählen</button>
+        <button type="button" class="cp-diff-chip" id="btnCpTabEditA" style="width:100%">Anpassen (0)</button>
+      </div>
+      <div class="cp-search-bar" style="margin-top:4px">
         <svg viewBox="0 0 24 24"><use href="#i-search"/></svg>
         <input id="cpSearchEx" type="text" placeholder="Übungen suchen...">
         <button type="button" class="cp-search-go" id="btnCpSearchEx" aria-label="Suchen"><svg viewBox="0 0 24 24"><use href="#i-play"/></svg></button>
@@ -3276,29 +3289,33 @@ Handelsregister: AG Koblenz HRB 6791; St-Nr: 22/651/2396/4</div></details>
       <p id="cpNoExResults" class="hidden" style="text-align:center;color:var(--mut);margin-top:24px"></p>
     </div>
 
-    <!-- SCHRITT 3 (STIFT-MODUS): AUSGEWÄHLTE ÜBUNGEN ANPASSEN -->
+    <!-- SCHRITT 2 / 3 (ANPASSEN): AUSGEWÄHLTE ÜBUNGEN ANPASSEN -->
     <div class="cp-step hidden" id="cpStep3Edit">
-      <div class="cp-title-row" style="margin-bottom:14px">
-        <h3 class="cp-title">Ausgewählte Übungen</h3>
+      <div class="cp-title-row" style="margin-bottom:8px">
+        <h3 class="cp-title">Übungen anpassen</h3>
         <span class="cp-count" id="cpExCountEdit">0 Übungen</span>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 12px">
+        <button type="button" class="cp-diff-chip" id="btnCpTabSelectB" style="width:100%">Auswählen</button>
+        <button type="button" class="cp-diff-chip on" id="btnCpTabEditB" style="width:100%">Anpassen (0)</button>
       </div>
       <div class="ep-slider" id="cpStep3Slider"></div>
     </div>
 
-    <!-- SCHRITT 4: DETAILS, TRAININGSTAGE & ZEITEN -->
+    <!-- SCHRITT 3 / 3: DETAILS, LIVE-ZUSAMMENFASSUNG, BIOMECHANIK & SPEICHERN -->
     <div class="cp-step hidden" id="cpStep4">
-      <h3 class="cp-title" style="margin-bottom:18px">Plan benennen</h3>
+      <h3 class="cp-title" style="margin-bottom:14px">Plan benennen &amp; speichern</h3>
       <input class="ep-input" id="cpPlanName" type="text" maxlength="50" placeholder="Name des Plans">
       <div class="cp-hint hidden" id="cpNameSuggHint">Vom System vorgeschlagen</div>
 
-      <span class="ep-label" style="margin-top:22px">Schwierigkeit / Kategorie</span>
+      <span class="ep-label" style="margin-top:18px">Schwierigkeit / Kategorie</span>
       <div class="cp-diff-row" id="cpDiffChips">
         <button type="button" class="cp-diff-chip on" data-cp-diff="Anfänger">Anfänger</button>
         <button type="button" class="cp-diff-chip" data-cp-diff="Fortgeschritten">Fortgeschritten</button>
         <button type="button" class="cp-diff-chip" data-cp-diff="Profi">Profi</button>
       </div>
 
-      <span class="ep-label" style="margin-top:22px">Trainingstage</span>
+      <span class="ep-label" style="margin-top:18px">Trainingstage</span>
       <div class="cp-weekdays" id="cpWeekdays">
         <button type="button" class="cp-day-sq" data-cp-day="0">Mo</button>
         <button type="button" class="cp-day-sq" data-cp-day="1">Di</button>
@@ -3309,39 +3326,36 @@ Handelsregister: AG Koblenz HRB 6791; St-Nr: 22/651/2396/4</div></details>
         <button type="button" class="cp-day-sq" data-cp-day="6">So</button>
       </div>
 
-      <span class="ep-label" style="margin-top:22px">Warm-up (Minuten)</span>
+      <span class="ep-label" style="margin-top:18px">Warm-up (Minuten)</span>
       <div class="cp-counter-bar">
         <button type="button" id="btnCpWarmMinus" aria-label="Warm-up minus"><svg viewBox="0 0 24 24"><use href="#i-minus"/></svg></button>
         <span id="cpWarmVal">5</span>
         <button type="button" class="plus" id="btnCpWarmPlus" aria-label="Warm-up plus"><svg viewBox="0 0 24 24"><use href="#i-add"/></svg></button>
       </div>
 
-      <span class="ep-label" style="margin-top:20px">Cool-down (Minuten)</span>
+      <span class="ep-label" style="margin-top:14px">Cool-down (Minuten)</span>
       <div class="cp-counter-bar">
         <button type="button" id="btnCpCoolMinus" aria-label="Cool-down minus"><svg viewBox="0 0 24 24"><use href="#i-minus"/></svg></button>
         <span id="cpCoolVal">5</span>
         <button type="button" class="plus" id="btnCpCoolPlus" aria-label="Cool-down plus"><svg viewBox="0 0 24 24"><use href="#i-add"/></svg></button>
       </div>
 
-      <span class="ep-label" style="margin-top:20px">Satzpause, Grundübungen (Sekunden)</span>
+      <span class="ep-label" style="margin-top:14px">Satzpause, Grundübungen (Sekunden)</span>
       <div class="cp-counter-bar">
         <button type="button" id="btnCpRestBasicMinus" aria-label="Pause Grundübungen minus"><svg viewBox="0 0 24 24"><use href="#i-minus"/></svg></button>
         <span id="cpRestBasicVal">120</span>
         <button type="button" class="plus" id="btnCpRestBasicPlus" aria-label="Pause Grundübungen plus"><svg viewBox="0 0 24 24"><use href="#i-add"/></svg></button>
       </div>
 
-      <span class="ep-label" style="margin-top:20px">Satzpausen, isolierte Übungen (Sekunden)</span>
+      <span class="ep-label" style="margin-top:14px">Satzpausen, isolierte Übungen (Sekunden)</span>
       <div class="cp-counter-bar">
         <button type="button" id="btnCpRestIsoMinus" aria-label="Pause isolierte Übungen minus"><svg viewBox="0 0 24 24"><use href="#i-minus"/></svg></button>
         <span id="cpRestIsoVal">60</span>
         <button type="button" class="plus" id="btnCpRestIsoPlus" aria-label="Pause isolierte Übungen plus"><svg viewBox="0 0 24 24"><use href="#i-add"/></svg></button>
       </div>
-    </div>
 
-    <!-- SCHRITT 5: ZUSAMMENFASSUNG -->
-    <div class="cp-step hidden" id="cpStep5">
-      <h3 class="cp-title">Zusammenfassung</h3>
-      <div class="cp-sum-card">
+      <span class="ep-label" style="margin-top:20px">Übersicht &amp; Plan-Prüfung</span>
+      <div class="cp-sum-card" style="margin-top:8px">
         <h3 id="cpSumName">Plan Name</h3>
         <div id="cpSumMuscles">Muskelgruppen: —</div>
         <div id="cpSumLocation">Ort: —</div>
@@ -3353,12 +3367,15 @@ Handelsregister: AG Koblenz HRB 6791; St-Nr: 22/651/2396/4</div></details>
 
       <div class="cp-sum-ex-list" id="cpSumExercises"></div>
 
-      <button type="button" class="btn-primary" id="btnCpSubmit" style="margin-top:24px">Plan erstellen</button>
       <label class="chk-row" style="margin-top:12px;align-items:center">
         <input type="checkbox" id="cbCpPublish" checked>
         <span>Plan veröffentlichen (für andere sichtbar)</span>
       </label>
+      <button type="button" class="btn-primary" id="btnCpSubmit" style="margin-top:14px">Plan erstellen</button>
     </div>
+
+    <!-- Kompatibilitäts-Placeholder für cpStep5 -->
+    <div class="cp-step hidden" id="cpStep5"></div>
   </div>
 
   <div class="cp-bottom">
@@ -9513,9 +9530,15 @@ function cpRenderMuscles() {
 
 function cpUpdateExerciseCounters() {
   if (!cpState) return;
-  const txt = cpState.selectedExercises.length + " Übungen";
+  const n = cpState.selectedExercises.length;
+  const txt = n + " Übungen";
   document.getElementById("cpExCountSelect").textContent = txt;
   document.getElementById("cpExCountEdit").textContent = txt;
+  const editLabel = "Anpassen (" + n + ")";
+  const a = document.getElementById("btnCpTabEditA");
+  const b = document.getElementById("btnCpTabEditB");
+  if (a) a.textContent = editLabel;
+  if (b) b.textContent = editLabel;
 }
 
 function cpEnsureExerciseStat(name, category) {
@@ -9878,31 +9901,44 @@ function cpRenderStep5Summary() {
 function cpUpdateStepUI() {
   if (!cpState) return;
   const step = cpState.step;
-  document.getElementById("cpStepTitle").textContent = "Schritt " + step + " / 5";
+  const stepLabels = {
+    1: "Schritt 1 / 3 · Ort & Muskeln",
+    2: "Schritt 2 / 3 · Übungen",
+    3: "Schritt 3 / 3 · Details & Speichern"
+  };
+  document.getElementById("cpStepTitle").textContent = stepLabels[step] || ("Schritt " + step + " / 3");
 
   document.getElementById("cpStep1").classList.toggle("hidden", step !== 1);
-  document.getElementById("cpStep2").classList.toggle("hidden", step !== 2);
-  document.getElementById("cpStep3Select").classList.toggle("hidden", !(step === 3 && !cpState.step3EditMode));
-  document.getElementById("cpStep3Edit").classList.toggle("hidden", !(step === 3 && cpState.step3EditMode));
-  document.getElementById("cpStep4").classList.toggle("hidden", step !== 4);
-  document.getElementById("cpStep5").classList.toggle("hidden", step !== 5);
+  document.getElementById("cpStep2").classList.add("hidden");
+  document.getElementById("cpStep3Select").classList.toggle("hidden", !(step === 2 && !cpState.step3EditMode));
+  document.getElementById("cpStep3Edit").classList.toggle("hidden", !(step === 2 && cpState.step3EditMode));
+  document.getElementById("cpStep4").classList.toggle("hidden", step !== 3);
+  document.getElementById("cpStep5").classList.add("hidden");
 
   document.getElementById("btnCpPrev").classList.toggle("invis", step <= 1);
-  document.getElementById("btnCpNext").classList.toggle("invis", step >= 5);
+  document.getElementById("btnCpNext").classList.toggle("invis", step >= 3);
 
   const extras = document.getElementById("cpStep3Extras");
-  extras.classList.toggle("hidden", step !== 3);
+  extras.classList.toggle("hidden", step !== 2);
   document.getElementById("btnCpStep3List").classList.toggle("on", !cpState.step3EditMode);
   document.getElementById("btnCpStep3Edit").classList.toggle("on", cpState.step3EditMode);
+
+  const editBtnLabel = "Anpassen (" + (cpState.selectedExercises ? cpState.selectedExercises.length : 0) + ")";
+  const tabEA = document.getElementById("btnCpTabEditA");
+  const tabEB = document.getElementById("btnCpTabEditB");
+  if (tabEA) tabEA.textContent = editBtnLabel;
+  if (tabEB) tabEB.textContent = editBtnLabel;
 
   const body = document.querySelector("#p-create-plan .cp-body");
   if (body) body.scrollTop = 0;
 
-  if (step === 2) cpRenderMuscles();
-  if (step === 3 && !cpState.step3EditMode) cpRenderExerciseSelection();
-  if (step === 3 && cpState.step3EditMode) cpRenderStep3EditSlider();
-  if (step === 4) cpSuggestPlanName();
-  if (step === 5) cpRenderStep5Summary();
+  if (step === 1) cpRenderMuscles();
+  if (step === 2 && !cpState.step3EditMode) cpRenderExerciseSelection();
+  if (step === 2 && cpState.step3EditMode) cpRenderStep3EditSlider();
+  if (step === 3) {
+    cpSuggestPlanName();
+    cpRenderStep5Summary();
+  }
 }
 
 function openCreateOrEditPlan(planToEdit) {
@@ -9912,7 +9948,7 @@ function openCreateOrEditPlan(planToEdit) {
   }
   cpState = {
     step: 1,
-    location: "",
+    location: "Gym",
     muscles: [],
     selectedExercises: [],
     statsMap: {},
@@ -9925,8 +9961,8 @@ function openCreateOrEditPlan(planToEdit) {
     restIso: 60
   };
   const studio = (currentUser && currentUser.favStudio) ? currentUser.favStudio : "";
-  document.getElementById("cpGymLabel").textContent = studio ? ("Gym (" + studio + ")") : "Gym / Studio";
-  cpSelectLocation("");
+  document.getElementById("cpGymLabel").textContent = studio ? ("Gym (" + studio + ")") : "Gym";
+  cpSelectLocation("Gym");
   document.getElementById("cpSearchMuscle").value = "";
   document.getElementById("cpSearchEx").value = "";
   document.getElementById("cpPlanName").value = "";
@@ -9942,10 +9978,28 @@ function openCreateOrEditPlan(planToEdit) {
   openPage("p-create-plan", true);
 }
 
-// Step 1-5 Bindings
+// Step 1-3 Bindings (1:1 Android 3-Schritte-Ablauf)
 document.getElementById("cbCpGym").onchange = () => cpSelectLocation("Gym");
 document.getElementById("cbCpOutdoor").onchange = () => cpSelectLocation("Outdoor");
 document.getElementById("cbCpHome").onchange = () => cpSelectLocation("Home");
+
+const CP_SPLIT_PRESETS = {
+  "Ganzkörper": ["Brust", "Rücken", "Beine", "Schultern", "Arme", "Bauch"],
+  "Oberkörper": ["Brust", "Rücken", "Schultern", "Arme"],
+  "Unterkörper": ["Beine", "Bauch"],
+  "Push": ["Brust", "Schultern", "Arme"],
+  "Pull": ["Rücken", "Arme", "Bauch"]
+};
+document.querySelectorAll("#cpSplitPresets [data-cp-preset]").forEach(btn => {
+  btn.onclick = () => {
+    if (!cpState) return;
+    const key = btn.dataset.cpPreset || "";
+    cpState.muscles = (CP_SPLIT_PRESETS[key] || []).slice();
+    document.querySelectorAll("#cpSplitPresets [data-cp-preset]").forEach(x => x.classList.toggle("on", x === btn));
+    cpRenderMuscles();
+    showToast("Auswahl: " + cpState.muscles.join(", "));
+  };
+});
 
 document.getElementById("cpSearchMuscle").oninput = cpRenderMuscles;
 document.getElementById("btnCpSearchMuscle").onclick = cpRenderMuscles;
@@ -9953,12 +10007,16 @@ document.getElementById("btnCpSearchMuscle").onclick = cpRenderMuscles;
 document.getElementById("cpSearchEx").oninput = () => cpRenderExerciseSelection();
 document.getElementById("btnCpSearchEx").onclick = () => cpRenderExerciseSelection();
 
-document.getElementById("cpPlanName").oninput = () => document.getElementById("cpNameSuggHint").classList.add("hidden");
+document.getElementById("cpPlanName").oninput = () => {
+  document.getElementById("cpNameSuggHint").classList.add("hidden");
+  if (cpState && cpState.step === 3) cpRenderStep5Summary();
+};
 document.querySelectorAll("#cpDiffChips .cp-diff-chip").forEach(b => {
   b.onclick = () => {
     if (!cpState) return;
     cpState.difficulty = b.dataset.cpDiff || "Anfänger";
     document.querySelectorAll("#cpDiffChips .cp-diff-chip").forEach(x => x.classList.toggle("on", x === b));
+    if (cpState.step === 3) cpRenderStep5Summary();
   };
 });
 document.querySelectorAll("#cpWeekdays .cp-day-sq").forEach(b => {
@@ -9967,13 +10025,14 @@ document.querySelectorAll("#cpWeekdays .cp-day-sq").forEach(b => {
     const d = parseInt(b.dataset.cpDay, 10);
     if (cpState.weekdays.has(d)) cpState.weekdays.delete(d); else cpState.weekdays.add(d);
     b.classList.toggle("on", cpState.weekdays.has(d));
+    if (cpState.step === 3) cpRenderStep5Summary();
   };
 });
 
-document.getElementById("btnCpWarmPlus").onclick = () => { if (!cpState) return; cpState.warm += 1; document.getElementById("cpWarmVal").textContent = String(cpState.warm); };
-document.getElementById("btnCpWarmMinus").onclick = () => { if (!cpState || cpState.warm < 1) return; cpState.warm -= 1; document.getElementById("cpWarmVal").textContent = String(cpState.warm); };
-document.getElementById("btnCpCoolPlus").onclick = () => { if (!cpState) return; cpState.cool += 1; document.getElementById("cpCoolVal").textContent = String(cpState.cool); };
-document.getElementById("btnCpCoolMinus").onclick = () => { if (!cpState || cpState.cool < 1) return; cpState.cool -= 1; document.getElementById("cpCoolVal").textContent = String(cpState.cool); };
+document.getElementById("btnCpWarmPlus").onclick = () => { if (!cpState) return; cpState.warm += 1; document.getElementById("cpWarmVal").textContent = String(cpState.warm); if (cpState.step === 3) cpRenderStep5Summary(); };
+document.getElementById("btnCpWarmMinus").onclick = () => { if (!cpState || cpState.warm < 1) return; cpState.warm -= 1; document.getElementById("cpWarmVal").textContent = String(cpState.warm); if (cpState.step === 3) cpRenderStep5Summary(); };
+document.getElementById("btnCpCoolPlus").onclick = () => { if (!cpState) return; cpState.cool += 1; document.getElementById("cpCoolVal").textContent = String(cpState.cool); if (cpState.step === 3) cpRenderStep5Summary(); };
+document.getElementById("btnCpCoolMinus").onclick = () => { if (!cpState || cpState.cool < 1) return; cpState.cool -= 1; document.getElementById("cpCoolVal").textContent = String(cpState.cool); if (cpState.step === 3) cpRenderStep5Summary(); };
 document.getElementById("btnCpRestBasicPlus").onclick = () => { if (!cpState) return; cpState.restBasic += 10; document.getElementById("cpRestBasicVal").textContent = String(cpState.restBasic); };
 document.getElementById("btnCpRestBasicMinus").onclick = () => { if (!cpState || cpState.restBasic < 10) return; cpState.restBasic -= 10; document.getElementById("cpRestBasicVal").textContent = String(cpState.restBasic); };
 document.getElementById("btnCpRestIsoPlus").onclick = () => { if (!cpState) return; cpState.restIso += 10; document.getElementById("cpRestIsoVal").textContent = String(cpState.restIso); };
@@ -9985,20 +10044,18 @@ document.getElementById("btnCpPrev").onclick = () => {
   cpUpdateStepUI();
 };
 document.getElementById("btnCpNext").onclick = () => {
-  if (!cpState || cpState.step >= 5) return;
+  if (!cpState || cpState.step >= 3) return;
   cpState.step++;
   cpUpdateStepUI();
 };
-document.getElementById("btnCpStep3List").onclick = () => {
-  if (!cpState) return;
-  cpState.step3EditMode = false;
-  cpUpdateStepUI();
-};
-document.getElementById("btnCpStep3Edit").onclick = () => {
-  if (!cpState) return;
-  cpState.step3EditMode = true;
-  cpUpdateStepUI();
-};
+const setCpModeSelect = () => { if (!cpState) return; cpState.step3EditMode = false; cpUpdateStepUI(); };
+const setCpModeEdit = () => { if (!cpState) return; cpState.step3EditMode = true; cpUpdateStepUI(); };
+document.getElementById("btnCpStep3List").onclick = setCpModeSelect;
+document.getElementById("btnCpStep3Edit").onclick = setCpModeEdit;
+if (document.getElementById("btnCpTabSelectA")) document.getElementById("btnCpTabSelectA").onclick = setCpModeSelect;
+if (document.getElementById("btnCpTabEditA")) document.getElementById("btnCpTabEditA").onclick = setCpModeEdit;
+if (document.getElementById("btnCpTabSelectB")) document.getElementById("btnCpTabSelectB").onclick = setCpModeSelect;
+if (document.getElementById("btnCpTabEditB")) document.getElementById("btnCpTabEditB").onclick = setCpModeEdit;
 document.getElementById("btnCpCancel").onclick = () => {
   const hasProgress = cpState && (cpState.location || cpState.muscles.length || cpState.selectedExercises.length || document.getElementById("cpPlanName").value.trim());
   if (!hasProgress || confirm("Möchtest du die Erstellung wirklich abbrechen? Alle Fortschritte gehen verloren.")) {

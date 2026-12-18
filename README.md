@@ -1,6 +1,6 @@
 # WebAppFK Windows App (`WebAppFKWindowsApp`)
 
-> **Letzter GitHub-Upload:** Zuletzt am **19. Dezember 2026 um 00:12 Uhr (MEZ)** auf GitHub (`origin/main`) hochgeladen – **Goal erreicht: Live-Renderer-Override (%APPDATA%\FitnessKind Member App\live-renderer) für sofortige Together-Coding-Updates + 1:1-Sync Plandetails-Header, Profilbildrahmen, Status & Kundenservice-Fallback.**
+> **Letzter GitHub-Upload:** Zuletzt am **19. Dezember 2026 um 00:26 Uhr (MEZ)** auf GitHub (`origin/main`) hochgeladen – **Goal erreicht: 1:1-Sync mit WebToolFK — vereinfachte 3-Schritte-Trainingsplan-Erstellung.**
 
 > **Automatisierter Monitoring- & WhatsApp-Reminder (10-Minuten-Intervall):**  
 > Dieses README sowie die READMEs von [`FitnessKindV6`](https://github.com/erikgoersch0401-design/FitnessKindV6), [`WebToolFK`](https://github.com/erikgoersch0401-design/WebToolFK) und [`WebToolFKWindowsApp`](https://github.com/erikgoersch0401-design/WebToolFKWindowsApp) werden alle **10 Minuten** über GitHub ausgelesen, sodass der KI-Bot alle **10 Minuten** eine Status-Erinnerung per **WhatsApp** senden kann.
@@ -45,6 +45,8 @@ npm.cmd run sync-web
 - [x] 2026-12-17 09:58 **App auf dem Desktop als FitnessKind Member App benannt:** Windows-Anwendung, Verknüpfungen, Installer und `%APPDATA%`-Migration (`migrateLegacyUserDataDir()` aus `%APPDATA%\FitnessKind App`) passend auf **FitnessKind Member App** umgestellt.
 
 ## Update-Log
+
+- **19.12.2026, 00:26 Uhr (MEZ) · Goal erreicht:** 1:1-Sync der aktualisierten `renderer/webapp.html` (3-Schritte-Trainingsplan-Erstellung mit 1-Klick-Split-Vorlagen, Auswählen/Anpassen-Tabs & Live-Biomechanik-Prüfung).
 
 - **19.12.2026, 00:12 Uhr (MEZ) · Goal erreicht:** `main.js` um automatischen `live-renderer`-Override (`%APPDATA%\FitnessKind Member App\live-renderer`) erweitert, sodass Together-Coding-Updates sofort live in der Windows-Member-App wirken; 1:1-Sync der aktualisierten `webapp.html` (fixierter Plandetails-Header, Profilbildrahmen, Status & Kundenservice-Profilbild-Fallback).
 
