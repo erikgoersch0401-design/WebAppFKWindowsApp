@@ -173,15 +173,54 @@ html.light .tile.dis,html.light .tile:disabled{border-color:#e2e2e8;color:#999}
 .home-greeting-row{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:2px}
 .home-greeting-row h1{margin:0;font-size:clamp(19px,2.6vmin,24px);font-weight:700;line-height:1.25}
 .avatar{width:clamp(132px,21dvh,196px);height:clamp(132px,21dvh,196px);border-radius:50%;background:var(--card);border:2px solid var(--line);margin:clamp(14px,2.2dvh,24px) auto 0;display:grid;place-items:center;position:relative;cursor:pointer;overflow:visible}
-.avatar-inner{width:100%;height:100%;border-radius:50%;overflow:hidden;display:grid;place-items:center}
+.avatar-inner{width:100%;height:100%;border-radius:50%;overflow:hidden;display:grid;place-items:center;perspective:900px}
 .avatar-inner svg{width:62%;height:62%;fill:#8a8a8a}
 .avatar-inner img{width:100%;height:100%;object-fit:cover;border-radius:50%}
-.cam,.avatar-bell{position:absolute;top:-6%;width:clamp(40px,5.2vmin,50px);height:clamp(40px,5.2vmin,50px);border-radius:50%;background:#6e6e76;border:2px solid var(--bg);display:grid;place-items:center;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.4);transition:transform .12s,background .15s}
-.cam{right:-10%;background:#888}
-.avatar-bell{left:-10%}
-.cam:hover,.avatar-bell:hover{background:var(--red);transform:scale(1.06)}
-.cam svg,.avatar-bell svg{width:54%;height:54%;fill:#fff}
-.cam.dim{opacity:.45}
+.home-flip-card{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .78s cubic-bezier(.22,1,.36,1);will-change:transform}
+.home-flip-card.is-bitme{transform:rotateY(-180deg)}
+.home-flip-face{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;display:grid;place-items:center;background:var(--card)}
+.home-flip-face.is-back{transform:rotateY(180deg);background:radial-gradient(circle at 50% 34%,#2a2d3a 0%,#14161e 100%)}
+.home-flip-face img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
+.home-flip-face.is-back img{object-fit:contain;padding:4%}
+.home-flip-initials{font-size:clamp(34px,5.6vmin,54px);font-weight:800;color:#fff;letter-spacing:.03em;user-select:none}
+@media (prefers-reduced-motion: reduce){
+  .home-flip-card{transition:none;transform:none !important}
+  .home-flip-face{transition:opacity .35s ease;backface-visibility:visible;-webkit-backface-visibility:visible}
+  .home-flip-face.is-front{opacity:1}
+  .home-flip-face.is-back{transform:none;opacity:0;pointer-events:none}
+  .home-flip-card.is-bitme .home-flip-face.is-front{opacity:0;pointer-events:none}
+  .home-flip-card.is-bitme .home-flip-face.is-back{opacity:1;pointer-events:auto}
+}
+.home-profile-sync-err{margin:10px auto 0;max-width:420px;padding:9px 12px;border-radius:12px;background:rgba(220,38,38,.14);border:1px solid rgba(220,38,38,.45);color:#fecaca;font-size:12.5px;display:none;align-items:center;justify-content:space-between;gap:10px;text-align:left}
+.home-profile-sync-err.on{display:flex}
+.home-profile-sync-err button{flex:none;padding:5px 10px;border-radius:8px;border:1px solid rgba(254,202,202,.45);background:rgba(220,38,38,.35);color:#fff;font-size:12px;font-weight:700;cursor:pointer}
+#s-home-profile.sheet{width:min(920px,94vw) !important;max-width:min(920px,94vw) !important;height:min(88vh,940px) !important;max-height:min(88vh,940px) !important;display:flex;flex-direction:column}
+#s-home-profile .sheet-body{flex:1;min-height:0;overflow-y:auto;padding-bottom:20px}
+.hp-stage-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px;margin:6px 0 14px}
+.hp-stage-card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+.hp-stage-ring{width:clamp(148px,22vmin,196px);height:clamp(148px,22vmin,196px);border-radius:50%;overflow:hidden;border:2px solid var(--line);background:radial-gradient(circle at 50% 34%,#262936 0%,#12141c 100%);display:grid;place-items:center}
+.hp-stage-ring img{width:100%;height:100%;object-fit:cover;display:block}
+.hp-stage-ring.is-bitme img{object-fit:contain;padding:4%}
+.hp-stage-ring svg{width:56%;height:56%;fill:#8a8a8a}
+.hp-stage-label{font-size:13px;font-weight:800;letter-spacing:.02em;color:var(--txt)}
+.hp-stage-sub{font-size:12px;color:var(--mut);line-height:1.35}
+.hp-mode-list{display:grid;gap:10px;margin:12px 0 14px}
+.hp-mode-opt{display:flex;align-items:flex-start;gap:12px;padding:13px 14px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);cursor:pointer;text-align:left;transition:border-color .15s,background .15s}
+.hp-mode-opt:hover{border-color:rgba(229,9,20,.65)}
+.hp-mode-opt.is-selected{border-color:var(--red);background:rgba(229,9,20,.10)}
+.hp-mode-radio{width:18px;height:18px;margin-top:2px;flex:none;border-radius:50%;border:2px solid var(--mut);display:grid;place-items:center}
+.hp-mode-opt.is-selected .hp-mode-radio{border-color:var(--red)}
+.hp-mode-opt.is-selected .hp-mode-radio::after{content:"";width:9px;height:9px;border-radius:50%;background:var(--red)}
+.hp-mode-title{font-size:14.5px;font-weight:800;color:var(--txt);margin:0 0 2px}
+.hp-mode-desc{font-size:12.5px;color:var(--mut);margin:0;line-height:1.4}
+.hp-status-bar{padding:10px 12px;border-radius:12px;font-size:12.5px;line-height:1.4;margin-bottom:12px;border:1px solid var(--line);background:var(--card);color:var(--mut);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.hp-status-bar.is-ok{border-color:rgba(34,197,94,.45);background:rgba(34,197,94,.10);color:#bbf7d0}
+.hp-status-bar.is-warn{border-color:rgba(245,158,11,.5);background:rgba(245,158,11,.12);color:#fde68a}
+.hp-status-bar.is-err{border-color:rgba(239,68,68,.55);background:rgba(239,68,68,.14);color:#fecaca}
+.hp-actions-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-top:6px}
+.avatar-bell{position:absolute;top:-6%;left:-10%;width:clamp(40px,5.2vmin,50px);height:clamp(40px,5.2vmin,50px);border-radius:50%;background:#6e6e76;border:2px solid var(--bg);display:grid;place-items:center;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.4);transition:transform .12s,background .15s}
+.avatar-bell:hover{background:var(--red);transform:scale(1.06)}
+.avatar-bell svg{width:54%;height:54%;fill:#fff}
 .bell-dot{position:absolute;top:5px;right:6px;width:10px;height:10px;border-radius:50%;background:var(--red);border:1.5px solid var(--bg)}
 .bell-dot.hidden{display:none}
 .hero{display:flex;justify-content:space-between;align-items:stretch;gap:14px;width:100%;max-width:none;margin:clamp(12px,2dvh,20px) 0 0;padding-bottom:clamp(10px,1.6dvh,16px);border-bottom:1px solid var(--line)}
@@ -2326,13 +2365,15 @@ html.light .exp-comm-role-badge.is-fr{color:#1d4ed8}
             <h1 id="homeGreeting">Guten Tag, Sportler</h1>
             <span class="verified-badge hidden" id="homeVerifiedBadge" title="Verifiziert">✓</span>
           </div>
-          <span class="badge" id="homeBadge">INTERESSENT</span>
-          <div class="avatar" id="homeAvatar" title="Freunde & Suche öffnen">
+          <div class="avatar" id="homeAvatar" title="Profilbild &amp; BitMe vergrößern und Anzeige einstellen" role="button" tabindex="0" aria-label="Profilbild und BitMe öffnen">
             <div class="avatar-inner" id="homeAvatarInner">
               <svg viewBox="0 0 24 24"><use href="#i-user"/></svg>
             </div>
             <button class="avatar-bell" id="btnNotifications" aria-label="Benachrichtigungen" title="Benachrichtigungen"><svg viewBox="0 0 24 24"><use href="#i-bell"/></svg><span class="bell-dot" id="bellDot"></span></button>
-            <button class="cam" id="btnBitMe" aria-label="BitME 3D Avatar öffnen" title="BitME 3D Avatar"><svg viewBox="0 0 24 24"><use href="#i-3d"/></svg></button>
+          </div>
+          <div id="homeProfileSyncErr" class="home-profile-sync-err" role="alert">
+            <span id="homeProfileSyncErrText"></span>
+            <button type="button" id="btnRetryHomeProfileSync">Erneut versuchen</button>
           </div>
           <div class="hero">
             <div class="box" id="memberInfoBox">
@@ -2657,6 +2698,67 @@ html.light .exp-comm-role-badge.is-fr{color:#1d4ed8}
     <button class="li" id="btnOpenSteckbriefFromPers">Steckbrief bearbeiten</button>
     <button class="li" style="border:0" id="btnOpenBitMeFromPers">BitME Avatar erstellen</button>
     <button class="out fin" style="margin-top:18px" data-close>Fertig</button>
+  </div>
+</div>
+
+<!-- Homescreen Profilbild & BitMe Popup (feste einheitliche Größe, scrollbar) -->
+<div class="sheet" id="s-home-profile" aria-label="Profilbild und BitMe" role="dialog" aria-modal="true">
+  <div class="ph">
+    <h2 id="hpPopupHeading" style="flex:1;text-align:center;padding-left:36px">Profilbild &amp; BitMe</h2>
+    <button class="x" data-close aria-label="Schließen"><svg viewBox="0 0 24 24"><use href="#i-x"/></svg></button>
+  </div>
+  <div class="sheet-body">
+    <div class="hp-stage-grid">
+      <div class="hp-stage-card">
+        <div class="hp-stage-ring" id="hpPhotoPreview"><svg viewBox="0 0 24 24"><use href="#i-user"/></svg></div>
+        <div class="hp-stage-label">Mein Foto</div>
+        <div class="hp-stage-sub" id="hpPhotoSub">Dein aktuelles Profilbild aus der Cloud</div>
+      </div>
+      <div class="hp-stage-card">
+        <div class="hp-stage-ring is-bitme" id="hpBitMePreview"><svg viewBox="0 0 24 24"><use href="#i-user"/></svg></div>
+        <div class="hp-stage-label">Mein BitMe</div>
+        <div class="hp-stage-sub" id="hpBitMeSub">Noch kein BitMe erstellt</div>
+      </div>
+    </div>
+
+    <div id="hpDisplayName" style="text-align:center;font-size:19px;font-weight:800;margin:2px 0 10px;color:var(--txt)"></div>
+
+    <div id="hpFallbackNotice" class="hp-status-bar is-warn" style="display:none" role="status"></div>
+
+    <div style="font-size:13.5px;font-weight:800;color:var(--txt);margin:4px 0 6px">Anzeige auf dem Homescreen</div>
+    <div class="hp-mode-list" id="hpModeList" role="radiogroup" aria-label="Anzeige auf dem Homescreen">
+      <button type="button" class="hp-mode-opt" data-hp-mode="photo" role="radio" aria-checked="false">
+        <span class="hp-mode-radio" aria-hidden="true"></span>
+        <span>
+          <span class="hp-mode-title" style="display:block">Mein Foto</span>
+          <span class="hp-mode-desc">Auf dem Homescreen ist immer dein Foto zu sehen.</span>
+        </span>
+      </button>
+      <button type="button" class="hp-mode-opt" data-hp-mode="bitme" role="radio" aria-checked="false">
+        <span class="hp-mode-radio" aria-hidden="true"></span>
+        <span>
+          <span class="hp-mode-title" style="display:block">Mein BitMe</span>
+          <span class="hp-mode-desc">Auf dem Homescreen ist immer dein BitMe zu sehen.</span>
+        </span>
+      </button>
+      <button type="button" class="hp-mode-opt" data-hp-mode="flip" role="radio" aria-checked="false">
+        <span class="hp-mode-radio" aria-hidden="true"></span>
+        <span>
+          <span class="hp-mode-title" style="display:block">Abwechselnd</span>
+          <span class="hp-mode-desc">Dein Foto dreht sich ab und zu zu deinem BitMe und wieder zurück.</span>
+        </span>
+      </button>
+    </div>
+
+    <div id="hpSaveStatus" class="hp-status-bar" role="status">
+      <span id="hpSaveStatusText">Quelle: Cloud (users)</span>
+      <button type="button" id="hpRetrySaveBtn" class="out" style="display:none;padding:5px 10px;font-size:12px;width:auto">Erneut versuchen</button>
+    </div>
+
+    <div class="hp-actions-row">
+      <button type="button" class="btn-red" id="hpBtnBitMeAction">BitMe bearbeiten</button>
+      <button type="button" class="out" id="hpBtnPhotoAction">Foto ändern</button>
+    </div>
   </div>
 </div>
 
@@ -4164,12 +4266,12 @@ Hier findest du Informationen zu deinem Studio – also genau dem Standort, an d
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-storage-compat.js"></script>
 <script src="cloud-config.local.js"></script>
-<script src="cloud-sync.js?v=20261219j"></script>
-<script src="bitme-engine.js?v=20261219j"></script>
+<script src="cloud-sync.js?v=20261219k"></script>
+<script src="bitme-engine.js?v=20261219k"></script>
 <script src="unified-bot.js?v=20261217x"></script>
 <script src="emoji-catalog.js?v=20261216a"></script>
 <script src="webapp-experience.js?v=20261217u"></script>
-<script src="webapp-studios-map.js?v=20261219j"></script>
+<script src="webapp-studios-map.js?v=20261219k"></script>
 
 <script>
 // ================= STAMMDATEN (Live aus Firestore "studios" — keine hart einprogrammierten Alt-Studios) =================
@@ -4475,9 +4577,10 @@ function startCloudSubscriptions(user) {
 
   if (!isRealUser) return;
 
-  // 4. Live Eigenes Nutzerprofil (ownTrainingPlans, savedTrainingPlans, accountStatus, bio, etc. + sofortige Lösch-Erkennung)
+  // 4. Live Eigenes Nutzerprofil (ownTrainingPlans, savedTrainingPlans, accountStatus, bio, Profilbild, BitMe, Anzeige-Modus + sofortige Lösch-Erkennung)
   window.FKCloud.subscribeCurrentUser(user, freshUser => {
     if (!currentUser || currentUser.uid !== freshUser.uid) return;
+    if (typeof setHomeProfileSyncError === "function") setHomeProfileSyncError("");
     if (freshUser.isBlocked) {
       handleForcedAccountRemoval("blocked");
       return;
@@ -4486,6 +4589,12 @@ function startCloudSubscriptions(user) {
     const prevName = currentUser.view_username;
     const prevTier = currentUser.membershipTier;
     const prevVerified = currentUser.isVerified;
+    const prevPic = currentUser.profilePicUrl;
+    const prevPicTs = Number(currentUser.photoUpdatedAt || 0);
+    const prevBitMe = currentUser.bitMeImageUrl;
+    const prevBitMeTs = Number(currentUser.bitMeUpdatedAt || 0);
+    const prevMode = currentUser.profileDisplayMode;
+    const prevModeTs = Number(currentUser.profileDisplayModeUpdatedAt || 0);
     Object.assign(currentUser, freshUser);
     upsertSavedUser(currentUser);
     // Live-Statusänderungen (z. B. Korrektur durch WebTool-Admin) sofort in der UI spiegeln
@@ -4496,6 +4605,18 @@ function startCloudSubscriptions(user) {
       prevVerified !== currentUser.isVerified
     ) {
       applyRolePermissions(currentUser);
+    } else if (
+      prevPic !== currentUser.profilePicUrl ||
+      prevPicTs !== Number(currentUser.photoUpdatedAt || 0) ||
+      prevBitMe !== currentUser.bitMeImageUrl ||
+      prevBitMeTs !== Number(currentUser.bitMeUpdatedAt || 0) ||
+      prevMode !== currentUser.profileDisplayMode ||
+      prevModeTs !== Number(currentUser.profileDisplayModeUpdatedAt || 0)
+    ) {
+      renderHomeAvatarImage(currentUser);
+      if (typeof renderHomeProfilePopup === "function" && document.getElementById("s-home-profile")?.classList.contains("on")) {
+        renderHomeProfilePopup();
+      }
     }
     // Plan-Flags live synchronisieren (nur falls kein lokaler Toggle für den Plan in Arbeit ist)
     plans.forEach(p => {
@@ -4510,6 +4631,10 @@ function startCloudSubscriptions(user) {
     if (document.getElementById("p-search-plans").classList.contains("on")) renderSearchPlans();
   }, reason => {
     handleForcedAccountRemoval(reason || "deleted");
+  }, err => {
+    if (typeof setHomeProfileSyncError === "function") {
+      setHomeProfileSyncError("Profil- & BitMe-Sync unterbrochen: " + ((err && err.message) ? err.message : "Cloud nicht erreichbar."));
+    }
   });
 
   // 5. Live Workout-Historie (users/{uid}/workout_logs)
@@ -6716,13 +6841,18 @@ function getDashboardItems() {
         kpiSub: wc ? wc.source : favObj.name
       });
     } else if (wid === "studio_occupancy") {
+      const occStatus = (favObj && favObj.occupancy) ? String(favObj.occupancy).trim() : "keine Live-Daten";
+      const occTs = (typeof formatBerlinTs === "function")
+        ? formatBerlinTs((favObj && favObj.updatedAt) || Date.now())
+        : new Date((favObj && favObj.updatedAt) || Date.now()).toLocaleString("de-DE", { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) + " Uhr";
+      const cleanOccTitle = String(w.title || "Studio-Auslastung").replace(/^[\p{Extended_Pictographic}\uFE0F\s]+/u, "").trim() || "Studio-Auslastung";
       items.push({
-        title: w.title || "🏢 Studio Auslastung",
-        short: favObj.name + ": " + (favObj.occupancy || "gut besucht"),
-        detail: "Favoriten-Studio: " + favObj.name + "\nAdresse: " + (favObj.address || "–") + "\nAktuelle Auslastung: " + (favObj.occupancy || "gut besucht"),
+        title: cleanOccTitle,
+        short: favObj.name + " · Quelle: Cloud (studios) · Stand: " + occTs,
+        detail: "Favoriten-Studio: " + favObj.name + "\nAdresse: " + (favObj.address || "–") + "\nAktuelle Auslastung: " + occStatus + "\nQuelle: Cloud (studios) · Stand: " + occTs,
         badge,
         accentColor: accent,
-        kpi: favObj.occupancy || "Live",
+        kpi: occStatus,
         kpiSub: favObj.name
       });
     } else if (wid === "weekly_training") {
@@ -7691,8 +7821,16 @@ function openBitMe() {
       currentUser.bitMeProfile = config;
       currentUser.bitMeImageUrl = imageUrl;
       currentUser.bitMeImagePath = storagePath;
-      currentUser.useBitMeAvatar = true;
+      currentUser.bitMeUpdatedAt = Date.now();
+      currentUser.useBitMeAvatar = (currentUser.profileDisplayMode === "bitme");
+      if (!currentUser.profileDisplayMode) {
+        currentUser.profileDisplayMode = "flip";
+      }
       upsertSavedUser(currentUser);
+      if (typeof renderHomeAvatarImage === "function") try { renderHomeAvatarImage(currentUser); } catch (_) {}
+      if (typeof renderHomeProfilePopup === "function" && document.getElementById("s-home-profile")?.classList.contains("on")) {
+        try { renderHomeProfilePopup(); } catch (_) {}
+      }
       if (typeof renderHome === "function") try { renderHome(); } catch (_) {}
       if (typeof renderCommunity === "function") try { renderCommunity(); } catch (_) {}
       if (window.FKUnifiedMap && typeof window.FKUnifiedMap.refresh === "function") try { window.FKUnifiedMap.refresh(); } catch (_) {}
@@ -7705,7 +7843,13 @@ function openBitMe() {
       currentUser.useBitMeAvatar = false;
       currentUser.bitMeImageUrl = "";
       currentUser.bitMeImagePath = "";
+      currentUser.bitMeProfile = null;
+      currentUser.bitMeUpdatedAt = Date.now();
       upsertSavedUser(currentUser);
+      if (typeof renderHomeAvatarImage === "function") try { renderHomeAvatarImage(currentUser); } catch (_) {}
+      if (typeof renderHomeProfilePopup === "function" && document.getElementById("s-home-profile")?.classList.contains("on")) {
+        try { renderHomeProfilePopup(); } catch (_) {}
+      }
       if (typeof renderHome === "function") try { renderHome(); } catch (_) {}
       if (typeof renderCommunity === "function") try { renderCommunity(); } catch (_) {}
       if (window.FKUnifiedMap && typeof window.FKUnifiedMap.refresh === "function") try { window.FKUnifiedMap.refresh(); } catch (_) {}
@@ -8046,11 +8190,19 @@ document.getElementById("btnBitMeAsstFinish").onclick = async () => {
 };
 
 document.getElementById("btnOpenBitMeFromPers").onclick = openBitMe;
-document.getElementById("homeAvatar").onclick = e => {
-  if (e.target.closest("#btnBitMe") || e.target.closest("#btnNotifications")) return;
-  if (currentUser && currentUser.isGuest) { showToast("Nutzersuche ist für Gäste nicht verfügbar."); return; }
-  openUserSearch("");
-};
+const _homeAvatarClickEl = document.getElementById("homeAvatar");
+if (_homeAvatarClickEl) {
+  _homeAvatarClickEl.onclick = e => {
+    if (e.target.closest("#btnNotifications")) return;
+    if (typeof openHomeProfilePopup === "function") openHomeProfilePopup();
+  };
+  _homeAvatarClickEl.addEventListener("keydown", e => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      if (typeof openHomeProfilePopup === "function") openHomeProfilePopup();
+    }
+  });
+}
 
 // ================= 2. TRAINING SUB-SCREENS (1:1 Android Trainingsplaene, Wettkampf, Historie, Vitalwerte) =================
 
@@ -11731,17 +11883,433 @@ function getHomeGreetingPrefix() {
   return "Gute Nacht";
 }
 
+const HOME_FLIP_FIRST_DELAY_MS = 2600;
+const HOME_FLIP_DWELL_MS = 3600;
+const HOME_FLIP_INTERVAL_MS = 15000;
+let homeFlipStartTimer = null;
+let homeFlipBackTimer = null;
+let homeFlipScrollTimer = null;
+let homeFlipPausedByTouch = false;
+let homeFlipPausedByScroll = false;
+let homeFlipHasShownOnce = false;
+let homeBitMeLoadFailed = false;
+let homeBitMeFailReason = "";
+let homeProfileLastFailedMode = "";
+let homeProfileSaveBusy = false;
+
+function formatHomeBerlinTs(ms) {
+  const safe = Number(ms) > 0 ? Number(ms) : Date.now();
+  try {
+    return new Date(safe).toLocaleString("de-DE", {
+      timeZone: "Europe/Berlin",
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit"
+    }) + " Uhr (MEZ)";
+  } catch (_) {
+    return new Date(safe).toLocaleString("de-DE");
+  }
+}
+
+function setHomeProfileSyncError(msg) {
+  const box = document.getElementById("homeProfileSyncErr");
+  const txt = document.getElementById("homeProfileSyncErrText");
+  if (!box || !txt) return;
+  if (msg) {
+    txt.textContent = msg;
+    box.classList.add("on");
+  } else {
+    txt.textContent = "";
+    box.classList.remove("on");
+  }
+}
+
+function getUserInitialsText(user) {
+  const name = String((user && (user.view_username || user.save_username)) || "").trim();
+  if (!name) return "";
+  const parts = name.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+  return name.slice(0, 2).toUpperCase();
+}
+
+function resolveUserPhotoUrl(user) {
+  const raw = String((user && user.profilePicUrl) || "").trim();
+  if (!raw || raw === "default" || raw === "default_group") return "";
+  const ver = Number((user && (user.photoUpdatedAt || user.updatedAt)) || 0);
+  if (/^https?:/i.test(raw) && ver > 0 && !/[?&]v=/.test(raw)) {
+    return raw + (raw.includes("?") ? "&v=" : "?v=") + ver;
+  }
+  return raw;
+}
+
+function resolveUserBitMeSrc(user) {
+  if (!user || user.isGuest) return "";
+  const raw = String(user.bitMeImageUrl || "").trim();
+  if (raw) {
+    const ver = Number(user.bitMeUpdatedAt || 0);
+    if (/^https?:/i.test(raw) && ver > 0 && !/[?&]v=/.test(raw)) {
+      return raw + (raw.includes("?") ? "&v=" : "?v=") + ver;
+    }
+    return raw;
+  }
+  if (user.bitMeProfile && typeof user.bitMeProfile === "object" && window.FKBitMe && typeof window.FKBitMe.renderToDataUrl === "function") {
+    try {
+      return String(window.FKBitMe.renderToDataUrl(user.bitMeProfile, 384) || "");
+    } catch (_) {
+      return "";
+    }
+  }
+  return "";
+}
+
+function getEffectiveProfileDisplayMode(user, hasBitMe) {
+  const raw = String((user && user.profileDisplayMode) || "").trim();
+  if (raw === "photo" || raw === "bitme" || raw === "flip") return raw;
+  return hasBitMe ? "flip" : "photo";
+}
+
+function isHomeScreenActivelyVisible() {
+  if (document.hidden) return false;
+  const homeSec = document.getElementById("home");
+  if (!homeSec || !homeSec.classList.contains("on")) return false;
+  if (document.querySelector(".sheet.on,.panel.on,.pg.on")) return false;
+  if (homeFlipPausedByTouch || homeFlipPausedByScroll) return false;
+  return true;
+}
+
+function clearHomeFlipTimers() {
+  if (homeFlipStartTimer) { clearTimeout(homeFlipStartTimer); homeFlipStartTimer = null; }
+  if (homeFlipBackTimer) { clearTimeout(homeFlipBackTimer); homeFlipBackTimer = null; }
+}
+
+function scheduleHomeAvatarFlip(immediateRestart) {
+  clearHomeFlipTimers();
+  const card = document.getElementById("homeAvatarFlipCard");
+  if (!card || !currentUser) return;
+
+  const bitMeSrc = resolveUserBitMeSrc(currentUser);
+  const canShowBitMe = !!bitMeSrc && !homeBitMeLoadFailed;
+  const mode = getEffectiveProfileDisplayMode(currentUser, canShowBitMe);
+
+  if (!canShowBitMe || mode === "photo") {
+    card.classList.remove("is-bitme");
+    return;
+  }
+  if (mode === "bitme") {
+    card.classList.add("is-bitme");
+    return;
+  }
+
+  // mode === "flip"
+  if (!isHomeScreenActivelyVisible()) {
+    return;
+  }
+  const waitMs = (!homeFlipHasShownOnce || immediateRestart) ? HOME_FLIP_FIRST_DELAY_MS : HOME_FLIP_INTERVAL_MS;
+  homeFlipStartTimer = setTimeout(() => {
+    homeFlipStartTimer = null;
+    if (!isHomeScreenActivelyVisible()) return;
+    const liveCard = document.getElementById("homeAvatarFlipCard");
+    if (!liveCard) return;
+    homeFlipHasShownOnce = true;
+    liveCard.classList.add("is-bitme");
+    homeFlipBackTimer = setTimeout(() => {
+      homeFlipBackTimer = null;
+      const backCard = document.getElementById("homeAvatarFlipCard");
+      if (backCard) backCard.classList.remove("is-bitme");
+      scheduleHomeAvatarFlip(false);
+    }, HOME_FLIP_DWELL_MS);
+  }, waitMs);
+}
+
 function renderHomeAvatarImage(user) {
   const inner = document.getElementById("homeAvatarInner");
   if (!inner) return;
-  const url = user && user.profilePicUrl;
-  const isDefault = !url || url === "default" || url === "default_group";
-  if (isDefault) {
-    inner.innerHTML = "<svg viewBox='0 0 24 24'><use href='#i-user'/></svg>";
-  } else {
-    inner.innerHTML = "<img src='" + escapeHtml(url) + "' alt='Profilbild'>";
+  clearHomeFlipTimers();
+  homeBitMeLoadFailed = false;
+  homeBitMeFailReason = "";
+
+  const photoUrl = resolveUserPhotoUrl(user);
+  const bitMeUrl = resolveUserBitMeSrc(user);
+  const initials = getUserInitialsText(user);
+  const frontHtml = photoUrl
+    ? "<img id='homeFrontPhotoImg' src='" + escapeHtml(photoUrl) + "' alt='Profilbild'>"
+    : (initials ? "<span class='home-flip-initials'>" + escapeHtml(initials) + "</span>" : "<svg viewBox='0 0 24 24'><use href='#i-user'/></svg>");
+  const backHtml = bitMeUrl
+    ? "<img id='homeBackBitMeImg' src='" + escapeHtml(bitMeUrl) + "' alt='Dein BitMe'>"
+    : "";
+
+  const canShowBitMe = !!bitMeUrl;
+  const mode = getEffectiveProfileDisplayMode(user, canShowBitMe);
+  const initialFlipClass = (canShowBitMe && mode === "bitme") ? " is-bitme" : "";
+
+  inner.innerHTML =
+    "<div class='home-flip-card" + initialFlipClass + "' id='homeAvatarFlipCard'>" +
+      "<div class='home-flip-face is-front'>" + frontHtml + "</div>" +
+      "<div class='home-flip-face is-back'>" + backHtml + "</div>" +
+    "</div>";
+
+  const frontImg = document.getElementById("homeFrontPhotoImg");
+  if (frontImg) {
+    frontImg.onerror = () => {
+      const parent = frontImg.parentElement;
+      if (parent) {
+        parent.innerHTML = initials
+          ? "<span class='home-flip-initials'>" + escapeHtml(initials) + "</span>"
+          : "<svg viewBox='0 0 24 24'><use href='#i-user'/></svg>";
+      }
+    };
+  }
+  const backImg = document.getElementById("homeBackBitMeImg");
+  if (backImg) {
+    backImg.onerror = () => {
+      homeBitMeLoadFailed = true;
+      homeBitMeFailReason = "Dein BitMe konnte gerade nicht geladen werden – auf dem Homescreen wird deshalb ehrlich dein Foto gezeigt.";
+      clearHomeFlipTimers();
+      const c = document.getElementById("homeAvatarFlipCard");
+      if (c) c.classList.remove("is-bitme");
+      if (document.getElementById("s-home-profile")?.classList.contains("on")) {
+        renderHomeProfilePopup();
+      }
+    };
+  }
+
+  scheduleHomeAvatarFlip(false);
+}
+
+function renderHomeProfilePopup() {
+  if (!currentUser) return;
+  const photoRing = document.getElementById("hpPhotoPreview");
+  const bitMeRing = document.getElementById("hpBitMePreview");
+  const photoSub = document.getElementById("hpPhotoSub");
+  const bitMeSub = document.getElementById("hpBitMeSub");
+  const nameEl = document.getElementById("hpDisplayName");
+  const warnEl = document.getElementById("hpFallbackNotice");
+  const statusEl = document.getElementById("hpSaveStatus");
+  const statusTxt = document.getElementById("hpSaveStatusText");
+  const retryBtn = document.getElementById("hpRetrySaveBtn");
+  const btnBitMeAction = document.getElementById("hpBtnBitMeAction");
+  const btnPhotoAction = document.getElementById("hpBtnPhotoAction");
+
+  const photoUrl = resolveUserPhotoUrl(currentUser);
+  const bitMeUrl = resolveUserBitMeSrc(currentUser);
+  const hasBitMe = !!bitMeUrl && !homeBitMeLoadFailed;
+  const initials = getUserInitialsText(currentUser);
+  const savedMode = getEffectiveProfileDisplayMode(currentUser, hasBitMe);
+
+  if (photoRing) {
+    if (photoUrl) {
+      photoRing.innerHTML = "<img src='" + escapeHtml(photoUrl) + "' alt='Profilbild'>";
+    } else if (initials) {
+      photoRing.innerHTML = "<span class='home-flip-initials'>" + escapeHtml(initials) + "</span>";
+    } else {
+      photoRing.innerHTML = "<svg viewBox='0 0 24 24'><use href='#i-user'/></svg>";
+    }
+  }
+  if (photoSub) {
+    photoSub.textContent = photoUrl ? "Gespeichertes Profilbild aus der Cloud" : "Noch kein eigenes Foto hinterlegt (Initialen aktiv)";
+  }
+
+  if (bitMeRing) {
+    if (hasBitMe) {
+      bitMeRing.innerHTML = "<img src='" + escapeHtml(bitMeUrl) + "' alt='Dein BitMe'>";
+    } else {
+      bitMeRing.innerHTML = "<svg viewBox='0 0 24 24'><use href='#i-user'/></svg>";
+    }
+  }
+  if (bitMeSub) {
+    if (hasBitMe) {
+      bitMeSub.textContent = currentUser.bitMeUpdatedAt
+        ? ("Aktualisiert: " + formatHomeBerlinTs(currentUser.bitMeUpdatedAt))
+        : "Aus der Cloud geladen";
+    } else if (homeBitMeLoadFailed) {
+      bitMeSub.textContent = "BitMe-Bild aktuell nicht ladbar";
+    } else {
+      bitMeSub.textContent = "Noch kein BitMe erstellt";
+    }
+  }
+
+  if (nameEl) {
+    nameEl.textContent = currentUser.view_username || "Sportler";
+  }
+
+  if (warnEl) {
+    if (currentUser.isGuest) {
+      warnEl.textContent = "Im Gast-Modus sind BitMe und Cloud-Speicherung deaktiviert. Melde dich an, um Foto und BitMe geräteübergreifend zu nutzen.";
+      warnEl.style.display = "flex";
+    } else if (!hasBitMe && (savedMode === "bitme" || savedMode === "flip")) {
+      warnEl.textContent = homeBitMeLoadFailed
+        ? homeBitMeFailReason
+        : "Du hast „" + (savedMode === "bitme" ? "Mein BitMe" : "Abwechselnd") + "“ gewählt, aber aktuell ist kein BitMe gespeichert. Auf dem Homescreen wird deshalb ehrlich dein Foto gezeigt, bis du einen BitMe erstellst.";
+      warnEl.style.display = "flex";
+    } else {
+      warnEl.style.display = "none";
+      warnEl.textContent = "";
+    }
+  }
+
+  document.querySelectorAll("#hpModeList .hp-mode-opt").forEach(btn => {
+    const m = btn.getAttribute("data-hp-mode");
+    const sel = m === savedMode;
+    btn.classList.toggle("is-selected", sel);
+    btn.setAttribute("aria-checked", sel ? "true" : "false");
+    btn.disabled = !!currentUser.isGuest || homeProfileSaveBusy;
+  });
+
+  if (statusEl && statusTxt && retryBtn && !homeProfileSaveBusy && !homeProfileLastFailedMode) {
+    statusEl.className = "hp-status-bar" + (currentUser.profileDisplayModeUpdatedAt ? " is-ok" : "");
+    retryBtn.style.display = "none";
+    if (currentUser.isGuest) {
+      statusTxt.textContent = "Gast-Modus · keine Cloud-Speicherung";
+    } else if (currentUser.profileDisplayModeUpdatedAt) {
+      statusTxt.textContent = "Gespeichert · Quelle: Cloud (users) · Stand: " + formatHomeBerlinTs(currentUser.profileDisplayModeUpdatedAt);
+    } else {
+      statusTxt.textContent = "Voreinstellung aktiv (" + (savedMode === "flip" ? "Abwechselnd" : "Mein Foto") + ") · Quelle: Cloud (users)";
+    }
+  }
+
+  if (btnBitMeAction) {
+    btnBitMeAction.textContent = hasBitMe ? "BitMe bearbeiten" : "BitMe erstellen";
+    btnBitMeAction.disabled = !!currentUser.isGuest;
+  }
+  if (btnPhotoAction) {
+    btnPhotoAction.disabled = !!currentUser.isGuest;
   }
 }
+
+async function saveHomeProfileDisplayMode(mode) {
+  if (!currentUser || currentUser.isGuest || homeProfileSaveBusy) return;
+  const statusEl = document.getElementById("hpSaveStatus");
+  const statusTxt = document.getElementById("hpSaveStatusText");
+  const retryBtn = document.getElementById("hpRetrySaveBtn");
+  homeProfileSaveBusy = true;
+  homeProfileLastFailedMode = "";
+  if (statusEl && statusTxt && retryBtn) {
+    statusEl.className = "hp-status-bar";
+    statusTxt.textContent = "Speichere Auswahl in der Cloud…";
+    retryBtn.style.display = "none";
+  }
+  renderHomeProfilePopup();
+
+  try {
+    if (!cloudConnected || !window.FKCloud || typeof window.FKCloud.saveProfileDisplayMode !== "function" || !currentUser.uid) {
+      throw new Error("Keine aktive Cloud-Verbindung. Bitte Verbindung prüfen und erneut versuchen.");
+    }
+    const res = await window.FKCloud.saveProfileDisplayMode(currentUser, mode);
+    currentUser.profileDisplayMode = res.profileDisplayMode;
+    currentUser.profileDisplayModeUpdatedAt = res.updatedAt;
+    currentUser.useBitMeAvatar = (res.profileDisplayMode === "bitme");
+    upsertSavedUser(currentUser);
+    homeProfileSaveBusy = false;
+    homeProfileLastFailedMode = "";
+    renderHomeAvatarImage(currentUser);
+    renderHomeProfilePopup();
+    if (statusEl && statusTxt) {
+      statusEl.className = "hp-status-bar is-ok";
+      statusTxt.textContent = "Gespeichert · Quelle: Cloud (users) · Stand: " + formatHomeBerlinTs(res.updatedAt);
+    }
+  } catch (err) {
+    homeProfileSaveBusy = false;
+    homeProfileLastFailedMode = mode;
+    renderHomeProfilePopup();
+    if (statusEl && statusTxt && retryBtn) {
+      statusEl.className = "hp-status-bar is-err";
+      statusTxt.textContent = "Auswahl nicht gespeichert: " + ((err && err.message) ? err.message : "Cloud-Fehler.");
+      retryBtn.style.display = "inline-block";
+    }
+  }
+}
+
+function openHomeProfilePopup() {
+  if (!currentUser) return;
+  clearHomeFlipTimers();
+  homeProfileLastFailedMode = "";
+  renderHomeProfilePopup();
+  openOverlay(document.getElementById("s-home-profile"));
+}
+
+(function initHomeProfilePopupBindings() {
+  document.querySelectorAll("#hpModeList .hp-mode-opt").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const m = btn.getAttribute("data-hp-mode");
+      if (m) saveHomeProfileDisplayMode(m);
+    });
+  });
+  const retryBtn = document.getElementById("hpRetrySaveBtn");
+  if (retryBtn) {
+    retryBtn.addEventListener("click", () => {
+      if (homeProfileLastFailedMode) saveHomeProfileDisplayMode(homeProfileLastFailedMode);
+    });
+  }
+  const btnBitMeAct = document.getElementById("hpBtnBitMeAction");
+  if (btnBitMeAct) {
+    btnBitMeAct.addEventListener("click", () => {
+      if (!currentUser || currentUser.isGuest) { showToast("BitMe ist für Gäste nicht verfügbar."); return; }
+      closeOverlays();
+      openBitMe();
+    });
+  }
+  const btnPhotoAct = document.getElementById("hpBtnPhotoAction");
+  if (btnPhotoAct) {
+    btnPhotoAct.addEventListener("click", () => {
+      if (!currentUser || currentUser.isGuest) { showToast("Für Gäste nicht verfügbar."); return; }
+      renderProfilePicPopup();
+      openOverlay(document.getElementById("s-prof-pic"));
+    });
+  }
+  const retrySyncBtn = document.getElementById("btnRetryHomeProfileSync");
+  if (retrySyncBtn) {
+    retrySyncBtn.addEventListener("click", async () => {
+      if (!currentUser || !currentUser.uid || !window.FKCloud || typeof window.FKCloud.getUserByUid !== "function") return;
+      setHomeProfileSyncError("");
+      try {
+        const fresh = await window.FKCloud.getUserByUid(currentUser.uid);
+        if (fresh) {
+          Object.assign(currentUser, fresh);
+          upsertSavedUser(currentUser);
+          renderHomeAvatarImage(currentUser);
+          showToast("Profil & BitMe aus der Cloud aktualisiert.");
+        }
+      } catch (err) {
+        setHomeProfileSyncError("Laden fehlgeschlagen: " + ((err && err.message) ? err.message : "Cloud nicht erreichbar."));
+      }
+    });
+  }
+
+  // Drehanimation sauber pausieren bei Berührung, Scrollen, Hintergrund & offenem Popup
+  const av = document.getElementById("homeAvatar");
+  if (av) {
+    av.addEventListener("pointerdown", () => { homeFlipPausedByTouch = true; clearHomeFlipTimers(); });
+    av.addEventListener("pointerup", () => { homeFlipPausedByTouch = false; scheduleHomeAvatarFlip(false); });
+    av.addEventListener("pointercancel", () => { homeFlipPausedByTouch = false; scheduleHomeAvatarFlip(false); });
+    av.addEventListener("pointerleave", () => { if (homeFlipPausedByTouch) { homeFlipPausedByTouch = false; scheduleHomeAvatarFlip(false); } });
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) clearHomeFlipTimers();
+    else scheduleHomeAvatarFlip(false);
+  });
+  const homeSec = document.getElementById("home");
+  if (homeSec) {
+    homeSec.addEventListener("scroll", () => {
+      homeFlipPausedByScroll = true;
+      clearHomeFlipTimers();
+      if (homeFlipScrollTimer) clearTimeout(homeFlipScrollTimer);
+      homeFlipScrollTimer = setTimeout(() => {
+        homeFlipPausedByScroll = false;
+        scheduleHomeAvatarFlip(false);
+      }, 1200);
+    }, { passive: true });
+  }
+  const obs = new MutationObserver(() => {
+    if (isHomeScreenActivelyVisible()) {
+      if (!homeFlipStartTimer && !homeFlipBackTimer) scheduleHomeAvatarFlip(false);
+    } else {
+      clearHomeFlipTimers();
+    }
+  });
+  obs.observe(document.body, { attributes: true, subtree: true, attributeFilter: ["class"] });
+})();
 
 // ================= BERECHTIGUNGEN (Mitglied / Interessent / Gast) =================
 function applyRolePermissions(user) {
@@ -11752,36 +12320,23 @@ function applyRolePermissions(user) {
   const isMember = statusKey === "member";
   const isProspect = statusKey === "prospect";
 
-  // --- HOME (1:1 HomeFragment.kt) ---
+  // --- HOME (1:1 HomeFragment.kt — ohne graues Status-Etikett und ohne schwebenden BitMe-Kreis) ---
   document.getElementById("homeGreeting").textContent = getHomeGreetingPrefix() + ", " + (user.view_username || "Sportler");
   document.getElementById("homeVerifiedBadge").classList.toggle("hidden", !user.isVerified);
   renderHomeAvatarImage(user);
 
-  const badge = document.getElementById("homeBadge");
-  badge.className = "badge";
-  if (isMember) { badge.textContent = "MITGLIED"; badge.classList.add("member"); }
-  else if (isGuest) { badge.textContent = "GAST"; badge.classList.add("guest"); }
-  else { badge.textContent = "INTERESSENT"; }
-
   const tvSince = document.getElementById("tvMemberSince");
   const memberBox = document.getElementById("memberInfoBox");
-  const btnBitMe = document.getElementById("btnBitMe");
 
   if (isMember) {
     memberBox.classList.remove("hidden");
     tvSince.innerHTML = "Mitglied seit:<br><b>" + escapeHtml(user.memberSince || todayStr) + "</b>";
-    btnBitMe.classList.remove("dim");
-    btnBitMe.onclick = openBitMe;
   } else if (isGuest) {
     memberBox.classList.remove("hidden");
     tvSince.innerHTML = "Mitglied seit:<br><b>nie</b>";
-    btnBitMe.classList.add("dim");
-    btnBitMe.onclick = () => showToast("BitMe ist für Gäste nicht verfügbar.");
   } else {
     memberBox.classList.remove("hidden");
     tvSince.innerHTML = "Status:<br><b>Interessent</b>";
-    btnBitMe.classList.remove("dim");
-    btnBitMe.onclick = openBitMe;
   }
 
   // --- TRAINING ---
@@ -11996,17 +12551,23 @@ document.getElementById("profPicFileInput").addEventListener("change", async e =
   const reader = new FileReader();
   reader.onload = async ev => {
     let finalUrl = ev.target.result;
+    const nowTs = Date.now();
     if (cloudConnected && window.FKCloud && currentUser.uid) {
-      const uploaded = await window.FKCloud.uploadProfilePic(currentUser.uid, file);
-      if (uploaded) finalUrl = uploaded;
       try {
-        await window.FKCloud.updateUserProfile(currentUser.uid, { profilePicUrl: finalUrl });
-      } catch (_) {}
+        const uploaded = await window.FKCloud.uploadProfilePic(currentUser.uid, file);
+        if (uploaded) finalUrl = uploaded;
+        await window.FKCloud.updateUserProfile(currentUser.uid, { profilePicUrl: finalUrl, photoUpdatedAt: nowTs, updatedAt: nowTs });
+      } catch (err) {
+        showToast("Foto konnte nicht in der Cloud gespeichert werden: " + ((err && err.message) ? err.message : "Bitte erneut versuchen."));
+        return;
+      }
     }
     currentUser.profilePicUrl = finalUrl;
+    currentUser.photoUpdatedAt = nowTs;
     upsertSavedUser(currentUser);
     renderHomeAvatarImage(currentUser);
     renderProfilePicPopup();
+    if (typeof renderHomeProfilePopup === "function") renderHomeProfilePopup();
     renderMembershipHub();
     showToast("Profilbild erfolgreich geändert!");
   };
@@ -12015,13 +12576,21 @@ document.getElementById("profPicFileInput").addEventListener("change", async e =
 
 document.getElementById("btnResetProfilePic").onclick = async () => {
   if (!currentUser || currentUser.isGuest) return;
-  currentUser.profilePicUrl = "default";
-  upsertSavedUser(currentUser);
+  const nowTs = Date.now();
   if (cloudConnected && window.FKCloud && currentUser.uid) {
-    try { await window.FKCloud.updateUserProfile(currentUser.uid, { profilePicUrl: "default" }); } catch (_) {}
+    try {
+      await window.FKCloud.updateUserProfile(currentUser.uid, { profilePicUrl: "default", photoUpdatedAt: nowTs, updatedAt: nowTs });
+    } catch (err) {
+      showToast("Zurücksetzen in der Cloud fehlgeschlagen: " + ((err && err.message) ? err.message : "Bitte erneut versuchen."));
+      return;
+    }
   }
+  currentUser.profilePicUrl = "default";
+  currentUser.photoUpdatedAt = nowTs;
+  upsertSavedUser(currentUser);
   renderHomeAvatarImage(currentUser);
   renderProfilePicPopup();
+  if (typeof renderHomeProfilePopup === "function") renderHomeProfilePopup();
   renderMembershipHub();
   showToast("Standardbild wiederhergestellt.");
 };

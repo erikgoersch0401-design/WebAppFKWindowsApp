@@ -606,6 +606,15 @@
       isBlocked: !!data.isBlocked,
       adminNotes: data.adminNotes || "",
       userCategory: data.userCategory || "kunde",
+      bitMeProfile: (data.bitMeProfile && typeof data.bitMeProfile === "object") ? data.bitMeProfile : null,
+      bitMeImageUrl: String(data.bitMeImageUrl || ""),
+      bitMeImagePath: String(data.bitMeImagePath || ""),
+      useBitMeAvatar: !!data.useBitMeAvatar,
+      bitMeUpdatedAt: Number(data.bitMeUpdatedAt || 0),
+      profileDisplayMode: (data.profileDisplayMode === "photo" || data.profileDisplayMode === "bitme" || data.profileDisplayMode === "flip")
+        ? data.profileDisplayMode
+        : "",
+      profileDisplayModeUpdatedAt: Number(data.profileDisplayModeUpdatedAt || 0),
       isStayLoggedIn: true,
       isCloud: true
     };
@@ -4260,7 +4269,7 @@
       }
     },
 
-    subscribeCurrentUser(userOrUid, onChange, onDeleted) {
+    subscribeCurrentUser(userOrUid, onChange, onDeleted, onError) {
       if (!init() || !userOrUid) return () => {};
       const isObj = typeof userOrUid === "object" && userOrUid !== null;
       const uid = isObj ? String(userOrUid.uid || "").trim() : String(userOrUid).trim();
@@ -4309,9 +4318,13 @@
               // Offline: keinen fälschlichen Logout auslösen
             }
           },
-          () => {}
+          err => {
+            if (!cancelled && typeof onError === "function") onError(err);
+          }
         );
-      }).catch(() => {});
+      }).catch(err => {
+        if (!cancelled && typeof onError === "function") onError(err);
+      });
 
       return trackUnsub(() => {
         cancelled = true;
@@ -11892,6 +11905,22 @@
         bitMeUpdatedAt: Date.now()
       }, { merge: true });
       return { ok: true };
+    },
+
+    async saveProfileDisplayMode(userOrUid, mode) {
+      if (!init()) throw new Error("Cloud nicht initialisiert.");
+      const cleanMode = (mode === "photo" || mode === "bitme" || mode === "flip") ? mode : "";
+      if (!cleanMode) throw new Error("Ungültige Anzeige-Auswahl (erwartet: Mein Foto, Mein BitMe oder Abwechselnd).");
+      const ref = await resolveUserDocRef(userOrUid);
+      if (!ref) throw new Error("Nutzerkonto in der Cloud nicht gefunden.");
+      const nowMs = Date.now();
+      await ref.set({
+        profileDisplayMode: cleanMode,
+        profileDisplayModeUpdatedAt: nowMs,
+        useBitMeAvatar: cleanMode === "bitme",
+        updatedAt: nowMs
+      }, { merge: true });
+      return { ok: true, profileDisplayMode: cleanMode, updatedAt: nowMs };
     },
 
     subscribeBitMeTemplates(onUpdate, onError) {
