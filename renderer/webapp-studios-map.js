@@ -94,7 +94,8 @@
         occupancy: s.occupancy || "gut besucht",
         openingHours: s.openingHours || "",
         bannerImageUrl: s.bannerImageUrl || "",
-        reviewUrl: s.reviewUrl || ("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(s.address || s.name)),
+        googleMapsUrl: s.googleMapsUrl || "",
+        reviewUrl: s.reviewUrl || s.googleMapsUrl || ("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(s.address || s.name)),
         lat,
         lng,
         hasCoords,
@@ -730,10 +731,9 @@
       };
       hostEl.querySelector("#fkMapRouteYes").onclick = () => {
         if (selectedRouteStudio) {
-          const dest = selectedRouteStudio.hasCoords
-            ? `${selectedRouteStudio.lat},${selectedRouteStudio.lng}`
-            : encodeURIComponent(selectedRouteStudio.address || selectedRouteStudio.name);
-          const url = `https://www.google.com/maps/dir/?api=1&destination=${dest}`;
+          const url = selectedRouteStudio.hasCoords
+            ? `https://www.google.com/maps/dir/?api=1&destination=${selectedRouteStudio.lat},${selectedRouteStudio.lng}`
+            : (selectedRouteStudio.googleMapsUrl || `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(selectedRouteStudio.address || selectedRouteStudio.name)}`);
           global.open(url, "_blank", "noopener");
         }
         isRoutePlannerActive = false;
