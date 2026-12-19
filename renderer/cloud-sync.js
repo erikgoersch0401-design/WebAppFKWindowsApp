@@ -5786,15 +5786,25 @@
         snap => {
           const map = {};
           snap.forEach(doc => {
-            const d = doc.data();
-            const name = d.name || doc.id;
+            const d = doc.data() || {};
+            const name = String(d.name || doc.id);
+            const lat = Number(d.latitude != null ? d.latitude : (d.lat != null ? d.lat : 0)) || 0;
+            const lng = Number(d.longitude != null ? d.longitude : (d.lng != null ? d.lng : 0)) || 0;
             map[name.toLowerCase()] = {
+              docId: doc.id,
               name: name,
-              address: d.address || "",
-              phone: d.phone || "",
-              occupancy: d.occupancy || d.status || "",
-              lat: Number(d.latitude != null ? d.latitude : (d.lat != null ? d.lat : 0)) || 0,
-              lng: Number(d.longitude != null ? d.longitude : (d.lng != null ? d.lng : 0)) || 0
+              address: String(d.address || ""),
+              phone: String(d.phone || ""),
+              occupancy: String(d.occupancy || d.status || ""),
+              openingHours: String(d.openingHours || ""),
+              lat: lat,
+              lng: lng,
+              latitude: lat,
+              longitude: lng,
+              reviewUrl: String(d.reviewUrl || ""),
+              googleMapsUrl: String(d.googleMapsUrl || ""),
+              bannerImageUrl: String(d.bannerImageUrl || ""),
+              lastUpdate: Number(d.lastUpdate || 0)
             };
           });
           onUpdate(map, { source: "Cloud (studios)", syncedAt: Date.now() });
