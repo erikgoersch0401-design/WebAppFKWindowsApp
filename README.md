@@ -1,6 +1,6 @@
 # WebAppFK Windows App (`WebAppFKWindowsApp`)
 
-> **Letzter GitHub-Upload:** Zuletzt am **19. Dezember 2026 um 03:15 Uhr (MEZ)** auf GitHub (`origin/main`) hochgeladen – **Goal erreicht: 1:1-Sync mit `WebToolFK` (`renderer/webapp.html`, `renderer/cloud-sync.js`) — Live-Übernahme von „Mein Fitnessstudio“ (`admin_config/brand_profile`: Kurzname, Langname mit Rechtsform & Support-Kontakt); Bezahlung bleibt streng Anzeige/Mitglied-werden.**
+> **Letzter GitHub-Upload:** Zuletzt am **19. Dezember 2026 um 03:42 Uhr (MEZ)** auf GitHub (`origin/main`) hochgeladen – **Goal erreicht: 1:1-Sync mit `WebToolFK` — Neues BitMe-Editor- & Prompt-Rendersystem (`renderer/bitme-engine.js`, `renderer/webapp.html`, `renderer/cloud-sync.js`) ohne 3D/GLB, alle 10 Alt-GLBs nach Sicherung entfernt.**
 
 > **Automatisierter Monitoring- & WhatsApp-Reminder (10-Minuten-Intervall):**  
 > Dieses README sowie die READMEs von [`FitnessKindV6`](https://github.com/erikgoersch0401-design/FitnessKindV6), [`WebToolFK`](https://github.com/erikgoersch0401-design/WebToolFK) und [`WebToolFKWindowsApp`](https://github.com/erikgoersch0401-design/WebToolFKWindowsApp) werden alle **10 Minuten** über GitHub ausgelesen, sodass der KI-Bot alle **10 Minuten** eine Status-Erinnerung per **WhatsApp** senden kann.
@@ -50,6 +50,7 @@ npm.cmd run sync-web
 
 ## Update-Log
 
+- [x] **19.12.2026, 03:42 Uhr (MEZ) · Goal erreicht:** 1:1-Sync mit `WebToolFK` (`renderer/bitme-engine.js`, `renderer/webapp.html`, `renderer/cloud-sync.js`, `scripts/sync-from-webtool.js` per `diff` verifiziert): Neues BitMe-Editor- & Prompt-Rendersystem ohne 3D/GLB (Haare/Farben, Hautfarbe, Brille gelb/schwarz mit & ohne Tönung, Uhr links/rechts, Rucksack, Klamotten/Outfits, Hintergrund, PNG/GIF89a, Undo/Zufall/Löschen bei erhaltenem Profilfoto); alle 10 Alt-GLBs (`renderer/models/*.glb`) nach Sicherung entfernt.
 - [x] **19.12.2026, 03:15 Uhr (MEZ) · Goal erreicht:** 1:1-Sync mit `WebToolFK` (`renderer/webapp.html`, `renderer/cloud-sync.js`, per `diff` verifiziert): Zentrale Marken-Synchronisation **„Mein Fitnessstudio“** (`admin_config/brand_profile`) übernimmt Kurzname, Langname mit Rechtsform und Support-Kontakt live in die Member App; Umfrage-Abstimmungen schreiben sicher in die Subcollection `bot_surveys/{id}/votes/{uid}`; Bezahlung in der Member App bleibt streng Anzeige/Mitglied-werden.
 - [x] **19.12.2026, 01:30 Uhr (MEZ) · Goal erreicht:** 1:1-Sync mit `WebToolFK` (`renderer/webapp.html`, `renderer/webapp-studios-map.js`, SHA-256 verifiziert): Alle neu im Studiomanager angelegten Studios aus Firestore `studios` erscheinen ab sofort live in der Member App (Studios auswählen, Home/Community Map & Dashboard).
 - [x] **19.12.2026, 01:14 Uhr (MEZ) · Goal erreicht:** 1:1-Sync `renderer/cloud-sync.js` (SHA-256 identisch mit `WebToolFK` & `WebToolFKWindowsApp`) — erweiterter Firestore-`studios`-Live-Listener synchron zum neuen Studiomanager-Bereich **„Studios → Studio hinzufügen“**. GitHub Actions aktualisiert `HIER-KLICKEN-FitnessKind-Member-App-INSTALLER.exe` im Release `v1.0.0` automatisch mit.

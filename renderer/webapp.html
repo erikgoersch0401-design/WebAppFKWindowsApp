@@ -6,7 +6,6 @@
 <link rel="icon" type="image/png" href="logo_webtool.png">
 <meta name="claude:search" content="Web-Vorschau der FitnessKind-Fitness-App mit Login-Screen, Berechtigungen (Mitglied, Interessent, Gast) und vier interaktiven Hauptbereichen: Home, Training, Community und Crownbot-Chat.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
 <style>
 :root{
   color-scheme:dark;
@@ -2984,60 +2983,14 @@ Handelsregister: AG Koblenz HRB 6791; St-Nr: 22/651/2396/4</div></details>
   </div>
 </section>
 
-<!-- HOME -> BITME 3D AVATAR (1:1 FitnessKindV6 BitMe3DActivity.kt) -->
+<!-- HOME -> BITME EDITOR & RENDERSYSTEM (Kein natives 3D, einheitliches Cloud-Bild/GIF) -->
 <section class="pg" id="p-bitme">
   <div class="pgh">
-    <button class="bk" data-close aria-label="Zurück"><svg viewBox="0 0 24 24"><use href="#i-back"/></svg></button>
-    <h2>BitME Avatar auswählen</h2>
-    <button class="bk" id="btnSaveBitMe" aria-label="Speichern" title="BitME speichern"><svg viewBox="0 0 24 24"><use href="#i-tick"/></svg></button>
+    <button class="bk" id="btnCloseBitMePage" aria-label="Zurück"><svg viewBox="0 0 24 24"><use href="#i-back"/></svg></button>
+    <h2>BitMe Editor</h2>
+    <span style="width:30px"></span>
   </div>
-
-  <div class="bitme-3d-viewport" id="bitme3DViewport">
-    <div class="bitme-3d-hud">
-      <span class="bitme-model-pill" id="bitmeModelPill">BitME_Standard_M1.glb</span>
-      <button type="button" class="bitme-rot-btn on" id="btnBitMeAutoRot">360° Auto</button>
-    </div>
-    <model-viewer
-      id="bitmeModelViewer"
-      class="bitme-glb-viewer"
-      alt="BitME 3D Avatar"
-      camera-controls
-      auto-rotate
-      rotation-per-second="20deg"
-      shadow-intensity="1"
-      exposure="1.15"
-      environment-image="neutral"
-      interaction-prompt="none">
-    </model-viewer>
-    <div class="bitme-loading hidden" id="bitmeLoadingOverlay">
-      <div class="bitme-spinner"></div>
-      <span id="bitmeLoadingText">3D-Modell wird geladen…</span>
-    </div>
-    <canvas class="bitme-3d-canvas hidden" id="bitme3DCanvas" width="440" height="520"></canvas>
-    <div class="bitme-drag-hint" id="bitmeDragHint">↔ Ziehen zum 360° Drehen · Zoomen möglich</div>
-  </div>
-
-  <div class="bitme-red-divider"></div>
-
-  <div class="bitme-bottom-bar">
-    <div class="bitme-bottom-inner">
-      <div class="bitme-sq-row">
-        <button type="button" class="bitme-sq" data-bm-model="m1">M1</button>
-        <button type="button" class="bitme-sq" data-bm-model="m2">M2</button>
-        <button type="button" class="bitme-sq" data-bm-model="m3">M3</button>
-        <button type="button" class="bitme-sq" data-bm-model="m4">M4</button>
-        <button type="button" class="bitme-sq" data-bm-model="m5">M5</button>
-      </div>
-      <div class="bitme-sq-row">
-        <button type="button" class="bitme-sq" data-bm-model="f1">F1</button>
-        <button type="button" class="bitme-sq" data-bm-model="f2">F2</button>
-        <button type="button" class="bitme-sq" data-bm-model="f3">F3</button>
-        <button type="button" class="bitme-sq" data-bm-model="f4">F4</button>
-        <button type="button" class="bitme-sq" data-bm-model="f5">F5</button>
-      </div>
-      <button type="button" class="bitme-pers-btn" id="btnBitMePersonalize">BitMe Personalisieren</button>
-    </div>
-  </div>
+  <div id="webappBitMeEditorHost" style="flex:1;min-height:0;overflow-y:auto;padding:16px;max-width:980px;width:100%;margin:0 auto;box-sizing:border-box;"></div>
 </section>
 
 <!-- BITME -> FOTO AUSWAHL (1:1 FitnessKindV6 BitMePhotoActivity.kt) -->
@@ -4250,7 +4203,8 @@ Hier findest du Informationen zu deinem Studio – also genau dem Standort, an d
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-storage-compat.js"></script>
 <script src="cloud-config.local.js"></script>
-<script src="cloud-sync.js?v=20261217x"></script>
+<script src="cloud-sync.js?v=20261219c"></script>
+<script src="bitme-engine.js?v=20261219c"></script>
 <script src="unified-bot.js?v=20261217x"></script>
 <script src="emoji-catalog.js?v=20261216a"></script>
 <script src="webapp-experience.js?v=20261217u"></script>
@@ -7569,190 +7523,99 @@ function drawBitMeAvatarOnCanvas(canvas, cfg, yaw) {
   }
 }
 
-let bitmeGlbCurrentSrc = "";
-let bitmeGlbFallbackActive = false;
+// =========================================================================
+// BITME NEU: Manueller Editor & Prompt-Rendersystem (kein 3D / keine GLBs!)
+// =========================================================================
+let activeWebAppBitMeEditor = null;
+let cachedBitMeTemplates = [];
+let unsubWebAppBitMeTemplates = null;
 
-function getBitMeGlbPath(modelKey) {
-  const safe = BITME_MODELS[modelKey] ? modelKey.toUpperCase() : "M1";
-  return "models/BitME_Standard_" + safe + ".glb";
+function getPreferredAvatarUrl(userObj) {
+  if (!userObj || typeof userObj !== "object") return "";
+  if (userObj.useBitMeAvatar && userObj.bitMeImageUrl) return String(userObj.bitMeImageUrl);
+  return String(userObj.profilePicUrl || userObj.photoUrl || "");
 }
+window.FKGetPreferredAvatarUrl = getPreferredAvatarUrl;
 
-function loadRealBitMeGlb(modelKey) {
-  const viewer = document.getElementById("bitmeModelViewer");
-  const canvas = document.getElementById("bitme3DCanvas");
-  const loader = document.getElementById("bitmeLoadingOverlay");
-  const hint = document.getElementById("bitmeDragHint");
-  const src = getBitMeGlbPath(modelKey);
-
-  // Prüfe ob model-viewer verfügbar & nicht durch file:// CORS blockiert
-  const isFileProto = location.protocol === "file:";
-  if (!viewer || isFileProto) {
-    bitmeGlbFallbackActive = true;
-    if (viewer) viewer.classList.add("hidden");
-    if (loader) loader.classList.add("hidden");
-    canvas.classList.remove("hidden");
-    hint.textContent = isFileProto
-      ? "Hinweis: Für echte .glb-Modelle WebApp per HTTP-Server öffnen (Vorschau aktiv)"
-      : "↔ Ziehen zum 360° Drehen";
-    drawBitMeAvatarOnCanvas(canvas, draftBitMe, bitmeYaw);
-    startBitMe3DLoop();
-    return;
+function closeBitMeEditorSafe() {
+  if (activeWebAppBitMeEditor && typeof activeWebAppBitMeEditor.isDirty === "function" && activeWebAppBitMeEditor.isDirty()) {
+    if (!confirm("Du hast ungespeicherte Änderungen am BitMe. Wirklich schließen?")) return;
   }
-
-  bitmeGlbFallbackActive = false;
-  canvas.classList.add("hidden");
-  viewer.classList.remove("hidden");
-  hint.textContent = "↔ Ziehen zum 360° Drehen · Zoomen möglich";
-
-  if (bitmeGlbCurrentSrc !== src) {
-    bitmeGlbCurrentSrc = src;
-    loader.classList.remove("hidden");
-    document.getElementById("bitmeLoadingText").textContent = "Lade " + src.replace("models/", "") + "…";
-    viewer.setAttribute("src", src);
-  }
+  document.getElementById("p-bitme")?.classList.remove("on");
 }
-
-(function initBitMeModelViewerEvents() {
-  const viewer = document.getElementById("bitmeModelViewer");
-  const canvas = document.getElementById("bitme3DCanvas");
-  const loader = document.getElementById("bitmeLoadingOverlay");
-  const hint = document.getElementById("bitmeDragHint");
-  if (!viewer) return;
-
-  viewer.addEventListener("load", () => {
-    loader.classList.add("hidden");
-  });
-  viewer.addEventListener("error", () => {
-    loader.classList.add("hidden");
-    bitmeGlbFallbackActive = true;
-    viewer.classList.add("hidden");
-    canvas.classList.remove("hidden");
-    hint.textContent = "GLB konnte nicht geladen werden – Vorschau aktiv";
-    drawBitMeAvatarOnCanvas(canvas, draftBitMe, bitmeYaw);
-    startBitMe3DLoop();
-  });
-})();
 
 function updateBitMe3DUI() {
-  const m = BITME_MODELS[draftBitMe.selectedStandardModel] || BITME_MODELS.m1;
-  document.getElementById("bitmeModelPill").textContent =
-    m.label + (draftBitMe.isPersonalized ? " · Personalisiert" : "");
-  document.querySelectorAll("[data-bm-model]").forEach(btn => {
-    btn.classList.toggle("sel", btn.dataset.bmModel === draftBitMe.selectedStandardModel);
-  });
-  loadRealBitMeGlb(draftBitMe.selectedStandardModel);
-  if (bitmeGlbFallbackActive) {
-    drawBitMeAvatarOnCanvas(document.getElementById("bitme3DCanvas"), draftBitMe, bitmeYaw);
-  }
-  if (document.getElementById("p-bitme-assistant").classList.contains("on")) {
-    drawBitMeAvatarOnCanvas(document.getElementById("bitmeMiniCanvas"), draftBitMe, 0.2);
-    renderBitMeAssistantTags();
-  }
-}
-
-function startBitMe3DLoop() {
-  if (bitmeAnimFrame) cancelAnimationFrame(bitmeAnimFrame);
-  function tick() {
-    const active = document.getElementById("p-bitme").classList.contains("on") && bitmeGlbFallbackActive;
-    if (!active) { bitmeAnimFrame = null; return; }
-    if (bitmeAutoRotate && !bitmeDragging) {
-      bitmeYaw = (bitmeYaw + 0.012) % (Math.PI * 2);
-      drawBitMeAvatarOnCanvas(document.getElementById("bitme3DCanvas"), draftBitMe, bitmeYaw);
-    }
-    bitmeAnimFrame = requestAnimationFrame(tick);
-  }
-  bitmeAnimFrame = requestAnimationFrame(tick);
+  // Legacy-Hook bleibt als No-Op erhalten fuer Abwaertskompatibilitaet
 }
 
 async function saveBitMeToCloud(showMessage) {
-  if (!currentUser) return;
-  const payload = Object.assign({}, draftBitMe, {
-    skinColor: hexToArgbInt(draftBitMe.skinHex),
-    hairColor: hexToArgbInt(draftBitMe.hairHex),
-    skin: draftBitMe.skinHex,
-    shirt: draftBitMe.topColor
-  });
-  currentUser.bitme = payload;
-  upsertSavedUser(currentUser);
-  if (cloudConnected && window.FKCloud && currentUser.uid && !currentUser.isGuest) {
-    try {
-      await window.FKCloud.updateUserProfile(currentUser.uid, { bitMeConfig: payload });
-      if (showMessage) showToast("Gespeichert!");
-    } catch (_) {
-      if (showMessage) showToast("Lokal gespeichert!");
-    }
-  } else if (showMessage) {
-    showToast("Lokal gespeichert!");
-  }
+  if (showMessage) showToast("Bitte über den Button im BitMe Editor speichern.");
 }
 
 function openBitMe() {
   if (!currentUser) return;
   if (currentUser.isGuest) { showToast("BitMe ist für Gäste nicht verfügbar."); return; }
-  draftBitMe = normalizeBitMeConfig(currentUser.bitme);
-  bitmeYaw = 0.25;
   openPage("p-bitme");
-  updateBitMe3DUI();
+  const host = document.getElementById("webappBitMeEditorHost");
+  if (!host || !window.FKBitMe) {
+    if (host) host.innerHTML = "<div role='alert' style='padding:14px;color:#dc2626;'>BitMe Editor nicht geladen.</div>";
+    return;
+  }
+  activeWebAppBitMeEditor = window.FKBitMe.renderEditor(host, {
+    mode: "member",
+    initialConfig: currentUser.bitMeProfile || currentUser.bitme || null,
+    templates: cachedBitMeTemplates,
+    sourceLabel: "Cloud (users / Storage bitme_renders)",
+    onCancel: () => {
+      document.getElementById("p-bitme")?.classList.remove("on");
+    },
+    onSave: async ({ config, blob, ext, previewDataUrl }) => {
+      let imageUrl = previewDataUrl;
+      let storagePath = "";
+      if (cloudConnected && window.FKCloud && currentUser.uid && !currentUser.isGuest) {
+        try {
+          const up = await window.FKCloud.uploadBitMeRender(currentUser.uid, blob, ext, false);
+          imageUrl = up.url || previewDataUrl;
+          storagePath = up.storagePath || "";
+        } catch (upErr) {
+          console.warn("BitMe Storage upload fallback:", upErr);
+        }
+        await window.FKCloud.saveUserBitMe(currentUser.uid, config, imageUrl, storagePath, true);
+      }
+      currentUser.bitMeProfile = config;
+      currentUser.bitMeImageUrl = imageUrl;
+      currentUser.bitMeImagePath = storagePath;
+      currentUser.useBitMeAvatar = true;
+      upsertSavedUser(currentUser);
+      if (typeof renderHome === "function") try { renderHome(); } catch (_) {}
+      if (typeof renderCommunity === "function") try { renderCommunity(); } catch (_) {}
+      showToast("BitMe gerendert und in der Cloud gespeichert!");
+    },
+    onDeleteBitMe: async () => {
+      if (cloudConnected && window.FKCloud && currentUser.uid && !currentUser.isGuest) {
+        await window.FKCloud.deleteUserBitMe(currentUser.uid, currentUser.bitMeImagePath || "");
+      }
+      currentUser.useBitMeAvatar = false;
+      currentUser.bitMeImageUrl = "";
+      currentUser.bitMeImagePath = "";
+      upsertSavedUser(currentUser);
+      if (typeof renderHome === "function") try { renderHome(); } catch (_) {}
+      if (typeof renderCommunity === "function") try { renderCommunity(); } catch (_) {}
+      showToast("BitMe gelöscht – dein normales Profilbild bleibt aktiv.");
+    }
+  });
+  if (!unsubWebAppBitMeTemplates && window.FKCloud && typeof window.FKCloud.subscribeBitMeTemplates === "function") {
+    unsubWebAppBitMeTemplates = window.FKCloud.subscribeBitMeTemplates(list => {
+      cachedBitMeTemplates = list || [];
+      if (activeWebAppBitMeEditor && typeof activeWebAppBitMeEditor.setTemplates === "function") {
+        activeWebAppBitMeEditor.setTemplates(cachedBitMeTemplates);
+      }
+    });
+  }
 }
 
-// 3D Viewport Drag-to-Rotate (Fallback-Canvas wenn file://)
-(function initBitMeDrag() {
-  const vp = document.getElementById("bitme3DViewport");
-  vp.addEventListener("pointerdown", e => {
-    if (!bitmeGlbFallbackActive || e.target.closest("button")) return;
-    bitmeDragging = true;
-    bitmeDragStartX = e.clientX;
-    bitmeDragStartYaw = bitmeYaw;
-    try { vp.setPointerCapture(e.pointerId); } catch (_) {}
-  });
-  vp.addEventListener("pointermove", e => {
-    if (!bitmeGlbFallbackActive || !bitmeDragging) return;
-    const dx = e.clientX - bitmeDragStartX;
-    bitmeYaw = bitmeDragStartYaw + dx * 0.015;
-    drawBitMeAvatarOnCanvas(document.getElementById("bitme3DCanvas"), draftBitMe, bitmeYaw);
-  });
-  const endDrag = () => { bitmeDragging = false; };
-  vp.addEventListener("pointerup", endDrag);
-  vp.addEventListener("pointercancel", endDrag);
-})();
-
-document.getElementById("btnBitMeAutoRot").onclick = e => {
-  bitmeAutoRotate = !bitmeAutoRotate;
-  e.target.classList.toggle("on", bitmeAutoRotate);
-  const viewer = document.getElementById("bitmeModelViewer");
-  if (viewer) {
-    if (bitmeAutoRotate) viewer.setAttribute("auto-rotate", "");
-    else viewer.removeAttribute("auto-rotate");
-  }
-};
-
-document.querySelectorAll("[data-bm-model]").forEach(btn => {
-  btn.onclick = () => {
-    const key = btn.dataset.bmModel;
-    const wasFemale = draftBitMe.selectedStandardModel.startsWith("f");
-    const isFemale = key.startsWith("f");
-    draftBitMe.selectedStandardModel = key;
-    if (!draftBitMe.isPersonalized && wasFemale !== isFemale) {
-      draftBitMe.hairStyle = isFemale ? "Lang" : "Kurz";
-      draftBitMe.topStyle = isFemale ? "Sport-BH" : "T-Shirt";
-      draftBitMe.bottomStyle = isFemale ? "Leggings" : "Jogginghose";
-    }
-    updateBitMe3DUI();
-  };
-});
-
-document.getElementById("btnSaveBitMe").onclick = () => saveBitMeToCloud(true);
-
-// BitME Photo Screen (BitMePhotoActivity.kt)
-document.getElementById("btnBitMePersonalize").onclick = () => {
-  bitmePhotoDataUrl = null;
-  const card = document.getElementById("bitmePhotoCard");
-  card.innerHTML = "<svg viewBox='0 0 24 24'><use href='#i-user'/></svg><div class='bitme-photo-instr' id='bitmePhotoInstr'>Foto aufnehmen oder auswählen</div>";
-  document.getElementById("btnBitMePhotoConfirm").classList.add("hidden");
-  document.getElementById("bitmeCamInput").value = "";
-  document.getElementById("bitmeGalInput").value = "";
-  openPage("p-bitme-photo", true);
-};
+const btnCloseBitMePage = document.getElementById("btnCloseBitMePage");
+if (btnCloseBitMePage) btnCloseBitMePage.onclick = closeBitMeEditorSafe;
 
 function handleBitMePhotoFile(file) {
   if (!file) return;
@@ -13929,7 +13792,7 @@ window.addEventListener("message", ev => {
         if (pg) pg.classList.remove("on");
       },
       onOpenMenu: () => document.getElementById("openMenu")?.click(),
-      onOpenBitMe: () => openPage("p-bitme"),
+      onOpenBitMe: () => openBitMe(),
       toast: msg => showToast(msg)
     });
   }

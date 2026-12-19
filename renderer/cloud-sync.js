@@ -11644,6 +11644,149 @@
     async deleteBrandMedia(storagePath) {
       if (!storagePath || !init() || !storage) return;
       try { await storage.ref(String(storagePath)).delete(); } catch (_) {}
+    },
+
+    // =========================================================================
+    // BITME NEU: CLOUD STORAGE & STRUKTURIERTE DATEN (kein natives 3D)
+    // =========================================================================
+    async uploadBitMeRender(ownerId, blob, ext, isTemplate) {
+      if (!init() || !blob) throw new Error("Render-Daten fehlen.");
+      const safeExt = String(ext || "png").toLowerCase() === "gif" ? "gif" : "png";
+      const contentType = safeExt === "gif" ? "image/gif" : "image/png";
+      const safeOwner = String(ownerId || getCurrentAuthUid() || "studio").replace(/[^a-zA-Z0-9_-]/g, "_");
+      const storagePath = isTemplate
+        ? `bitme_templates/tpl_${Date.now()}_${safeOwner}.${safeExt}`
+        : `bitme_renders/${safeOwner}/avatar_${Date.now()}.${safeExt}`;
+      if (storage) {
+        const ref = storage.ref(storagePath);
+        await ref.put(blob, { contentType });
+        const url = await ref.getDownloadURL();
+        return { url, storagePath, contentType, ext: safeExt };
+      }
+      throw new Error("Firebase Storage nicht initialisiert.");
+    },
+
+    async saveUserBitMe(uid, bitMeProfile, imageUrl, storagePath, useBitMeAvatar) {
+      if (!init() || !uid) throw new Error("Benutzer-ID fehlt.");
+      const nowMs = Date.now();
+      const cleanProfile = Object.assign({}, bitMeProfile || {}, {
+        updatedAt: nowMs
+      });
+      // WICHTIG: profilePicUrl bleibt zu 100 % unberuehrt!
+      await db.collection("users").doc(String(uid)).set({
+        bitMeProfile: cleanProfile,
+        bitMeImageUrl: String(imageUrl || ""),
+        bitMeImagePath: String(storagePath || ""),
+        useBitMeAvatar: useBitMeAvatar !== false,
+        bitMeUpdatedAt: nowMs
+      }, { merge: true });
+      return { ok: true, updatedAt: nowMs, bitMeImageUrl: String(imageUrl || ""), bitMeProfile: cleanProfile };
+    },
+
+    async deleteUserBitMe(uid, storagePath) {
+      if (!init() || !uid) throw new Error("Benutzer-ID fehlt.");
+      if (storagePath && storage) {
+        try { await storage.ref(String(storagePath)).delete(); } catch (_) {}
+      }
+      // WICHTIG: Normales Community-Profilbild (profilePicUrl) bleibt unveraendert erhalten!
+      await db.collection("users").doc(String(uid)).set({
+        useBitMeAvatar: false,
+        bitMeImageUrl: "",
+        bitMeImagePath: "",
+        bitMeUpdatedAt: Date.now()
+      }, { merge: true });
+      return { ok: true };
+    },
+
+    subscribeBitMeTemplates(onUpdate, onError) {
+      if (!init()) {
+        if (typeof onError === "function") onError(new Error("Cloud nicht initialisiert"));
+        return () => {};
+      }
+      const unsub = db.collection("bitme_templates").orderBy("updatedAt", "desc").limit(80).onSnapshot(
+        snap => {
+          const list = snap.docs.map(doc => Object.assign({ id: doc.id }, doc.data() || {}));
+          onUpdate(list, { source: "Cloud (bitme_templates)", syncedAt: Date.now() });
+        },
+        err => { if (typeof onError === "function") onError(err); }
+      );
+      return trackUnsub(unsub);
+    },
+
+    async saveBitMeTemplate(tpl, actor) {
+      if (!init()) throw new Error("Cloud nicht initialisiert.");
+      const nowMs = Date.now();
+      const actorName = String((actor && (actor.view_username || actor.firstName)) || "Studio Manager");
+      const docId = tpl && tpl.id ? String(tpl.id) : ("tpl_" + nowMs);
+      const payload = {
+        name: String((tpl && tpl.name) || "BitMe Vorlage").trim().slice(0, 100),
+        promptUsed: String((tpl && tpl.promptUsed) || "").trim().slice(0, 600),
+        imageUrl: String((tpl && tpl.imageUrl) || ""),
+        storagePath: String((tpl && tpl.storagePath) || ""),
+        ext: String((tpl && tpl.ext) || "png"),
+        version: Math.max(1, Number((tpl && tpl.version) || 1)),
+        license: "FitnessKind Eigenentwicklung (lizenzfrei)",
+        config: (tpl && tpl.config && typeof tpl.config === "object") ? tpl.config : {},
+        updatedAt: nowMs,
+        updatedBy: actorName
+      };
+      await db.collection("bitme_templates").doc(docId).set(payload, { merge: true });
+      return Object.assign({ id: docId }, payload);
+    },
+
+    async deleteBitMeTemplate(docId, storagePath) {
+      if (!init() || !docId) throw new Error("Vorlagen-ID fehlt.");
+      await db.collection("bitme_templates").doc(String(docId)).delete();
+      if (storagePath && storage) {
+        try { await storage.ref(String(storagePath)).delete(); } catch (_) {}
+      }
+      return { ok: true };
+    },
+
+    subscribeBitMeRenderProvider(onUpdate, onError) {
+      if (!init()) {
+        if (typeof onError === "function") onError(new Error("Cloud nicht initialisiert"));
+        return () => {};
+      }
+      const unsub = db.collection("webtool_config").doc("bitme_render_provider").onSnapshot(
+        snap => onUpdate(snap.exists ? (snap.data() || {}) : {}, { source: "Cloud (webtool_config/bitme_render_provider)", syncedAt: Date.now() }),
+        err => { if (typeof onError === "function") onError(err); }
+      );
+      return trackUnsub(unsub);
+    },
+
+    async saveBitMeRenderProvider(cfg, actor) {
+      if (!init()) throw new Error("Cloud nicht initialisiert.");
+      const nowMs = Date.now();
+      const actorName = String((actor && (actor.view_username || actor.firstName)) || "Admin");
+      if (cfg && cfg.disconnect) {
+        const dis = {
+          connected: false,
+          providerId: "",
+          providerLabel: "",
+          apiKeyMasked: "",
+          hasApiKey: false,
+          status: "nicht_verbunden",
+          updatedAt: nowMs,
+          updatedBy: actorName
+        };
+        await db.collection("webtool_config").doc("bitme_render_provider").set(dis, { merge: true });
+        return dis;
+      }
+      const rawKey = String((cfg && cfg.apiKey) || "").trim();
+      const masked = rawKey ? ("••••" + rawKey.slice(-4)) : "";
+      const payload = {
+        providerId: String((cfg && cfg.providerId) || "openai_image"),
+        providerLabel: String((cfg && cfg.providerLabel) || "OpenAI Image"),
+        connected: !!rawKey,
+        status: rawKey ? "bereit_braucht_server_proxy" : "nicht_verbunden",
+        hasApiKey: !!rawKey,
+        apiKeyMasked: masked,
+        updatedAt: nowMs,
+        updatedBy: actorName
+      };
+      await db.collection("webtool_config").doc("bitme_render_provider").set(payload, { merge: true });
+      return payload;
     }
   };
 
