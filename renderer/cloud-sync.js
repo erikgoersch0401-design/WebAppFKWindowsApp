@@ -12177,6 +12177,141 @@
         }
       });
       return { cellId, cellLat: qLat, cellLng: qLng };
+    },
+
+    // --- Zentrale Karten-API-Konfiguration (admin_config/map_config) ---
+    maskApiKey(rawKey) {
+      const k = String(rawKey || "").trim();
+      if (!k) return "";
+      if (k.length <= 8) return k.slice(0, 2) + "…" + k.slice(-2);
+      return k.slice(0, 4) + "…" + k.slice(-4);
+    },
+
+    subscribeMapConfig(onUpdate, onError) {
+      if (!init()) {
+        if (typeof onError === "function") onError(new Error("Cloud nicht initialisiert"));
+        return () => {};
+      }
+      const unsub = db.collection("admin_config").doc("map_config").onSnapshot(
+        snap => {
+          const data = snap.exists ? (snap.data() || {}) : {};
+          const apiKey = String(data.apiKey || "").trim();
+          const cfg = {
+            provider: String(data.provider || "carto").trim() || "carto",
+            providerLabel: String(data.providerLabel || "CARTO Basemaps").trim() || "CARTO Basemaps",
+            apiKey,
+            apiKeyMasked: String(data.apiKeyMasked || this.maskApiKey(apiKey)).trim(),
+            configured: !!apiKey,
+            lastTestOk: !!data.lastTestOk,
+            lastTestMessage: String(data.lastTestMessage || "").trim(),
+            lastTestedAt: Number(data.lastTestedAt || 0),
+            unrestrictedWarningAck: !!data.unrestrictedWarningAck,
+            updatedAt: Number(data.updatedAt || 0),
+            updatedBy: String(data.updatedBy || "").trim(),
+            source: snap.exists ? "Cloud (admin_config/map_config)" : "Cloud (noch nicht eingerichtet)"
+          };
+          if (typeof onUpdate === "function") onUpdate(cfg, { source: cfg.source, syncedAt: Date.now() });
+        },
+        err => {
+          if (typeof onError === "function") onError(err);
+        }
+      );
+      return trackUnsub(unsub);
+    },
+
+    async getMapConfigFresh() {
+      if (!init()) throw new Error("Cloud nicht initialisiert");
+      const snap = await db.collection("admin_config").doc("map_config").get({ source: "server" }).catch(() =>
+        db.collection("admin_config").doc("map_config").get()
+      );
+      const data = snap && snap.exists ? (snap.data() || {}) : {};
+      const apiKey = String(data.apiKey || "").trim();
+      return {
+        provider: String(data.provider || "carto").trim() || "carto",
+        providerLabel: String(data.providerLabel || "CARTO Basemaps").trim() || "CARTO Basemaps",
+        apiKey,
+        apiKeyMasked: String(data.apiKeyMasked || this.maskApiKey(apiKey)).trim(),
+        configured: !!apiKey,
+        lastTestOk: !!data.lastTestOk,
+        lastTestMessage: String(data.lastTestMessage || "").trim(),
+        lastTestedAt: Number(data.lastTestedAt || 0),
+        unrestrictedWarningAck: !!data.unrestrictedWarningAck,
+        updatedAt: Number(data.updatedAt || 0),
+        updatedBy: String(data.updatedBy || "").trim(),
+        source: snap && snap.exists ? "Cloud (admin_config/map_config)" : "Cloud (noch nicht eingerichtet)"
+      };
+    },
+
+    async saveMapConfig(payload, actor) {
+      if (!init()) throw new Error("Cloud nicht initialisiert");
+      const actorRole = String((actor && actor.role) || "").toLowerCase();
+      const isAdm = !actor || actor.isAdmin === true || actorRole.includes("admin") || actorRole.includes("inhaber") || actorRole.includes("leitung");
+      if (!isAdm) {
+        throw new Error("Nur Administratoren dürfen den Karten-API-Key ändern.");
+      }
+      const apiKey = String((payload && payload.apiKey) || "").trim();
+      const masked = this.maskApiKey(apiKey);
+      const nowMs = Date.now();
+      const actorName = String((actor && (actor.view_username || actor.displayName || actor.username)) || "Admin").replace(/@.*$/, "").trim().slice(0, 120) || "Admin";
+      const actorUid = String((typeof getCurrentAuthUid === "function" ? getCurrentAuthUid() : "") || (actor && (actor.uid || actor.id || actor.save_username)) || "admin").trim().slice(0, 120);
+      const docData = {
+        provider: String((payload && payload.provider) || "carto").trim().slice(0, 40),
+        providerLabel: String((payload && payload.providerLabel) || "CARTO Basemaps").trim().slice(0, 80),
+        apiKey: apiKey.slice(0, 512),
+        apiKeyMasked: masked.slice(0, 64),
+        lastTestOk: !!(payload && payload.lastTestOk),
+        lastTestMessage: String((payload && payload.lastTestMessage) || "").trim().slice(0, 400),
+        lastTestedAt: Number((payload && payload.lastTestedAt) || nowMs),
+        unrestrictedWarningAck: !!(payload && payload.unrestrictedWarningAck),
+        updatedAt: nowMs,
+        updatedBy: actorName
+      };
+      await db.collection("admin_config").doc("map_config").set(docData, { merge: true });
+      // Audit-Log im strikten brand_audit_log-Schema OHNE Schluesselwert!
+      try {
+        await db.collection("brand_audit_log").add({
+          timestamp: nowMs,
+          action: "map_config_updated",
+          actorUid,
+          actorName,
+          details: `Karten-API (${docData.providerLabel}) aktualisiert (${masked || "leer"}) · Test: ${docData.lastTestOk ? "OK" : "Fehler/Ausstehend"}`
+        });
+      } catch (_) {}
+      return Object.assign({ configured: !!apiKey }, docData);
+    },
+
+    async deleteMapConfig(actor) {
+      if (!init()) throw new Error("Cloud nicht initialisiert");
+      const actorRole = String((actor && actor.role) || "").toLowerCase();
+      const isAdm = !actor || actor.isAdmin === true || actorRole.includes("admin") || actorRole.includes("inhaber") || actorRole.includes("leitung");
+      if (!isAdm) {
+        throw new Error("Nur Administratoren dürfen den Karten-API-Key löschen.");
+      }
+      const nowMs = Date.now();
+      const actorName = String((actor && (actor.view_username || actor.displayName || actor.username)) || "Admin").replace(/@.*$/, "").trim().slice(0, 120) || "Admin";
+      const actorUid = String((typeof getCurrentAuthUid === "function" ? getCurrentAuthUid() : "") || (actor && (actor.uid || actor.id || actor.save_username)) || "admin").trim().slice(0, 120);
+      await db.collection("admin_config").doc("map_config").set({
+        provider: "carto",
+        providerLabel: "CARTO Basemaps",
+        apiKey: "",
+        apiKeyMasked: "",
+        lastTestOk: false,
+        lastTestMessage: "Karten-API-Key wurde vom Admin entfernt.",
+        lastTestedAt: nowMs,
+        unrestrictedWarningAck: false,
+        updatedAt: nowMs,
+        updatedBy: actorName
+      }, { merge: true });
+      try {
+        await db.collection("brand_audit_log").add({
+          timestamp: nowMs,
+          action: "map_config_deleted",
+          actorUid,
+          actorName,
+          details: "Karten-API-Key entfernt"
+        });
+      } catch (_) {}
+      return { ok: true, updatedAt: nowMs };
     }
   };
 

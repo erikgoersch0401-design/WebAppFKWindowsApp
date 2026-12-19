@@ -1254,6 +1254,25 @@
       ctx.fill();
     }
 
+    // Meshy-Abgleich: Weiche Stoff-Falten, Brust-Kontur & Saum-Schatten am Oberteil
+    ctx.save();
+    ctx.strokeStyle = rgba("#000000", 0.16);
+    ctx.lineWidth = 2.0;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(cx - waistHalf * 0.52, torsoTopY + 38);
+    ctx.quadraticCurveTo(cx - waistHalf * 0.44, torsoTopY + 72, cx - waistHalf * 0.56, torsoBotY - 12);
+    ctx.moveTo(cx + waistHalf * 0.52, torsoTopY + 38);
+    ctx.quadraticCurveTo(cx + waistHalf * 0.44, torsoTopY + 72, cx + waistHalf * 0.56, torsoBotY - 12);
+    ctx.stroke();
+    // Subtiler Brust-/Schluesselbein-Lichtakzent
+    const chestSpec = ctx.createRadialGradient(cx, torsoTopY + 34, 4, cx, torsoTopY + 40, shHalf * 0.72);
+    chestSpec.addColorStop(0, rgba("#ffffff", 0.14));
+    chestSpec.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = chestSpec;
+    ctx.fillRect(cx - shHalf, torsoTopY + 8, shHalf * 2, 68);
+    ctx.restore();
+
     // Jacken-Layer ueber dem Oberteil (Zip-Jacke, Bomber, Trainingsjacke, Jeansjacke, Coach-Weste, Bikerjacke)
     if (cfg.jacketStyle !== "none") {
       drawJacketLayer(ctx, cx, shHalf, waistHalf, hipHalf, torsoTopY, torsoBotY, cfg.jacketStyle, jacketHex);
@@ -1290,20 +1309,28 @@
     }
 
     // -------------------------------------------------------------------------
-    // 4f. HALS & KOPF (Volumetrisches 3D-Gesicht mit Subsurface-Licht & Schatten)
+    // 4f. HALS & KOPF (Meshy-Abgleich: Schluesselbein, Wangenknochen, Rim-Light)
     // -------------------------------------------------------------------------
-    // Hals mit Kinn-Schatten
-    const neckG = makeCylinderGrad(ctx, cx - 18, cx + 18, skin, 0.12, 0.24);
+    // Hals mit Kinn-Schatten & Schluesselbein-Modellierung
+    const neckG = makeCylinderGrad(ctx, cx - 18, cx + 18, skin, 0.14, 0.26);
     ctx.fillStyle = neckG;
     ctx.beginPath();
     ctx.roundRect(cx - 17, 178, 34, 42, 12);
     ctx.fill();
     // Weicher Kinn-Schatten auf dem Hals
     const chinAO = ctx.createRadialGradient(cx, 190, 4, cx, 192, 24);
-    chinAO.addColorStop(0, rgba(skinDeep, 0.65));
+    chinAO.addColorStop(0, rgba(skinDeep, 0.68));
     chinAO.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = chinAO;
     ctx.fillRect(cx - 22, 178, 44, 30);
+    // Dezente Schluesselbein-Schatten/Highlights (wie Meshy-Referenz)
+    ctx.strokeStyle = rgba(skinDeep, 0.34);
+    ctx.lineWidth = 1.6;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(cx - 22, 214); ctx.quadraticCurveTo(cx - 10, 219, cx - 3, 217);
+    ctx.moveTo(cx + 22, 214); ctx.quadraticCurveTo(cx + 10, 219, cx + 3, 217);
+    ctx.stroke();
 
     // Ohren (links & rechts mit einstellbarer Form/Groesse, Hoergeraet & Ohr-Piercings)
     const earRx = cfg.earStyle === "small" ? 8 : (cfg.earStyle === "large" ? 13 : 10);
@@ -1396,15 +1423,28 @@
     ctx.bezierCurveTo(cx - cheekW - 3, 96, cx - 48, 66, cx, 66);
     ctx.closePath();
     ctx.fill();
+    // Feine Kiefer- & Gesichtskontur (hebt das Gesicht gegen jeden Hintergrund ab)
+    ctx.strokeStyle = rgba(skinDeep, 0.34);
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
 
     // Rim-Light rechts am Gesicht fuer echten 3D-Studioschein
-    ctx.strokeStyle = rgba("#ffffff", 0.22);
+    ctx.strokeStyle = rgba("#ffffff", 0.24);
     ctx.lineWidth = 2.2;
     ctx.beginPath();
     ctx.arc(cx + 4, 132, 54, -0.55, 0.72);
     ctx.stroke();
 
-    // Warmer Wangen-Glow (Subsurface Scattering Look)
+    // Stirn-, Wangenknochen- & Kinn-Glanzlichter (Meshy Sculpted Look)
+    const foreheadHi = ctx.createRadialGradient(cx - 6, 94, 2, cx - 4, 96, 22);
+    foreheadHi.addColorStop(0, rgba("#ffffff", 0.16));
+    foreheadHi.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = foreheadHi;
+    ctx.beginPath();
+    ctx.ellipse(cx - 4, 96, 22, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Warmer Wangen-Glow (Subsurface Scattering Look) + Wangenknochen-Highlight
     [-1, 1].forEach(dir => {
       const ch = ctx.createRadialGradient(cx + dir * 30, 148, 2, cx + dir * 30, 148, 19);
       ch.addColorStop(0, "rgba(232, 105, 95, 0.22)");
@@ -1412,6 +1452,14 @@
       ctx.fillStyle = ch;
       ctx.beginPath();
       ctx.arc(cx + dir * 30, 148, 19, 0, Math.PI * 2);
+      ctx.fill();
+
+      const cb = ctx.createRadialGradient(cx + dir * 28, 139, 1, cx + dir * 28, 140, 11);
+      cb.addColorStop(0, rgba("#ffffff", 0.15));
+      cb.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = cb;
+      ctx.beginPath();
+      ctx.ellipse(cx + dir * 28, 140, 11, 6, dir * -0.25, 0, Math.PI * 2);
       ctx.fill();
     });
 
@@ -1772,13 +1820,19 @@
       ctx.restore();
     }
 
-    // Hand (3D-Shading)
-    const handG = ctx.createRadialGradient(arm.wr.x - 3, arm.wr.y - 3, 2, arm.wr.x, arm.wr.y, 13);
-    handG.addColorStop(0, shadeHex(skin, 0.16));
+    // Geformte Hand mit Handflaeche & Daumen (Meshy-Abgleich statt Kugel-Kreis)
+    const hy = arm.wr.y + (pose === "stand" ? 6 : 0);
+    const thumbDir = side === "left" ? 1 : -1;
+    const handG = ctx.createRadialGradient(arm.wr.x - 3, hy - 3, 2, arm.wr.x, hy, 14);
+    handG.addColorStop(0, shadeHex(skin, 0.18));
     handG.addColorStop(1, shadeHex(skin, -0.22));
     ctx.fillStyle = handG;
     ctx.beginPath();
-    ctx.arc(arm.wr.x, arm.wr.y + (pose === "stand" ? 6 : 0), 11, 0, Math.PI * 2);
+    ctx.ellipse(arm.wr.x, hy + 1, 9.5, 12.2, thumbDir * -0.08, 0, Math.PI * 2);
+    ctx.fill();
+    // Daumen-Kontur
+    ctx.beginPath();
+    ctx.ellipse(arm.wr.x + thumbDir * 8.5, hy - 2, 4.2, 7.2, thumbDir * 0.42, 0, Math.PI * 2);
     ctx.fill();
 
     // Posen-Extras (Hantel bei Training, Daumen hoch, Peace-Finger)
@@ -1868,26 +1922,46 @@
   function drawShoe3D(ctx, x, y, dir, style, hex) {
     ctx.save();
     ctx.translate(x, y);
-    const w = style === "boots" ? 36 : 38;
-    const h = style === "high_tops" || style === "boots" ? 26 : 19;
-    const sg = makeCylinderGrad(ctx, -w / 2, w / 2, hex, 0.22, 0.24);
+    const w = style === "boots" ? 38 : 41;
+    const h = style === "high_tops" || style === "boots" ? 27 : 20;
+    // Bodenschatten direkt unter dem Schuh
+    ctx.fillStyle = "rgba(0,0,0,0.28)";
+    ctx.beginPath();
+    ctx.ellipse(0, 11.5, w * 0.56, 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    const sg = makeCylinderGrad(ctx, -w / 2, w / 2, hex, 0.24, 0.26);
     ctx.fillStyle = sg;
     ctx.beginPath();
-    ctx.roundRect(-w / 2, -h + 8, w, h, [11, 11, 7, 7]);
+    ctx.roundRect(-w / 2, -h + 8, w, h, [12, 12, 7, 7]);
     ctx.fill();
-    // 3D-Sohle
-    ctx.fillStyle = style === "boots" ? "#1e293b" : "#ffffff";
+    // Fersenkragen / Knöchel-Detail
+    ctx.fillStyle = shadeHex(hex, -0.22);
     ctx.beginPath();
-    ctx.roundRect(-w / 2 - 2, 4, w + 4, 8, 4);
+    ctx.roundRect(-w / 2 + 5, -h + 5, w - 10, 6, 3);
     ctx.fill();
+    // Zehenkappen-Glanz (Meshy Sneaker-Look)
+    ctx.fillStyle = rgba("#ffffff", 0.22);
+    ctx.beginPath();
+    ctx.ellipse(dir * 5, -1, 10, 4.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // 3D-Mittelsohle + Profilkante
+    ctx.fillStyle = style === "boots" ? "#1e293b" : "#f8fafc";
+    ctx.beginPath();
+    ctx.roundRect(-w / 2 - 2.5, 3.5, w + 5, 8.5, 4.5);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(15,23,42,0.22)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-w / 2, 8.5); ctx.lineTo(w / 2, 8.5);
+    ctx.stroke();
     // FitnessKind roter Fersen-Akzent
     ctx.fillStyle = "#cc1818";
-    ctx.fillRect(dir < 0 ? w / 2 - 9 : -w / 2 + 1, 0, 8, 4);
+    ctx.fillRect(dir < 0 ? w / 2 - 10 : -w / 2 + 2, 0, 8, 4);
     // Schnuersenkel
     if (style !== "slides" && style !== "loafers") {
-      ctx.strokeStyle = rgba("#94a3b8", 0.8);
-      ctx.lineWidth = 1.6;
-      [-4, 0, 4].forEach(oy => {
+      ctx.strokeStyle = rgba("#e2e8f0", 0.88);
+      ctx.lineWidth = 1.7;
+      [-5, -1, 3].forEach(oy => {
         ctx.beginPath();
         ctx.moveTo(-7, oy - 3);
         ctx.lineTo(7, oy - 3);

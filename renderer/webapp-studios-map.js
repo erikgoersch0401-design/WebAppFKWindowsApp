@@ -95,7 +95,21 @@
   let studiosMeta = { source: "Cloud (studios)", syncedAt: Date.now(), error: "" };
   let presenceMeta = { source: "Cloud (community_map_presence)", syncedAt: 0, error: "" };
   let heatmapMeta = { source: "Cloud (community_map_heatmap)", syncedAt: 0, error: "" };
-  let tileErrorState = { failed: 0, loaded: 0, provider: "CartoDB Dark", lastErrAt: 0 };
+  let tileErrorState = { failed: 0, loaded: 0, provider: "CARTO Basemaps", lastErrAt: 0 };
+  let mapApiState = {
+    provider: "carto",
+    providerLabel: "CARTO Basemaps",
+    apiKey: "",
+    apiKeyMasked: "",
+    configured: false,
+    status: "checking", // "checking" | "ok" | "missing" | "invalid"
+    errorReason: "",
+    checkedAt: 0,
+    lastTestedAt: 0,
+    source: "Cloud (admin_config/map_config)"
+  };
+  let unsubMapConfig = null;
+  let lastProbedApiKey = "__unset__";
 
   let ownLocation = null; // { lat, lng, accuracy, updatedAt, label }
   let livePresences = []; // Array of community_map_presence docs
@@ -1086,13 +1100,112 @@
         }
       );
     }
+    // 3. Zentrale Karten-API-Konfiguration (admin_config/map_config) live beobachten
+    if (typeof window.FKCloud.subscribeMapConfig === "function") {
+      unsubMapConfig = window.FKCloud.subscribeMapConfig(
+        (cfg, meta) => {
+          const nextKey = String((cfg && cfg.apiKey) || "").trim();
+          mapApiState.provider = (cfg && cfg.provider) || "carto";
+          mapApiState.providerLabel = (cfg && cfg.providerLabel) || "CARTO Basemaps";
+          mapApiState.apiKey = nextKey;
+          mapApiState.apiKeyMasked = (cfg && cfg.apiKeyMasked) || "";
+          mapApiState.configured = !!nextKey;
+          mapApiState.lastTestedAt = Number((cfg && cfg.lastTestedAt) || 0);
+          mapApiState.source = (meta && meta.source) || (cfg && cfg.source) || "Cloud (admin_config/map_config)";
+          if (!nextKey) {
+            mapApiState.status = "missing";
+            mapApiState.errorReason = "Karten-API-Key fehlt (CARTO Basemaps).";
+            mapApiState.checkedAt = Date.now();
+            lastProbedApiKey = "";
+            if (hostEl) {
+              const tl = hostEl.querySelector("#fkMapTiles");
+              if (tl) { tl.dataset.lastKey = ""; tl.innerHTML = ""; }
+            }
+            renderLoadErrorBar();
+          } else if (nextKey !== lastProbedApiKey) {
+            lastProbedApiKey = nextKey;
+            probeCartoApiKey(nextKey);
+          }
+        },
+        err => {
+          mapApiState.status = mapApiState.apiKey ? "invalid" : "missing";
+          mapApiState.errorReason = "Cloud-Fehler (map_config): " + String((err && err.message) || err);
+          mapApiState.checkedAt = Date.now();
+          renderLoadErrorBar();
+        }
+      );
+    } else if (!mapApiState.apiKey) {
+      mapApiState.status = "missing";
+      mapApiState.errorReason = "Karten-API-Key fehlt (CARTO Basemaps).";
+      mapApiState.checkedAt = Date.now();
+      renderLoadErrorBar();
+    }
+  }
+
+  async function probeCartoApiKey(apiKey) {
+    const cleanKey = String(apiKey || "").trim();
+    if (!cleanKey) {
+      mapApiState.status = "missing";
+      mapApiState.errorReason = "Karten-API-Key fehlt.";
+      mapApiState.checkedAt = Date.now();
+      renderLoadErrorBar();
+      return;
+    }
+    mapApiState.status = "checking";
+    try {
+      const bust = Date.now();
+      const [r1, r2] = await Promise.all([
+        fetch(`https://a.basemaps.cartocdn.com/dark_all/12/2140/1377.png?key=${encodeURIComponent(cleanKey)}&_t=${bust}`, { mode: "cors", cache: "no-store" }),
+        fetch(`https://b.basemaps.cartocdn.com/dark_all/6/25/24.png?key=${encodeURIComponent(cleanKey)}&_t=${bust}`, { mode: "cors", cache: "no-store" })
+      ]);
+      if (r1.status === 401 || r1.status === 403) {
+        mapApiState.status = "invalid";
+        mapApiState.errorReason = `Karten-API-Key ungültig oder Domain-Einschränkung blockiert (HTTP ${r1.status}).`;
+      } else if (r1.status === 429) {
+        mapApiState.status = "invalid";
+        mapApiState.errorReason = "Karten-API-Kontingent erschöpft (HTTP 429).";
+      } else if (!r1.ok) {
+        mapApiState.status = "invalid";
+        mapApiState.errorReason = `Kartenanbieter meldet HTTP ${r1.status}.`;
+      } else {
+        const et1 = String(r1.headers.get("etag") || "").toLowerCase();
+        const et2 = String(r2.headers.get("etag") || "").toLowerCase();
+        const [a1, a2] = await Promise.all([r1.arrayBuffer(), r2.arrayBuffer()]);
+        const b1 = new Uint8Array(a1);
+        const b2 = new Uint8Array(a2);
+        let same = b1.length === b2.length && b1.length > 0;
+        if (same) {
+          for (let i = 0; i < b1.length; i++) { if (b1[i] !== b2[i]) { same = false; break; } }
+        }
+        if (et1.includes("wm-") || et2.includes("wm-") || same) {
+          mapApiState.status = "invalid";
+          mapApiState.errorReason = "Karten-API-Key abgelehnt (CARTO Wasserzeichen „API KEY REQUIRED“ erkannt).";
+        } else {
+          mapApiState.status = "ok";
+          mapApiState.errorReason = "";
+        }
+      }
+    } catch (_) {
+      // Bei Offline/CORS-Probe optimistisch erlauben, echte img.onerror greift sonst
+      mapApiState.status = "ok";
+      mapApiState.errorReason = "";
+    }
+    mapApiState.checkedAt = Date.now();
+    if (hostEl) {
+      const tl = hostEl.querySelector("#fkMapTiles");
+      if (tl) tl.dataset.lastKey = "";
+    }
+    renderMapCanvas();
+    renderLoadErrorBar();
   }
 
   function stopCloudSubscriptions() {
     if (typeof unsubPresence === "function") { try { unsubPresence(); } catch (_) {} }
     if (typeof unsubHeatmap === "function") { try { unsubHeatmap(); } catch (_) {} }
+    if (typeof unsubMapConfig === "function") { try { unsubMapConfig(); } catch (_) {} }
     unsubPresence = null;
     unsubHeatmap = null;
+    unsubMapConfig = null;
   }
 
   // ==========================================================================
@@ -1570,46 +1683,44 @@
     const maxTy = Math.floor((topWorld + h) / tilePx);
     const maxIndex = Math.pow(2, zInt);
 
-    const tileKey = `${zInt}_${minTx}_${maxTx}_${minTy}_${maxTy}_${Math.round(leftWorld)}_${Math.round(topWorld)}`;
+    const tileKey = `${mapApiState.status}_${mapApiState.apiKey ? "k" : "0"}_${zInt}_${minTx}_${maxTx}_${minTy}_${maxTy}_${Math.round(leftWorld)}_${Math.round(topWorld)}`;
     if (tileLayer.dataset.lastKey !== tileKey) {
       tileLayer.dataset.lastKey = tileKey;
-      const tilesHtml = [];
-      for (let tx = minTx; tx <= maxTx; tx++) {
-        for (let ty = minTy; ty <= maxTy; ty++) {
-          if (ty < 0 || ty >= maxIndex) continue;
-          const wrapTx = ((tx % maxIndex) + maxIndex) % maxIndex;
-          const left = Math.round(tx * tilePx - leftWorld);
-          const top = Math.round(ty * tilePx - topWorld);
-          const sz = Math.ceil(tilePx) + 1;
-          const sub = ["a", "b", "c", "d"][(Math.abs(tx + ty)) % 4];
-          const primaryUrl = `https://${sub}.basemaps.cartocdn.com/dark_all/${zInt}/${wrapTx}/${ty}.png`;
-          const fallbackUrl = `https://tile.openstreetmap.org/${zInt}/${wrapTx}/${ty}.png`;
-          tilesHtml.push(
-            `<img class="fk-map-tile" src="${primaryUrl}" data-fb="${fallbackUrl}" alt="" draggable="false" style="left:${left}px;top:${top}px;width:${sz}px;height:${sz}px;">`
-          );
+      if (!mapApiState.apiKey || mapApiState.status === "missing" || mapApiState.status === "invalid") {
+        // Nie wieder schwarze Karte mit "API KEY REQUIRED"-Wasserzeichen anzeigen!
+        tileLayer.innerHTML = "";
+      } else {
+        const keyParam = encodeURIComponent(mapApiState.apiKey);
+        const tilesHtml = [];
+        for (let tx = minTx; tx <= maxTx; tx++) {
+          for (let ty = minTy; ty <= maxTy; ty++) {
+            if (ty < 0 || ty >= maxIndex) continue;
+            const wrapTx = ((tx % maxIndex) + maxIndex) % maxIndex;
+            const left = Math.round(tx * tilePx - leftWorld);
+            const top = Math.round(ty * tilePx - topWorld);
+            const sz = Math.ceil(tilePx) + 1;
+            const sub = ["a", "b", "c", "d"][(Math.abs(tx + ty)) % 4];
+            const primaryUrl = `https://${sub}.basemaps.cartocdn.com/dark_all/${zInt}/${wrapTx}/${ty}.png?key=${keyParam}`;
+            tilesHtml.push(
+              `<img class="fk-map-tile" src="${primaryUrl}" alt="" draggable="false" style="left:${left}px;top:${top}px;width:${sz}px;height:${sz}px;">`
+            );
+          }
         }
-      }
-      tileLayer.innerHTML = tilesHtml.join("");
-      tileLayer.querySelectorAll("img.fk-map-tile").forEach(img => {
-        img.onload = () => {
-          tileErrorState.loaded++;
-          tileErrorState.failed = 0;
-          renderLoadErrorBar();
-        };
-        img.onerror = () => {
-          const fb = img.getAttribute("data-fb");
-          if (fb && img.src !== fb) {
-            img.src = fb;
-            img.classList.add("is-osm-dark");
-            tileErrorState.provider = "OpenStreetMap";
-          } else {
+        tileLayer.innerHTML = tilesHtml.join("");
+        tileLayer.querySelectorAll("img.fk-map-tile").forEach(img => {
+          img.onload = () => {
+            tileErrorState.loaded++;
+            tileErrorState.failed = 0;
+            renderLoadErrorBar();
+          };
+          img.onerror = () => {
             img.style.display = "none";
             tileErrorState.failed++;
             tileErrorState.lastErrAt = Date.now();
             renderLoadErrorBar();
-          }
-        };
-      });
+          };
+        });
+      }
     }
 
     // Heatmap unter Studios & BitMes zeichnen
@@ -2008,9 +2119,25 @@
               <div class="fk-map-set-title">Berechtigungen (Live-Status)</div>
               ${permRows}
             </div>
+
+            <div class="fk-map-set-group">
+              <div class="fk-map-set-title">Karten-API Status (${esc(mapApiState.providerLabel || "CARTO Basemaps")})</div>
+              <div class="fk-map-perm-row">
+                <div>
+                  <strong>${mapApiState.status === "ok" ? "Karten-API aktiv" : (mapApiState.status === "missing" ? "Karten-API nicht eingerichtet" : "Karten-API-Key ungültig / Fehler")}</strong>
+                  <span class="fk-map-perm-badge ${mapApiState.status === "ok" ? "is-ok" : "is-err"}">${mapApiState.status === "ok" ? "Aktiv" : "Fehlt / Ungültig"}</span>
+                  <small>${mapApiState.status === "ok"
+                    ? `Quelle: ${esc(mapApiState.source)} · Zuletzt geprüft: ${esc(formatBerlinTime(mapApiState.checkedAt || mapApiState.lastTestedAt || Date.now()))} Uhr`
+                    : "Im Studio Manager unter Einstellungen → Karten & API einrichten."} © CARTO · © OpenStreetMap</small>
+                </div>
+                ${(isMgr && bridge && typeof bridge.onOpenMapApiSettings === "function")
+                  ? `<button type="button" class="fk-map-btn-sec" id="fkSetOpenMapApiBtn" style="padding:5px 10px;font-size:11.5px;">Einrichtung öffnen</button>`
+                  : ""}
+              </div>
+            </div>
           </div>
           <div class="fk-map-modal-foot">
-            <button type="button" class="fk-map-btn-red" id="fkSetBackMap">Zurueck zur Karte</button>
+            <button type="button" class="fk-map-btn-red" id="fkSetBackMap">Zurück zur Karte</button>
           </div>
         </div>`;
     };
@@ -2023,6 +2150,13 @@
       modal.onclick = e => { if (e.target === modal) close(); };
       modal.querySelector("#fkSetClose").onclick = close;
       modal.querySelector("#fkSetBackMap").onclick = close;
+      const openApiBtn = modal.querySelector("#fkSetOpenMapApiBtn");
+      if (openApiBtn && bridge && typeof bridge.onOpenMapApiSettings === "function") {
+        openApiBtn.onclick = () => {
+          close();
+          bridge.onOpenMapApiSettings();
+        };
+      }
 
       modal.querySelectorAll("[data-share]").forEach(btn => {
         btn.onclick = () => {
@@ -2317,12 +2451,52 @@
     if (!hostEl) return;
     const errEl = hostEl.querySelector("#fkMapErrBar");
     if (!errEl) return;
+
+    const apiKeyBroken = mapApiState.status === "missing" || mapApiState.status === "invalid";
     const errs = [];
     if (studiosMeta.error) errs.push(`Studios-Cloud: ${studiosMeta.error} (Stand ${formatBerlinTime(studiosMeta.syncedAt)} Uhr)`);
     if (presenceMeta.error && mode !== "manager") errs.push(`Standort-Sync: ${presenceMeta.error} (Stand ${formatBerlinTime(presenceMeta.syncedAt)} Uhr)`);
     if (heatmapMeta.error) errs.push(`Heatmap-Cloud: ${heatmapMeta.error} (Stand ${formatBerlinTime(heatmapMeta.syncedAt)} Uhr)`);
-    if (tileErrorState.failed >= 4 && tileErrorState.loaded === 0) {
+    if (!apiKeyBroken && tileErrorState.failed >= 4 && tileErrorState.loaded === 0) {
       errs.push(`Kartenkacheln konnten nicht geladen werden (${tileErrorState.provider}) · Stand: ${formatBerlinTime(tileErrorState.lastErrAt)} Uhr`);
+    }
+
+    if (apiKeyBroken) {
+      const canOpenSetup = !!(bridge && typeof bridge.onOpenMapApiSettings === "function");
+      const reasonDetail = mapApiState.errorReason ? ` (${mapApiState.errorReason})` : "";
+      const tsLbl = mapApiState.checkedAt ? ` · Stand: ${formatBerlinTime(mapApiState.checkedAt)} Uhr` : "";
+      const extraErrs = errs.length ? `<div style="margin-top:4px;opacity:.9;font-size:10.5px;">Weitere Hinweise: ${esc(errs.join(" · "))}</div>` : "";
+      errEl.style.display = "flex";
+      errEl.innerHTML = `
+        <div style="flex:1;min-width:180px;">
+          <div><strong>Karte kann nicht laden: Karten-API-Key fehlt/ist ungültig.</strong> Admin richtet ihn im Studio Manager unter <strong>Einstellungen → Karten &amp; API</strong> ein.${esc(reasonDetail)}${esc(tsLbl)}</div>
+          <div style="margin-top:3px;font-size:10.5px;opacity:.9;">Hinweis: Dies ist ein Karten-API-Key-Fehler (kein Standort-Berechtigungsfehler). BitMes, Wetter, Studios und Listen bleiben bedienbar.</div>
+          ${extraErrs}
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          <button type="button" class="fk-map-err-retry" id="fkMapApiRecheckBtn">Erneut prüfen</button>
+          ${canOpenSetup ? `<button type="button" class="fk-map-err-retry" id="fkMapApiOpenSetupBtn" style="background:#dc2626;border-color:#fca5a5;">Einrichtung öffnen</button>` : ""}
+        </div>`;
+      const recheckBtn = errEl.querySelector("#fkMapApiRecheckBtn");
+      if (recheckBtn) {
+        recheckBtn.onclick = async () => {
+          lastProbedApiKey = "__force__";
+          if (window.FKCloud && typeof window.FKCloud.getMapConfigFresh === "function") {
+            try {
+              const fresh = await window.FKCloud.getMapConfigFresh();
+              mapApiState.apiKey = fresh.apiKey || "";
+              mapApiState.configured = !!fresh.apiKey;
+              mapApiState.source = fresh.source || mapApiState.source;
+            } catch (_) {}
+          }
+          await probeCartoApiKey(mapApiState.apiKey);
+        };
+      }
+      const openBtn = errEl.querySelector("#fkMapApiOpenSetupBtn");
+      if (openBtn && canOpenSetup) {
+        openBtn.onclick = () => bridge.onOpenMapApiSettings();
+      }
+      return;
     }
 
     if (errs.length) {
