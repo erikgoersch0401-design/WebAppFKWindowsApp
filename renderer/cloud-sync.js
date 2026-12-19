@@ -11861,6 +11861,230 @@
       };
       await db.collection("webtool_config").doc("bitme_render_provider").set(payload, { merge: true });
       return payload;
+    },
+
+    // ========================================================================
+    // COMMUNITY MAP v4.0 (PRIVACY-FIRST PRESENCE, ANONYMIZED HEATMAP, SETTINGS)
+    // ========================================================================
+    async saveUserMapSettings(uid, mapSettings, discoveredCells) {
+      if (!init() || !uid) throw new Error("Benutzer-ID fehlt.");
+      const nowMs = Date.now();
+      const s = mapSettings && typeof mapSettings === "object" ? mapSettings : {};
+      const shareMode = ["none", "friends", "community"].includes(s.shareMode) ? s.shareMode : "none";
+      const precision = s.precision === "exact" ? "exact" : "approx";
+      const cleanSettings = {
+        shareMode,
+        precision,
+        ghostMode: s.ghostMode !== false && shareMode === "none" ? true : !!s.ghostMode,
+        layerWeather: s.layerWeather !== false,
+        layerHeatmap: !!s.layerHeatmap,
+        layerStudios: s.layerStudios !== false,
+        layerFriends: s.layerFriends !== false,
+        discoverEnabled: !!s.discoverEnabled,
+        mapNotifications: !!s.mapNotifications,
+        consentAcceptedAt: Number(s.consentAcceptedAt || 0) || 0,
+        discoveredCells: Array.isArray(discoveredCells) ? discoveredCells.slice(0, 500).map(String) : [],
+        updatedAt: nowMs
+      };
+      // Datenschutz: strikt in owner-only Subcollection (Mitarbeiter haben KEINEN Lesezugriff!)
+      await db.collection("users").doc(String(uid)).collection("private_map").doc("settings").set(cleanSettings, { merge: false });
+      return cleanSettings;
+    },
+
+    async loadUserMapSettings(uid) {
+      if (!init() || !uid) return null;
+      try {
+        const snap = await db.collection("users").doc(String(uid)).collection("private_map").doc("settings").get();
+        return snap.exists ? (snap.data() || null) : null;
+      } catch (_) {
+        return null;
+      }
+    },
+
+    async saveCommunityMapPresence(uid, raw) {
+      if (!init() || !uid) throw new Error("Benutzer-ID fehlt.");
+      const nowMs = Date.now();
+      const d = raw && typeof raw === "object" ? raw : {};
+      const shareMode = ["none", "friends", "community"].includes(d.shareMode) ? d.shareMode : "none";
+      const precision = d.precision === "exact" ? "exact" : "approx";
+      const ghostMode = shareMode === "none" ? true : !!d.ghostMode;
+
+      let lat = Number.isFinite(Number(d.lat)) ? Number(d.lat) : null;
+      let lng = Number.isFinite(Number(d.lng)) ? Number(d.lng) : null;
+      if (ghostMode || shareMode === "none") {
+        // Datenschutz: im Geist-Modus / bei Niemand keine Standortdaten fuer andere speichern
+        lat = null;
+        lng = null;
+      } else if (lat != null && lng != null && precision === "approx") {
+        // Stadtteil-Genauigkeit (~1,2 km Raster) statt exakter Adresse
+        lat = Math.round(lat / 0.012) * 0.012;
+        lng = Math.round(lng / 0.015) * 0.015;
+      }
+
+      const compactBitMe = (d.bitMeProfile && typeof d.bitMeProfile === "object")
+        ? ((typeof window !== "undefined" && window.FKBitMe && typeof window.FKBitMe.toCloudProfile === "function")
+            ? window.FKBitMe.toCloudProfile(d.bitMeProfile)
+            : d.bitMeProfile)
+        : null;
+
+      // Sozialer Graph wird NUR bei shareMode == "friends" hinterlegt — niemals im Community-Modus!
+      const allowedFriends = (shareMode === "friends" && !ghostMode && Array.isArray(d.allowedFriendUids))
+        ? Array.from(new Set(d.allowedFriendUids.map(String).filter(Boolean))).slice(0, 500)
+        : [];
+
+      const payload = {
+        uid: String(uid),
+        displayName: String(d.displayName || "Mitglied").trim().slice(0, 80),
+        studio: String(d.studio || "").trim().slice(0, 120),
+        shareMode,
+        precision,
+        ghostMode,
+        lat,
+        lng,
+        areaLabel: String(d.areaLabel || "").trim().slice(0, 120),
+        bitMeImageUrl: String(d.bitMeImageUrl || "").trim().slice(0, 2048),
+        bitMeUpdatedAt: Number(d.bitMeUpdatedAt || 0) || nowMs,
+        allowedFriendUids: allowedFriends,
+        expiresAt: nowMs + (2 * 60 * 60 * 1000),
+        updatedAt: nowMs
+      };
+      if (compactBitMe) payload.bitMeProfile = compactBitMe;
+
+      await db.collection("community_map_presence").doc(String(uid)).set(payload, { merge: false });
+      return payload;
+    },
+
+    async deleteCommunityMapPresence(uid) {
+      if (!init() || !uid) return { ok: false };
+      try {
+        await db.collection("community_map_presence").doc(String(uid)).delete();
+        return { ok: true };
+      } catch (err) {
+        return { ok: false, error: (err && err.message) || String(err) };
+      }
+    },
+
+    subscribeCommunityMapPresence(myUid, onUpdate, onError) {
+      if (!init() || !myUid) {
+        if (typeof onError === "function") onError(new Error("Cloud oder Benutzer-ID nicht verfuegbar"));
+        return () => {};
+      }
+      const bucket = { own: null, friends: new Map(), community: new Map() };
+      const nowFilterMs = Date.now();
+      const emit = () => {
+        const merged = new Map();
+        bucket.community.forEach((v, k) => merged.set(k, v));
+        bucket.friends.forEach((v, k) => merged.set(k, v));
+        if (bucket.own) merged.set(String(myUid), bucket.own);
+        const nowMs = Date.now();
+        const active = Array.from(merged.values()).filter(item => {
+          if (!item || !item.uid) return false;
+          if (item.uid === String(myUid)) return true;
+          if (item.ghostMode || item.shareMode === "none") return false;
+          if (item.expiresAt && Number(item.expiresAt) <= nowMs) return false;
+          return Number.isFinite(Number(item.lat)) && Number.isFinite(Number(item.lng));
+        });
+        onUpdate(active, { source: "Cloud (community_map_presence)", syncedAt: nowMs });
+      };
+
+      const handleErr = (label, err) => {
+        if (typeof onError === "function") {
+          const msg = (err && err.message) ? err.message : String(err || "Unbekannter Fehler");
+          onError(new Error(`${label}: ${msg}`));
+        }
+      };
+
+      const u1 = db.collection("community_map_presence").doc(String(myUid)).onSnapshot(
+        snap => { bucket.own = snap.exists ? Object.assign({ uid: snap.id }, snap.data() || {}) : null; emit(); },
+        err => handleErr("Eigener Standort", err)
+      );
+      const u2 = db.collection("community_map_presence")
+        .where("allowedFriendUids", "array-contains", String(myUid))
+        .where("shareMode", "==", "friends")
+        .where("ghostMode", "==", false)
+        .where("expiresAt", ">", nowFilterMs)
+        .limit(150)
+        .onSnapshot(
+          snap => {
+            bucket.friends.clear();
+            snap.docs.forEach(doc => bucket.friends.set(doc.id, Object.assign({ uid: doc.id }, doc.data() || {})));
+            emit();
+          },
+          err => handleErr("Freunde-Standorte", err)
+        );
+      const u3 = db.collection("community_map_presence")
+        .where("shareMode", "==", "community")
+        .where("ghostMode", "==", false)
+        .where("expiresAt", ">", nowFilterMs)
+        .limit(150)
+        .onSnapshot(
+          snap => {
+            bucket.community.clear();
+            snap.docs.forEach(doc => bucket.community.set(doc.id, Object.assign({ uid: doc.id }, doc.data() || {})));
+            emit();
+          },
+          err => handleErr("Community-Standorte", err)
+        );
+
+      return trackUnsub(() => {
+        try { u1(); } catch (_) {}
+        try { u2(); } catch (_) {}
+        try { u3(); } catch (_) {}
+      });
+    },
+
+    subscribeCommunityMapHeatmap(onUpdate, onError) {
+      if (!init()) {
+        if (typeof onError === "function") onError(new Error("Cloud nicht initialisiert"));
+        return () => {};
+      }
+      // Serverseitig erzwungene k-Anonymitaet: nur Zellen mit mindestens 3 aktiven Personen
+      const unsub = db.collection("community_map_heatmap")
+        .where("activeCount", ">=", 3)
+        .limit(200)
+        .onSnapshot(
+          snap => {
+            const list = snap.docs.map(doc => Object.assign({ cellId: doc.id }, doc.data() || {}));
+            onUpdate(list, { source: "Cloud (community_map_heatmap)", syncedAt: Date.now() });
+          },
+          err => { if (typeof onError === "function") onError(err); }
+        );
+      return trackUnsub(unsub);
+    },
+
+    async reportHeatmapCell(lat, lng, studioHint) {
+      if (!init() || !Number.isFinite(Number(lat)) || !Number.isFinite(Number(lng))) return null;
+      // Anonymisiertes ~2 km Raster — KEINE Benutzer-ID, KEINE exakte Adresse
+      const qLat = Math.round(Number(lat) / 0.02) * 0.02;
+      const qLng = Math.round(Number(lng) / 0.025) * 0.025;
+      const cellId = `${qLat.toFixed(2)}_${qLng.toFixed(2)}`.replace(/[^0-9.\-_]/g, "");
+      const ref = db.collection("community_map_heatmap").doc(cellId);
+      const nowMs = Date.now();
+      await db.runTransaction(async tx => {
+        const snap = await tx.get(ref);
+        if (!snap.exists) {
+          tx.set(ref, {
+            cellId,
+            cellLat: Number(qLat.toFixed(4)),
+            cellLng: Number(qLng.toFixed(4)),
+            activeCount: 1,
+            studioHint: String(studioHint || "").trim().slice(0, 120),
+            source: "Aggregierte Aktivitaet (anonymisiert)",
+            updatedAt: nowMs
+          });
+        } else {
+          const prev = snap.data() || {};
+          const prevTs = Number(prev.updatedAt || 0);
+          const stale = (nowMs - prevTs) > (2 * 60 * 60 * 1000);
+          const nextCount = stale ? 1 : Math.min(100000, Math.max(1, Number(prev.activeCount || 0) + 1));
+          const upd = { activeCount: nextCount, updatedAt: nowMs };
+          if (!prev.studioHint && studioHint) {
+            upd.studioHint = String(studioHint).trim().slice(0, 120);
+          }
+          tx.update(ref, upd);
+        }
+      });
+      return { cellId, cellLat: qLat, cellLng: qLng };
     }
   };
 
