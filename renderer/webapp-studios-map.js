@@ -12,15 +12,7 @@
 (function (global) {
   "use strict";
 
-  const STUDIO_COORDS = {
-    "bergheim": { displayName: "FitnessKing Bergheim", lat: 50.9575, lng: 6.6570 },
-    "euskirchen": { displayName: "FitnessKing Euskirchen", lat: 50.6558, lng: 6.8045 },
-    "lohmar": { displayName: "FitnessKing Lohmar", lat: 50.8406, lng: 7.2110 },
-    "bendorf": { displayName: "FitnessKing Bendorf", lat: 50.4137, lng: 7.5866 },
-    "koblenz": { displayName: "FitnessQueen Koblenz", lat: 50.3606, lng: 7.5878 },
-    "mülheim-kärlich": { displayName: "FitnessKing Mülheim-Kärlich", lat: 50.3846, lng: 7.5357 },
-    "groß-gerau / büttelborn": { displayName: "FitnessKing Groß-Gerau / Büttelborn", lat: 49.9142, lng: 8.5134 }
-  };
+  // Keine hart einprogrammierten Alt-Studios: Standorte kommen ausschließlich live aus Firestore ("studios")
 
   const SVG = {
     back: `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>`,
@@ -43,9 +35,9 @@
   let isRoutePlannerActive = false;
   let selectedRouteStudio = null;
   let focusedStudioKey = "";
-  let mapCenter = { lat: 50.6558, lng: 6.8045 };
-  let mapZoom = 9.5;
-  let studiosMeta = { source: "Katalog (FitnessKing)", syncedAt: Date.now(), error: "" };
+  let mapCenter = { lat: 50.9375, lng: 6.9603 };
+  let mapZoom = 8.5;
+  let studiosMeta = { source: "Cloud (studios)", syncedAt: Date.now(), error: "" };
   let checkInTimer = null;
   let qrRotateTimer = null;
   let dragState = null;
@@ -83,20 +75,20 @@
   function getAllStudios() {
     const raw = (bridge && typeof bridge.getStudiosData === "function" ? bridge.getStudiosData() : []) || [];
     const user = bridge && typeof bridge.getCurrentUser === "function" ? bridge.getCurrentUser() : null;
-    const favKey = normalizeKey((user && user.favStudio) || "Bergheim");
+    const favKey = normalizeKey((user && user.favStudio) || "");
     const savedRaw = Array.isArray(user && user.studios) ? user.studios : [];
     const savedKeys = new Set(savedRaw.map(normalizeKey).filter(Boolean));
     if (favKey && savedKeys.size > 0) savedKeys.add(favKey);
 
-    return raw.map(s => {
+    return raw.filter(s => s && s.name).map(s => {
       const key = normalizeKey(s.name);
-      const fallback = STUDIO_COORDS[key] || { displayName: /^fitness/i.test(s.name) ? s.name : ("FitnessKind " + s.name), lat: 50.6558, lng: 6.8045 };
-      const lat = Number(s.lat || s.latitude || fallback.lat);
-      const lng = Number(s.lng || s.longitude || fallback.lng);
+      const lat = Number(s.lat || s.latitude || 0) || 0;
+      const lng = Number(s.lng || s.longitude || 0) || 0;
+      const hasCoords = Number.isFinite(lat) && Number.isFinite(lng) && (Math.abs(lat) > 0.001 || Math.abs(lng) > 0.001);
       return {
         key,
         name: s.name,
-        displayName: fallback.displayName || s.name,
+        displayName: s.name,
         address: s.address || "",
         phone: s.phone || "",
         occupancy: s.occupancy || "gut besucht",
@@ -105,7 +97,8 @@
         reviewUrl: s.reviewUrl || ("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(s.address || s.name)),
         lat,
         lng,
-        isFavorite: key === favKey,
+        hasCoords,
+        isFavorite: !!favKey && key === favKey,
         isSelected: savedKeys.size === 0 ? true : savedKeys.has(key)
       };
     });
@@ -168,7 +161,9 @@
     if (!isStudiosVisible) {
       isStudiosVisible = true;
     }
-    centerOn(target.lat, target.lng, Math.max(mapZoom, 13.5));
+    if (target.hasCoords) {
+      centerOn(target.lat, target.lng, Math.max(mapZoom, 13.5));
+    }
     if (isRoutePlannerActive) {
       selectedRouteStudio = target;
     }
@@ -224,7 +219,7 @@
     const active = getActiveCheckIn();
     const selected = getSelectedStudiosSorted();
     const target = selected.find(s => s.key === focusedStudioKey) || selected.find(s => s.isFavorite) || selected[0];
-    const targetName = (active && active.studio) || (target && target.name) || "Bergheim";
+    const targetName = (active && active.studio) || (target && target.name) || "Kein Studio hinterlegt";
     const timeLbl = formatBerlinTime(Date.now());
     const user = (bridge && typeof bridge.getCurrentUser === "function" && bridge.getCurrentUser()) || {};
     const fullName = [user.firstName, user.lastName].filter(Boolean).join(" ").trim()
@@ -363,7 +358,7 @@
         <div class="fk-map-modal-body">
           <div class="fk-map-ms-hint">Ausgewählte Studios werden auf der Karte markiert und in der horizontalen Leiste über der Taskleiste angezeigt.</div>
           <div class="fk-map-ms-list">
-            ${all.map(s => `
+            ${all.length ? all.map(s => `
               <label class="fk-map-ms-row">
                 <input type="checkbox" data-ms-name="${esc(s.name)}" ${s.isSelected ? "checked" : ""}>
                 <div class="fk-map-ms-info">
@@ -371,7 +366,7 @@
                   <span>${esc(s.address)} · Auslastung: ${esc(s.occupancy)}</span>
                 </div>
               </label>
-            `).join("")}
+            `).join("") : `<div style="padding:14px 4px;opacity:.75;">Aktuell sind noch keine Studios in der Cloud hinterlegt.</div>`}
           </div>
         </div>
         <div class="fk-map-modal-foot">
@@ -386,6 +381,10 @@
     modal.querySelector("#fkMapMsClose").onclick = closeModal;
     modal.querySelector("#fkMapMsCancel").onclick = closeModal;
     modal.querySelector("#fkMapMsSave").onclick = async () => {
+      if (!all.length) {
+        closeModal();
+        return;
+      }
       const picked = Array.from(modal.querySelectorAll("[data-ms-name]:checked")).map(el => el.getAttribute("data-ms-name"));
       if (!picked.length) {
         if (bridge && bridge.toast) bridge.toast("Bitte mindestens ein Studio ausgewählt lassen.");
@@ -442,6 +441,7 @@
     const markersHtml = [];
     const allStudios = getAllStudios();
     allStudios.forEach(s => {
+      if (!s.hasCoords) return;
       if (!isStudiosVisible && !s.isFavorite) return;
       const mx = Math.round(lngToWorldX(s.lng, mapZoom) - leftWorld);
       const my = Math.round(latToWorldY(s.lat, mapZoom) - topWorld);
@@ -486,7 +486,7 @@
     const selected = getSelectedStudiosSorted();
     const activeCi = getActiveCheckIn();
     const timeLbl = formatBerlinTime(studiosMeta.syncedAt);
-    const sourceLbl = studiosMeta.source || "Katalog (FitnessKing)";
+    const sourceLbl = studiosMeta.source || "Cloud (studios)";
 
     // Meta & Error
     const metaEl = hostEl.querySelector("#fkMapMetaPill");
@@ -548,7 +548,7 @@
       if (stripHeader) {
         stripHeader.textContent = `Ausgewählte Studios (${selected.length}) · Quelle: ${sourceLbl} · Stand: ${timeLbl} Uhr`;
       }
-      stripList.innerHTML = selected.map(s => {
+      stripList.innerHTML = selected.length ? selected.map(s => {
         const isFocused = s.key === focusedStudioKey;
         const occ = occColorInfo(s.occupancy);
         return `
@@ -564,7 +564,7 @@
               <span>${esc(s.occupancy)}</span>
             </div>
           </div>`;
-      }).join("");
+      }).join("") : `<div class="fk-map-tb-empty" style="padding:10px 6px;">Noch keine Studios in der Cloud hinterlegt.</div>`;
 
       stripList.querySelectorAll(".fk-map-studio-card").forEach(card => {
         card.onclick = e => {
@@ -703,20 +703,20 @@
           navigator.geolocation.getCurrentPosition(
             pos => centerOn(pos.coords.latitude, pos.coords.longitude, 14),
             () => {
-              const fav = getSelectedStudiosSorted()[0];
+              const fav = getSelectedStudiosSorted().find(s => s.hasCoords);
               if (fav) centerOn(fav.lat, fav.lng, 14);
             },
             { timeout: 5000 }
           );
         } else {
-          const fav = getSelectedStudiosSorted()[0];
+          const fav = getSelectedStudiosSorted().find(s => s.hasCoords);
           if (fav) centerOn(fav.lat, fav.lng, 14);
         }
       };
       hostEl.querySelector("#fkMapBtnCompass").onclick = () => {
-        const fav = getSelectedStudiosSorted()[0];
+        const fav = getSelectedStudiosSorted().find(s => s.hasCoords);
         if (fav) centerOn(fav.lat, fav.lng, 12.5);
-        else centerOn(50.6558, 6.8045, 9.5);
+        else centerOn(50.9375, 6.9603, 8.5);
       };
       hostEl.querySelector("#fkMapBtnBuilding").onclick = () => {
         isStudiosVisible = !isStudiosVisible;
@@ -730,7 +730,10 @@
       };
       hostEl.querySelector("#fkMapRouteYes").onclick = () => {
         if (selectedRouteStudio) {
-          const url = `https://www.google.com/maps/dir/?api=1&destination=${selectedRouteStudio.lat},${selectedRouteStudio.lng}`;
+          const dest = selectedRouteStudio.hasCoords
+            ? `${selectedRouteStudio.lat},${selectedRouteStudio.lng}`
+            : encodeURIComponent(selectedRouteStudio.address || selectedRouteStudio.name);
+          const url = `https://www.google.com/maps/dir/?api=1&destination=${dest}`;
           global.open(url, "_blank", "noopener");
         }
         isRoutePlannerActive = false;
@@ -791,8 +794,12 @@
     if (selected.length) {
       const fav = selected.find(s => s.isFavorite) || selected[0];
       focusedStudioKey = fav.key;
-      mapCenter = { lat: fav.lat, lng: fav.lng };
-      mapZoom = mode === "studios" ? 10.5 : 10;
+      if (fav.hasCoords) {
+        mapCenter = { lat: fav.lat, lng: fav.lng };
+        mapZoom = mode === "studios" ? 10.5 : 10;
+      }
+    } else {
+      focusedStudioKey = "";
     }
     renderAll();
     setTimeout(renderMapCanvas, 60);

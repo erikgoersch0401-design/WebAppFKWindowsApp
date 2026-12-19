@@ -4254,32 +4254,24 @@ Hier findest du Informationen zu deinem Studio – also genau dem Standort, an d
 <script src="unified-bot.js?v=20261217x"></script>
 <script src="emoji-catalog.js?v=20261216a"></script>
 <script src="webapp-experience.js?v=20261217u"></script>
-<script src="webapp-studios-map.js?v=20261217x"></script>
+<script src="webapp-studios-map.js?v=20261219a"></script>
 
 <script>
-// ================= STAMMDATEN (aus FitnessKindV6) =================
-const STUDIOS_DATA = [
-  { name: "Bendorf", address: "Dr.-Otto-Siedlung 50, 56170 Bendorf", phone: "02622 9222903", occupancy: "wenig besucht", reviewUrl: "https://www.google.com/maps/search/?api=1&query=FitnessKing+Bendorf" },
-  { name: "Bergheim", address: "Fischbachstraße 31, 50127 Bergheim", phone: "02271 7552597", occupancy: "gut besucht", reviewUrl: "https://www.google.com/maps/search/?api=1&query=FitnessKing+Bergheim" },
-  { name: "Euskirchen", address: "Roitzheimer Straße 190, 53879 Euskirchen", phone: "02251 7747122", occupancy: "wenig besucht", reviewUrl: "https://www.google.com/maps/search/?api=1&query=FitnessKing+Euskirchen" },
-  { name: "Groß-Gerau / Büttelborn", address: "Helvetia Straße 5, 64521 Groß-Gerau", phone: "06152 1871719", occupancy: "gut besucht", reviewUrl: "https://www.google.com/maps/search/?api=1&query=FitnessKing+Gro%C3%9F-Gerau" },
-  { name: "Koblenz", address: "Moselring 23, 56070 Koblenz (FitnessQueen)", phone: "02622 9222903", occupancy: "stark besucht", reviewUrl: "https://www.google.com/maps/search/?api=1&query=FitnessKing+Koblenz" },
-  { name: "Lohmar", address: "Walterscheid-Müller-Straße 14, 53797 Lohmar", phone: "02246 9499606", occupancy: "gut besucht", reviewUrl: "https://www.google.com/maps/search/?api=1&query=FitnessKing+Lohmar" },
-  { name: "Mülheim-Kärlich", address: "Industriestraße 4, 56218 Mülheim-Kärlich", phone: "0261 92166950", occupancy: "wenig besucht", reviewUrl: "https://www.google.com/maps/search/?api=1&query=FitnessKing+M%C3%BClheim-K%C3%A4rlich" }
-];
+// ================= STAMMDATEN (Live aus Firestore "studios" — keine hart einprogrammierten Alt-Studios) =================
+const STUDIOS_DATA = [];
 
 const DEFAULT_USERS = [
   {
     uid: "u_max", save_username: "max", view_username: "Max Mustermann", password: "1234",
     firstName: "Max", lastName: "Mustermann", email: "max@fitnessking.de",
-    isMember: true, isGuest: false, isStayLoggedIn: false, favStudio: "Bergheim",
+    isMember: true, isGuest: false, isStayLoggedIn: false, favStudio: "",
     contract: "Gold-Abo", memberSince: "15. Januar 23", bio: "Fokus auf Krafttraining & Muskelaufbau 💪", instagram: "max_fk",
     bitme: { skin: "#f1c27d", shirt: "#e11", crown: true }
   },
   {
     uid: "u_erik12", save_username: "erik12", view_username: "Erik12", password: "1234",
     firstName: "Erik", lastName: "Görsch", email: "erik@fitnessking.de",
-    isMember: false, isGuest: false, isStayLoggedIn: false, favStudio: "Koblenz",
+    isMember: false, isGuest: false, isStayLoggedIn: false, favStudio: "",
     contract: "Kein Vertrag (Interessent)", memberSince: "—", bio: "", instagram: "",
     bitme: { skin: "#f1c27d", shirt: "#2196f3", crown: true }
   }
@@ -4473,32 +4465,24 @@ function startCloudSubscriptions(user) {
   cloudChallengesLoaded = false;
   cloudCoursesLoaded = false;
 
-  // 1. Live Studios (Auslastung & Stammdaten — inkl. neu im Studiomanager angelegter Studios!)
+  // 1. Live Studios (100% aus Firestore "studios" — keine hart einprogrammierten Alt-Studios)
   window.FKCloud.subscribeStudios((studioMap, meta) => {
     const cloudEntries = Object.values(studioMap || {}).filter(m => m && m.name);
-    if (cloudEntries.length > 0) {
-      const fallbackByKey = {};
-      STUDIOS_DATA.forEach(s => {
-        if (s && s.name) fallbackByKey[s.name.toLowerCase()] = s;
-      });
-      const nextStudios = cloudEntries.map(m => {
-        const fb = fallbackByKey[String(m.name).toLowerCase()] || {};
-        return {
-          docId: m.docId || fb.docId || m.name,
-          name: String(m.name),
-          address: m.address || fb.address || "",
-          phone: m.phone || fb.phone || "",
-          occupancy: m.occupancy || fb.occupancy || "gut besucht",
-          openingHours: m.openingHours || fb.openingHours || "",
-          lat: Number(m.lat || m.latitude || fb.lat || 0) || 0,
-          lng: Number(m.lng || m.longitude || fb.lng || 0) || 0,
-          reviewUrl: m.reviewUrl || fb.reviewUrl || ("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(m.address || m.name)),
-          googleMapsUrl: m.googleMapsUrl || fb.googleMapsUrl || "",
-          bannerImageUrl: m.bannerImageUrl || fb.bannerImageUrl || ""
-        };
-      }).sort((a, b) => a.name.localeCompare(b.name, "de"));
-      STUDIOS_DATA.splice(0, STUDIOS_DATA.length, ...nextStudios);
-    }
+    const nextStudios = cloudEntries.map(m => ({
+      docId: m.docId || m.name,
+      name: String(m.name),
+      address: m.address || "",
+      phone: m.phone || "",
+      occupancy: m.occupancy || "gut besucht",
+      openingHours: m.openingHours || "",
+      lat: Number(m.lat || m.latitude || 0) || 0,
+      lng: Number(m.lng || m.longitude || 0) || 0,
+      reviewUrl: m.reviewUrl || m.googleMapsUrl || ("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(m.address || m.name)),
+      googleMapsUrl: m.googleMapsUrl || "",
+      bannerImageUrl: m.bannerImageUrl || ""
+    })).sort((a, b) => a.name.localeCompare(b.name, "de"));
+    STUDIOS_DATA.splice(0, STUDIOS_DATA.length, ...nextStudios);
+    if (typeof renderStudioContactCards === "function") renderStudioContactCards();
     if (window.FKUnifiedMap) {
       window.FKUnifiedMap.setStudiosMeta({
         source: (meta && meta.source) || "Cloud (studios)",
@@ -4733,18 +4717,31 @@ const todayStr = new Date().toLocaleDateString("de-DE", { day:"2-digit", month:"
 document.getElementById("appVersionPill").textContent = "App Version: Beta " + todayStr;
 
 const studioContainer = document.getElementById("studioContactCards");
-STUDIOS_DATA.forEach(s => {
-  const card = document.createElement("div");
-  card.className = "studio-card";
-  card.innerHTML =
-    "<b>" + s.name + "</b><span>" + s.address + "</span>" +
-    "<div class='slinks'>" +
-      (s.phone ? "<a class='sbtn' data-ext='Anruf' href='tel:" + s.phone.replace(/\s+/g,"") + "'>Anrufen: " + s.phone + "</a>" : "") +
-      "<a class='sbtn' data-ext='Karte' href='https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(s.address) + "' target='_blank' rel='noopener'>Auf Karte</a>" +
-      "<a class='sbtn' data-ext='Bewertungen' href='" + s.reviewUrl + "' target='_blank' rel='noopener'>Bewertungen</a>" +
-    "</div>";
-  studioContainer.appendChild(card);
-});
+function renderStudioContactCards() {
+  if (!studioContainer) return;
+  studioContainer.innerHTML = "";
+  if (!STUDIOS_DATA.length) {
+    const empty = document.createElement("div");
+    empty.className = "studio-card";
+    empty.innerHTML = "<b>Noch keine Studios hinterlegt</b><span>Sobald ein Standort im Studiomanager hinzugefügt wird, erscheint er hier automatisch aus der Cloud.</span>";
+    studioContainer.appendChild(empty);
+    return;
+  }
+  STUDIOS_DATA.forEach(s => {
+    const card = document.createElement("div");
+    card.className = "studio-card";
+    const mapHref = s.googleMapsUrl || ("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(s.address || s.name));
+    card.innerHTML =
+      "<b>" + escHtml(s.name) + "</b><span>" + escHtml(s.address || "") + "</span>" +
+      "<div class='slinks'>" +
+        (s.phone ? "<a class='sbtn' data-ext='Anruf' href='tel:" + escHtml(s.phone.replace(/\s+/g,"")) + "'>Anrufen: " + escHtml(s.phone) + "</a>" : "") +
+        "<a class='sbtn' data-ext='Karte' href='" + escHtml(mapHref) + "' target='_blank' rel='noopener'>Auf Karte</a>" +
+        (s.reviewUrl ? "<a class='sbtn' data-ext='Bewertungen' href='" + escHtml(s.reviewUrl) + "' target='_blank' rel='noopener'>Bewertungen</a>" : "") +
+      "</div>";
+    studioContainer.appendChild(card);
+  });
+}
+renderStudioContactCards();
 
 document.addEventListener("click", e => {
   const a = e.target.closest("a[data-ext]");
@@ -5270,7 +5267,7 @@ document.getElementById("cardQuickLogin").onclick = () => {
   // Gast-Quick-Login bleibt rein lokal ohne Cloud-Dokument (accountStatus="guest" nur lokal)
   const guestUser = {
     uid: "T-Uid-" + Date.now(), save_username: "gast_" + Date.now(), view_username: "Gast",
-    firstName: "Gast", lastName: "", email: "—", favStudio: "Bergheim",
+    firstName: "Gast", lastName: "", email: "—", favStudio: (STUDIOS_DATA[0] && STUDIOS_DATA[0].name) || "",
     accountStatus: "guest", isGuest: true, isMember: false, isStayLoggedIn: false,
     contract: "Kein Vertrag", memberSince: "nie", bio: "", instagram: "",
     bitme: { skin: "#f1c27d", shirt: "#666", crown: false }
@@ -5426,7 +5423,7 @@ document.getElementById("btnSubmitReg").onclick = async () => {
     } else {
       newUser = {
         uid: "u_" + Date.now(), save_username: display.replace(/\s+/g,"").toLowerCase(), view_username: display, password: pass,
-        firstName: first, lastName: last, email: email, favStudio: "Bergheim",
+        firstName: first, lastName: last, email: email, favStudio: (STUDIOS_DATA[0] && STUDIOS_DATA[0].name) || "",
         accountStatus: "prospect", isMember: false, isGuest: false, isStayLoggedIn: true,
         contract: "Kein Vertrag (Interessent)", memberSince: "—", bio: "", instagram: "",
         bitme: { skin: "#f1c27d", shirt: "#2196f3", crown: true }
@@ -6110,7 +6107,7 @@ async function finalizeJoinRegistration() {
     bic: document.getElementById("joinBic").value.trim().toUpperCase(),
     password: document.getElementById("joinPassword").value,
     membership: m,
-    favoriteStudio: (currentUser && currentUser.favStudio) || "Bergheim"
+    favoriteStudio: (currentUser && currentUser.favStudio) || (STUDIOS_DATA[0] && STUDIOS_DATA[0].name) || ""
   };
 
   try {
@@ -6517,8 +6514,9 @@ document.getElementById("joinAcceptTerms").addEventListener("change", validateJo
 window.__cloudWeatherCache = window.__cloudWeatherCache || { key: "", at: 0, data: null };
 function refreshCloudStudioWeather(force) {
   if (!window.FKCloud || typeof window.FKCloud.fetchStudioWeatherForWidget !== "function") return;
-  const fav = (currentUser && currentUser.favStudio) || "Bergheim";
-  const favObj = STUDIOS_DATA.find(s => s.name === fav) || STUDIOS_DATA[0] || { name: fav, lat: 50.954, lng: 6.643 };
+  const fav = (currentUser && currentUser.favStudio) || (STUDIOS_DATA[0] && STUDIOS_DATA[0].name) || "";
+  const favObj = STUDIOS_DATA.find(s => s.name === fav) || STUDIOS_DATA[0] || null;
+  if (!favObj) return;
   const cfg = window.__cloudDashCfg || {};
   const apiCfg = cfg.widgetApiConfig || {};
   const cacheKey = favObj.name + "|" + (apiCfg.weatherProvider || "auto") + "|" + (apiCfg.weatherApiKey || "") + "|" + (apiCfg.weatherUnits || "metric");
@@ -6535,8 +6533,8 @@ function refreshCloudStudioWeather(force) {
 }
 
 function getDashboardItems() {
-  const fav = (currentUser && currentUser.favStudio) || "Bergheim";
-  const favObj = STUDIOS_DATA.find(s => s.name === fav) || STUDIOS_DATA[1] || STUDIOS_DATA[0] || { name: fav, occupancy: "gut besucht", address: "", hours: "" };
+  const fav = (currentUser && currentUser.favStudio) || (STUDIOS_DATA[0] && STUDIOS_DATA[0].name) || "";
+  const favObj = STUDIOS_DATA.find(s => s.name === fav) || STUDIOS_DATA[0] || { name: fav || "Kein Studio hinterlegt", occupancy: "—", address: "", hours: "" };
   const other = STUDIOS_DATA.find(s => s.name !== favObj.name) || STUDIOS_DATA[0] || favObj;
   const lastW = workoutLogs[0];
   const cfg = window.__cloudDashCfg || {};
@@ -6885,23 +6883,32 @@ document.getElementById("dashboardCard").onclick = () => {
 function renderStudiosPage() {
   const list = document.getElementById("studiosList");
   list.innerHTML = "";
-  const fav = (currentUser && currentUser.favStudio) || "Bergheim";
-  const isMember = currentUser && currentUser.isMember && !currentUser.isGuest;
+  const fav = (currentUser && currentUser.favStudio) || "";
+  if (!STUDIOS_DATA.length) {
+    const empty = document.createElement("div");
+    empty.className = "card-item";
+    empty.innerHTML =
+      "<div class='card-top'><b>Noch keine Studios hinterlegt</b></div>" +
+      "<div class='card-meta'>Sobald ein Studio im Studiomanager unter „Studio hinzufügen“ angelegt wird, erscheint es hier automatisch live aus der Cloud.</div>";
+    list.appendChild(empty);
+    return;
+  }
   STUDIOS_DATA.forEach(s => {
-    const isFav = s.name === fav;
+    const isFav = !!fav && s.name === fav;
     const occClass = s.occupancy === "wenig besucht" ? "ok" : (s.occupancy === "gut besucht" ? "warn" : "red");
+    const mapHref = s.googleMapsUrl || ("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(s.address || s.name));
     const div = document.createElement("div");
     div.className = "card-item";
     div.innerHTML =
       "<div class='card-top'>" +
-        "<b>FitnessKing " + s.name + "</b>" +
+        "<b>" + escHtml(s.name) + "</b>" +
         "<button class='fav-star " + (isFav ? "on" : "") + "' title='Als Favorit setzen'>" + (isFav ? "★" : "☆") + "</button>" +
       "</div>" +
-      "<div class='card-meta'>" + s.address + "<br>Tel: " + s.phone + "</div>" +
+      "<div class='card-meta'>" + escHtml(s.address || "—") + (s.phone ? "<br>Tel: " + escHtml(s.phone) : "") + (s.openingHours ? "<br>Öffnungszeiten: " + escHtml(s.openingHours) : "") + "</div>" +
       "<div style='display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px'>" +
-        "<span class='pill-tag " + occClass + "'>" + s.occupancy + "</span>" +
+        "<span class='pill-tag " + occClass + "'>" + escHtml(s.occupancy || "gut besucht") + "</span>" +
         "<div style='display:flex;gap:8px'>" +
-          "<a class='btn-sm outline' style='text-decoration:none' data-ext='Karte' href='https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(s.address) + "' target='_blank' rel='noopener'>Route</a>" +
+          "<a class='btn-sm outline' style='text-decoration:none' data-ext='Karte' href='" + escHtml(mapHref) + "' target='_blank' rel='noopener'>Route</a>" +
         "</div>" +
       "</div>";
     div.querySelector(".fav-star").onclick = async () => {
@@ -10537,10 +10544,10 @@ function renderExperiencePage() {
   const storiesEl = document.getElementById("expStoriesBar");
   const listEl = document.getElementById("expContentList");
   if (!storiesEl || !listEl) return;
-  const favStudio = (currentUser && currentUser.favStudio) || "Bergheim";
+  const favStudio = (currentUser && currentUser.favStudio) || (STUDIOS_DATA[0] && STUDIOS_DATA[0].name) || "";
   storiesEl.innerHTML =
     "<span class='chip' style='border-color:var(--red);color:var(--txt);font-weight:700;'>Deine Storie</span>" +
-    "<span class='chip'>Studio " + escHtml(favStudio) + "</span>" +
+    (favStudio ? "<span class='chip'>Studio " + escHtml(favStudio) + "</span>" : "") +
     "<span class='chip'>Training heute</span>";
   if (expMode === "clips") {
     listEl.innerHTML =
@@ -10967,7 +10974,7 @@ function populateOtherUserUI(u) {
   updateOtherUserFriendBtn();
 
   otherDashSlides = [
-    { title: "Heimstudio", content: "Trainiert bei FitnessKing " + (u.favStudio || "Bergheim") + ".", bg: "linear-gradient(135deg,#b71c1c,#212121)" },
+    { title: "Heimstudio", content: u.favStudio ? ("Trainiert im Studio " + u.favStudio + ".") : "Noch kein Heimstudio ausgewählt.", bg: "linear-gradient(135deg,#b71c1c,#212121)" },
     { title: "Community", content: (u.friendCount || 0) + " Freunde · " + (u.checkInsTotal || 0) + " Check-Ins absolviert.", bg: "linear-gradient(135deg,#1565c0,#1b1b1d)" },
     { title: "Über " + (u.view_username || "Nutzer"), content: u.bio ? u.bio : "Aktiv in der FitnessKind Community!", bg: "linear-gradient(135deg,#2e7d32,#1b1b1d)" }
   ];
@@ -13483,9 +13490,10 @@ function buildLocalCrownBotReply(v, snap) {
     return "Fuer den Start empfehle ich 3x10 Brustpresse, 3x12 Latzug und 3x12 Beinstrecker. Unter Training -> Trainingsplaene kannst du den Plan direkt starten oder anpassen.";
   }
   if (/auslastung|studio/i.test(v)) {
-    const fav = (currentUser && currentUser.favStudio) || "Bergheim";
-    const st = STUDIOS_DATA.find(s => s.name === fav) || STUDIOS_DATA[1];
-    return "Dein Studio FitnessKind " + st.name + " ist aktuell '" + st.occupancy + "'.";
+    const fav = (currentUser && currentUser.favStudio) || "";
+    const st = (fav && STUDIOS_DATA.find(s => s.name === fav)) || STUDIOS_DATA[0] || null;
+    if (!st) return "Aktuell sind noch keine Studios in der Cloud hinterlegt.";
+    return "Dein Studio " + st.name + " ist aktuell '" + (st.occupancy || "gut besucht") + "'.";
   }
   if (/ernährung|ernaehrung|essen|wasser|tipp/i.test(v)) {
     return "Ernaehrungstipp: Achte auf ca. 1,6-2,0 g Eiweiss pro kg Koerpergewicht, reichlich Gemuese und trinke regelmaessig Wasser ueber den Tag verteilt.";
@@ -13601,7 +13609,7 @@ function applyAndroidPreviewSync(msg) {
   if (Array.isArray(d.memberships)) {
     joinState.allMemberships = d.memberships.filter(m => m && m.isActive !== false);
   }
-  if (Array.isArray(d.studios) && d.studios.length) {
+  if (Array.isArray(d.studios)) {
     STUDIOS_DATA.length = 0;
     d.studios.forEach(s => {
       STUDIOS_DATA.push({
@@ -13609,13 +13617,15 @@ function applyAndroidPreviewSync(msg) {
         address: s.address || "",
         phone: s.phone || "",
         occupancy: s.occupancy || "gut besucht",
-        hours: s.openingHours || "Mo–So: 06:00 – 23:00",
-        lat: Number(s.latitude || 50.95),
-        lng: Number(s.longitude || 6.64),
-        reviewUrl: s.reviewUrl || "",
+        openingHours: s.openingHours || "",
+        hours: s.openingHours || "",
+        lat: Number(s.latitude || s.lat || 0) || 0,
+        lng: Number(s.longitude || s.lng || 0) || 0,
+        reviewUrl: s.reviewUrl || s.googleMapsUrl || "",
         googleMapsUrl: s.googleMapsUrl || ""
       });
     });
+    if (typeof renderStudioContactCards === "function") renderStudioContactCards();
   }
   if (Array.isArray(d.plans)) {
     plans = d.plans.map(p => {
@@ -13769,7 +13779,11 @@ window.addEventListener("message", ev => {
       getFriends: () => cloudConnected ? cloudFriends : communityUsers.filter(u => u.isFriend),
       getActiveCheckIn: () => activeCheckInStudio ? { studio: activeCheckInStudio, id: activeCheckInDocId } : null,
       async toggleCheckIn(studioName) {
-        const target = studioName || (currentUser && currentUser.favStudio) || "Bergheim";
+        const target = studioName || (currentUser && currentUser.favStudio) || (STUDIOS_DATA[0] && STUDIOS_DATA[0].name) || "";
+        if (!activeCheckInStudio && !target) {
+          showToast("Noch kein Studio in der Cloud hinterlegt.");
+          return;
+        }
         if (activeCheckInStudio) {
           const prevStudio = activeCheckInStudio;
           const prevId = activeCheckInDocId;
@@ -13998,7 +14012,7 @@ window.addEventListener("message", ev => {
       isMember: true,
       isGuest: false,
       memberSince: "12. Dezember 2026",
-      favStudio: (STUDIOS_DATA[1] && STUDIOS_DATA[1].name) || (STUDIOS_DATA[0] && STUDIOS_DATA[0].name) || "Bergheim"
+      favStudio: (STUDIOS_DATA[0] && STUDIOS_DATA[0].name) || ""
     };
     enterApp(previewUser);
     if (window.parent) {

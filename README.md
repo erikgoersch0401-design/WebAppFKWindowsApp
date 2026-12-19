@@ -1,6 +1,6 @@
 # WebAppFK Windows App (`WebAppFKWindowsApp`)
 
-> **Letzter GitHub-Upload:** Zuletzt am **19. Dezember 2026 um 01:30 Uhr (MEZ)** auf GitHub (`origin/main`) hochgeladen – **Goal erreicht: 1:1-Sync mit WebToolFK (`renderer/webapp.html`, `renderer/webapp-studios-map.js`) — im Studiomanager neu angelegte Studios erscheinen ab sofort live in der Member App (Studios auswählen & Map).**
+> **Letzter GitHub-Upload:** Zuletzt am **19. Dezember 2026 um 02:11 Uhr (MEZ)** auf GitHub (`origin/main`) hochgeladen – **Goal erreicht: 1:1-Sync mit WebToolFK (`renderer/webapp.html`, `renderer/webapp-studios-map.js`) — alle hart einprogrammierten Alt-Studios & Fallbacks entfernt, Studios kommen jetzt zu 100 % live aus Firestore (`studios`) inkl. sauberem Leerzustand.**
 
 > **Automatisierter Monitoring- & WhatsApp-Reminder (10-Minuten-Intervall):**  
 > Dieses README sowie die READMEs von [`FitnessKindV6`](https://github.com/erikgoersch0401-design/FitnessKindV6), [`WebToolFK`](https://github.com/erikgoersch0401-design/WebToolFK) und [`WebToolFKWindowsApp`](https://github.com/erikgoersch0401-design/WebToolFKWindowsApp) werden alle **10 Minuten** über GitHub ausgelesen, sodass der KI-Bot alle **10 Minuten** eine Status-Erinnerung per **WhatsApp** senden kann.
