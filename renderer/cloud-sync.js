@@ -12058,39 +12058,287 @@
       return trackUnsub(unsub);
     },
 
+    subscribeBitMeGeneratorPublicConfig(onUpdate, onError) {
+      if (!init()) {
+        if (typeof onError === "function") onError(new Error("Cloud nicht initialisiert"));
+        return () => {};
+      }
+      const unsub = db.collection("public_config").doc("bitme_generator").onSnapshot(
+        snap => {
+          const fromCache = Boolean(snap.metadata && snap.metadata.fromCache);
+          onUpdate(snap.exists ? (snap.data() || {}) : {}, {
+            source: fromCache
+              ? "Cloud Cache (Firestore public_config/bitme_generator)"
+              : "Cloud Live (Firestore public_config/bitme_generator)",
+            syncedAt: Date.now(),
+            fromCache
+          });
+        },
+        err => { if (typeof onError === "function") onError(err); }
+      );
+      return trackUnsub(unsub);
+    },
+
+    async fetchBitMeGeneratorPublicConfigFresh() {
+      if (!init()) throw new Error("Cloud nicht initialisiert.");
+      const snap = await db.collection("public_config").doc("bitme_generator").get({ source: "server" });
+      return {
+        config: snap.exists ? (snap.data() || {}) : {},
+        meta: {
+          source: "Cloud Live Server (Firestore public_config/bitme_generator)",
+          syncedAt: Date.now()
+        }
+      };
+    },
+
     async saveBitMeRenderProvider(cfg, actor) {
       if (!init()) throw new Error("Cloud nicht initialisiert.");
       const nowMs = Date.now();
-      const actorName = String((actor && (actor.view_username || actor.firstName)) || "Admin");
-      if (cfg && cfg.disconnect) {
-        const dis = {
-          connected: false,
-          providerId: "",
-          providerLabel: "",
-          apiKeyMasked: "",
-          hasApiKey: false,
-          status: "nicht_verbunden",
-          updatedAt: nowMs,
-          updatedBy: actorName
-        };
-        await db.collection("webtool_config").doc("bitme_render_provider").set(dis, { merge: true });
-        return dis;
+      const nowBerlin = new Date(nowMs).toLocaleString("de-DE", {
+        timeZone: "Europe/Berlin",
+        day: "2-digit", month: "2-digit", year: "numeric",
+        hour: "2-digit", minute: "2-digit"
+      }) + " Uhr (MEZ)";
+      const rawActorName = String((actor && (actor.view_username || actor.firstName)) || "Studio Admin").trim();
+      const safeActorName = rawActorName.replace(/@.*/, "").replace(/[\r\n]/g, " ").trim().slice(0, 100) || "Studio Admin";
+      const c = cfg && typeof cfg === "object" ? cfg : {};
+      const allowedMotors = ["disabled", "motor_a_meshy", "motor_a_tripo", "motor_b_gpu"];
+      const activeMotor = allowedMotors.includes(c.activeMotor) ? c.activeMotor : "disabled";
+      const enabled = activeMotor === "disabled" ? false : Boolean(c.enabled);
+      const killSwitch = Boolean(c.killSwitch);
+      const stylizeEnabled = c.stylizeEnabled !== false;
+      const monthlyLimitDefault = Math.max(0, Math.min(50, Math.round(Number(c.monthlyLimitDefault != null ? c.monthlyLimitDefault : 3) || 0)));
+      const globalMonthlyBudgetEur = Math.max(0, Math.min(10000, Number(c.globalMonthlyBudgetEur != null ? c.globalMonthlyBudgetEur : 50) || 0));
+      const estimatedCostPerJobEur = Math.max(0, Math.min(50, Number(c.estimatedCostPerJobEur != null ? c.estimatedCostPerJobEur : 0.35) || 0.35));
+      const workerBaseUrl = String(c.workerBaseUrl || "").trim().replace(/\/+$/, "");
+      if (workerBaseUrl && !/^https:\/\//i.test(workerBaseUrl)) {
+        throw new Error("Die Worker-URL muss mit https:// beginnen.");
       }
-      const rawKey = String((cfg && cfg.apiKey) || "").trim();
-      const masked = rawKey ? ("••••" + rawKey.slice(-4)) : "";
-      const payload = {
-        providerId: String((cfg && cfg.providerId) || "openai_image"),
-        providerLabel: String((cfg && cfg.providerLabel) || "OpenAI Image"),
-        connected: !!rawKey,
-        status: rawKey ? "bereit_braucht_server_proxy" : "nicht_verbunden",
-        hasApiKey: !!rawKey,
-        apiKeyMasked: masked,
+      const cleanTariffs = {};
+      const rawTariffs = (c.tariffLimits && typeof c.tariffLimits === "object") ? c.tariffLimits : {};
+      ["standard", "basic", "premium", "vip"].forEach(k => {
+        const val = rawTariffs[k];
+        if (val !== undefined && val !== null && val !== "") {
+          cleanTariffs[k] = Math.max(0, Math.min(50, Math.round(Number(val) || 0)));
+        }
+      });
+      if (!Object.keys(cleanTariffs).length) {
+        cleanTariffs.standard = monthlyLimitDefault;
+        cleanTariffs.basic = monthlyLimitDefault;
+        cleanTariffs.premium = Math.min(50, Math.max(monthlyLimitDefault, 5));
+        cleanTariffs.vip = Math.min(50, Math.max(monthlyLimitDefault, 8));
+      }
+      const secretRefRe = /^projects\/[A-Za-z0-9_-]+\/secrets\/[A-Za-z0-9_-]+(\/versions\/[A-Za-z0-9_-]+)?$/;
+      const secretRefMeshy = String(c.secretRefMeshy || "").trim();
+      const secretRefTripo = String(c.secretRefTripo || "").trim();
+      if (secretRefMeshy && !secretRefRe.test(secretRefMeshy)) {
+        throw new Error("Ungültige Secret-Manager-Referenz für Meshy (erwartet: projects/<projekt>/secrets/<name>/versions/latest).");
+      }
+      if (secretRefTripo && !secretRefRe.test(secretRefTripo)) {
+        throw new Error("Ungültige Secret-Manager-Referenz für Tripo3D (erwartet: projects/<projekt>/secrets/<name>/versions/latest).");
+      }
+      const privacyNoticeText = String(
+        c.privacyNoticeText ||
+        "Dein Selfie wird privat hochgeladen, optional über Google Vertex AI (EU) im FitnessKind-Stil vereinheitlicht und zur 3D-Erzeugung an den externen 3D-Dienst (Motor A: Meshy / Tripo3D, USA/Global; Aufbewahrung gemäß Anbieter-API, keine Weitergabe an Dritte durch FitnessKind) übertragen. Dein Roh-Selfie wird direkt nach Abschluss oder Fehler sowie automatisch spätestens nach 24 Stunden gelöscht. Dein normales Profilbild (profilePicUrl) wird niemals überschrieben."
+      ).trim().slice(0, 1180);
+
+      // Strikt KEIN Klartext-API-Key in Firestore!
+      const adminPayload = {
+        contractVersion: "1.0.0",
+        activeMotor,
+        enabled,
+        killSwitch,
+        workerBaseUrl,
+        stylizeEnabled,
+        stylizeModel: String(c.stylizeModel || "gemini-2.5-flash-image").trim().slice(0, 120),
+        stylizeRegion: String(c.stylizeRegion || "europe-west4").trim().slice(0, 64),
+        monthlyLimitDefault,
+        tariffLimits: cleanTariffs,
+        globalMonthlyBudgetEur,
+        estimatedCostPerJobEur,
+        motorAPreferred: (c.motorAPreferred === "tripo" ? "tripo" : "meshy"),
+        motorBStatus: "phase_2_prepared",
+        secretRefMeshy: secretRefMeshy || "projects/fitnessapp-c2e81/secrets/MESHY_API_KEY/versions/latest",
+        secretRefTripo: secretRefTripo || "projects/fitnessapp-c2e81/secrets/TRIPO_API_KEY/versions/latest",
+        status: killSwitch
+          ? "not_aus_aktiv"
+          : (enabled ? "aktiv" : "deaktiviert"),
         updatedAt: nowMs,
-        updatedBy: actorName
+        updatedAtBerlin: nowBerlin,
+        updatedBy: safeActorName
       };
-      await db.collection("webtool_config").doc("bitme_render_provider").set(payload, { merge: true });
-      return payload;
+
+      const publicPayload = {
+        contractVersion: "1.0.0",
+        enabled,
+        killSwitch,
+        activeMotor,
+        workerBaseUrl,
+        stylizeEnabled,
+        monthlyLimitDefault,
+        tariffLimits: cleanTariffs,
+        privacyNoticeText,
+        updatedAt: nowMs,
+        updatedAtBerlin: nowBerlin,
+        updatedBy: safeActorName
+      };
+
+      await db.collection("webtool_config").doc("bitme_render_provider").set(adminPayload, { merge: true });
+      await db.collection("public_config").doc("bitme_generator").set(publicPayload, { merge: true });
+      return Object.assign({}, adminPayload, { privacyNoticeText });
     },
+
+    subscribeBitMeGenerationJob(jobId, onUpdate, onError) {
+      if (!init() || !jobId) return () => {};
+      const unsub = db.collection("bitme_generation_jobs").doc(String(jobId)).onSnapshot(
+        snap => {
+          if (!snap.exists) return;
+          onUpdate(Object.assign({ jobId: snap.id }, snap.data() || {}));
+        },
+        err => { if (typeof onError === "function") onError(err); }
+      );
+      return trackUnsub(unsub);
+    },
+
+    subscribeBitMeUserUsage(uid, monthKey, onUpdate, onError) {
+      if (!init() || !uid) return () => {};
+      const mk = monthKey || (() => {
+        const parts = new Intl.DateTimeFormat("en-CA", {
+          timeZone: "Europe/Berlin",
+          year: "numeric",
+          month: "2-digit"
+        }).formatToParts(new Date());
+        const y = (parts.find(p => p.type === "year") || {}).value || String(new Date().getFullYear());
+        const m = (parts.find(p => p.type === "month") || {}).value || String(new Date().getMonth() + 1).padStart(2, "0");
+        return `${y}-${m}`;
+      })();
+      const docId = `${uid}_${mk}`;
+      const unsub = db.collection("bitme_usage").doc(docId).onSnapshot(
+        snap => {
+          onUpdate(snap.exists ? (snap.data() || {}) : { uid, monthKey: mk, usedCount: 0, activeJobId: "" }, {
+            source: "Cloud Live (Firestore bitme_usage)",
+            syncedAt: Date.now()
+          });
+        },
+        err => { if (typeof onError === "function") onError(err); }
+      );
+      return trackUnsub(unsub);
+    },
+
+    async getFirebaseIdToken(forceRefresh) {
+      if (!init() || !auth || !auth.currentUser) {
+        throw new Error("Bitte zuerst mit deinem FitnessKind-Konto anmelden.");
+      }
+      return await auth.currentUser.getIdToken(!!forceRefresh);
+    },
+
+    async uploadBitMeSelfieInput(uid, blob) {
+      if (!init() || !uid || !blob) throw new Error("Selfie-Datei oder Benutzer-ID fehlt.");
+      if (!storage) throw new Error("Firebase Storage nicht initialisiert.");
+      const maxBytes = 5 * 1024 * 1024;
+      if (Number(blob.size || 0) > maxBytes) {
+        throw new Error("Das Foto ist größer als 5 MB. Bitte kleineres Bild wählen.");
+      }
+      const mime = String(blob.type || "image/jpeg").toLowerCase();
+      const allowed = ["image/jpeg", "image/png", "image/webp"];
+      const finalMime = allowed.includes(mime) ? mime : "image/jpeg";
+      const ext = finalMime === "image/png" ? "png" : (finalMime === "image/webp" ? "webp" : "jpg");
+      const rand = Math.random().toString(36).slice(2, 10);
+      const storagePath = `bitme_selfie_inputs/${uid}/selfie_${Date.now()}_${rand}.${ext}`;
+      const ref = storage.ref(storagePath);
+      // Strikte Privatsphaere: KEIN getDownloadURL() — der Worker liest ueber Admin-SDK und loescht sofort!
+      await ref.put(blob, {
+        contentType: finalMime,
+        cacheControl: "no-store, private"
+      });
+      return { storagePath, sizeBytes: Number(blob.size || 0), contentType: finalMime };
+    },
+
+    async deleteBitMeSelfieInput(storagePath) {
+      if (!init() || !storage || !storagePath) return { ok: false };
+      try {
+        await storage.ref(String(storagePath)).delete();
+        return { ok: true };
+      } catch (_) {
+        return { ok: false };
+      }
+    },
+
+    async callBitMeWorker(workerBaseUrl, path, opts) {
+      const base = String(workerBaseUrl || "").trim().replace(/\/+$/, "");
+      if (!base || !/^https:\/\//i.test(base)) {
+        throw new Error("Kein gültiger Cloud-Worker konfiguriert (public_config/bitme_generator.workerBaseUrl fehlt).");
+      }
+      const options = opts || {};
+      const headers = Object.assign({ "Accept": "application/json" }, options.headers || {});
+      if (options.auth !== false) {
+        const token = await this.getFirebaseIdToken(false);
+        headers["Authorization"] = "Bearer " + token;
+      }
+      if (options.body && !headers["Content-Type"]) {
+        headers["Content-Type"] = "application/json";
+      }
+      const resp = await fetch(base + path, {
+        method: options.method || "GET",
+        headers,
+        body: options.body ? JSON.stringify(options.body) : undefined
+      });
+      let data = null;
+      try { data = await resp.json(); } catch (_) {}
+      if (!resp.ok) {
+        const msg = (data && (data.errorGerman || data.messageDe || data.error)) || `Worker-Fehler (HTTP ${resp.status})`;
+        const err = new Error(msg);
+        err.status = resp.status;
+        err.code = (data && (data.errorCode || data.code)) || "WORKER_ERROR";
+        err.nextStepDe = (data && (data.nextStepGerman || data.nextStepDe)) || "";
+        err.payload = data;
+        throw err;
+      }
+      return data || {};
+    },
+
+    async checkBitMeWorkerHealth(workerBaseUrl) {
+      return await this.callBitMeWorker(workerBaseUrl, "/api/bitme/health", { method: "GET", auth: false });
+    },
+
+    async fetchBitMeActiveJob(workerBaseUrl) {
+      return await this.callBitMeWorker(workerBaseUrl, "/api/bitme/jobs/active", { method: "GET", auth: true });
+    },
+
+    async startBitMeGenerationJob(workerBaseUrl, payload) {
+      const p = payload && typeof payload === "object" ? payload : {};
+      const body = {
+        inputStoragePath: String(p.inputStoragePath || p.selfieStoragePath || "").trim(),
+        stylePreset: String(p.stylePreset || "sport_fitness").trim(),
+        consentAccepted: Boolean(p.consentAccepted),
+        idempotencyKey: String(p.idempotencyKey || "").trim()
+      };
+      return await this.callBitMeWorker(workerBaseUrl, "/api/bitme/generate", {
+        method: "POST",
+        auth: true,
+        headers: body.idempotencyKey ? { "X-Idempotency-Key": body.idempotencyKey } : {},
+        body
+      });
+    },
+
+    async cleanupBitMeSelfieViaWorker(workerBaseUrl, selfieStoragePath) {
+      let ok = false;
+      if (workerBaseUrl && /^https:\/\//i.test(String(workerBaseUrl))) {
+        try {
+          await this.callBitMeWorker(workerBaseUrl, "/api/bitme/cleanup-selfie", {
+            method: "POST",
+            auth: true,
+            body: { inputStoragePath: String(selfieStoragePath || "").trim() }
+          });
+          ok = true;
+        } catch (_) {}
+      }
+      if (!ok) {
+        await this.deleteBitMeSelfieInput(selfieStoragePath);
+      }
+      return { ok: true };
+    },
+
 
     // ========================================================================
     // COMMUNITY MAP v4.0 (PRIVACY-FIRST PRESENCE, ANONYMIZED HEATMAP, SETTINGS)

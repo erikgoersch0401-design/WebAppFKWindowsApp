@@ -4274,8 +4274,8 @@ Hier findest du Informationen zu deinem Studio – also genau dem Standort, an d
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-storage-compat.js"></script>
 <script src="cloud-config.local.js"></script>
-<script src="cloud-sync.js?v=20261219k"></script>
-<script src="bitme-engine.js?v=20261219k"></script>
+<script src="cloud-sync.js?v=20261219l"></script>
+<script src="bitme-engine.js?v=20261219l"></script>
 <script src="unified-bot.js?v=20261217x"></script>
 <script src="emoji-catalog.js?v=20261216a"></script>
 <script src="webapp-experience.js?v=20261217u"></script>
@@ -7925,8 +7925,31 @@ function openBitMe() {
     if (host) host.innerHTML = "<div role='alert' style='padding:14px;color:#dc2626;'>BitMe Editor nicht geladen.</div>";
     return;
   }
+  let unsubActiveGenJob = null;
+  let cachedGenPublicCfg = null;
+  function attachActiveGenJobSubscription(jobId) {
+    if (unsubActiveGenJob) { try { unsubActiveGenJob(); } catch (_) {} unsubActiveGenJob = null; }
+    if (!jobId || !window.FKCloud || typeof window.FKCloud.subscribeBitMeGenerationJob !== "function") return;
+    unsubActiveGenJob = window.FKCloud.subscribeBitMeGenerationJob(jobId, job => {
+      if (activeWebAppBitMeEditor && typeof activeWebAppBitMeEditor.setActiveJob === "function") {
+        activeWebAppBitMeEditor.setActiveJob(job);
+      }
+      if (job && job.status === "completed" && job.spriteFullUrl) {
+        currentUser.bitMeImageUrl = job.spriteFullUrl;
+        if (job.spriteFullPath) currentUser.bitMeImagePath = job.spriteFullPath;
+        currentUser.bitMeUpdatedAt = Date.now();
+        upsertSavedUser(currentUser);
+        if (typeof renderHomeAvatarImage === "function") try { renderHomeAvatarImage(currentUser); } catch (_) {}
+        if (typeof renderHome === "function") try { renderHome(); } catch (_) {}
+        if (typeof renderCommunity === "function") try { renderCommunity(); } catch (_) {}
+        if (window.FKUnifiedMap && typeof window.FKUnifiedMap.refresh === "function") try { window.FKUnifiedMap.refresh(); } catch (_) {}
+      }
+    });
+  }
+
   activeWebAppBitMeEditor = window.FKBitMe.renderEditor(host, {
     mode: "member",
+    currentUser: currentUser,
     initialConfig: currentUser.bitMeProfile || currentUser.bitme || null,
     templates: cachedBitMeTemplates,
     sourceLabel: "Cloud Live (Firestore bitme_templates + Firebase Storage)",
@@ -7938,7 +7961,58 @@ function openBitMe() {
       cachedBitMeTemplates = res.list || [];
       return res;
     },
+    onRefreshGeneratorState: async () => {
+      if (!window.FKCloud || !currentUser || !currentUser.uid) throw new Error("Cloud-Sync nicht bereit.");
+      const cfgRes = await window.FKCloud.fetchBitMeGeneratorPublicConfigFresh();
+      cachedGenPublicCfg = cfgRes.config || {};
+      if (activeWebAppBitMeEditor && typeof activeWebAppBitMeEditor.setGeneratorPublicConfig === "function") {
+        activeWebAppBitMeEditor.setGeneratorPublicConfig(cachedGenPublicCfg, cfgRes.meta);
+      }
+      const wUrl = String((cachedGenPublicCfg && cachedGenPublicCfg.workerBaseUrl) || "").trim();
+      if (wUrl && typeof window.FKCloud.fetchBitMeActiveJob === "function") {
+        try {
+          const activeRes = await window.FKCloud.fetchBitMeActiveJob(wUrl);
+          if (activeRes && activeWebAppBitMeEditor) {
+            const usedVal = activeRes.usage ? activeRes.usage.usedCount : activeRes.used;
+            if (usedVal != null) {
+              activeWebAppBitMeEditor.setGeneratorUsage(
+                { usedCount: Number(usedVal) || 0, monthKey: activeRes.monthKey || "", activeJobId: (activeRes.activeJob && activeRes.activeJob.jobId) || "" },
+                { source: activeRes.source || "Cloud Run Worker (Live)", syncedAt: Date.now() }
+              );
+            }
+            if (activeRes.activeJob) {
+              activeWebAppBitMeEditor.setActiveJob(activeRes.activeJob);
+              if (activeRes.activeJob.jobId) attachActiveGenJobSubscription(activeRes.activeJob.jobId);
+            }
+          }
+        } catch (_) {}
+      }
+    },
+    onStartPhoto3DGeneration: async ({ blob, stylePreset, consentAccepted, idempotencyKey, workerBaseUrl }) => {
+      if (!window.FKCloud || !currentUser || !currentUser.uid || currentUser.isGuest) {
+        throw new Error("Bitte zuerst als aktives Mitglied anmelden.");
+      }
+      const up = await window.FKCloud.uploadBitMeSelfieInput(currentUser.uid, blob);
+      try {
+        const res = await window.FKCloud.startBitMeGenerationJob(workerBaseUrl, {
+          inputStoragePath: up.storagePath,
+          stylePreset,
+          consentAccepted: Boolean(consentAccepted),
+          idempotencyKey
+        });
+        const jobObj = (res && res.job) ? res.job : (res && res.jobId ? res : null);
+        if (jobObj && jobObj.jobId) {
+          attachActiveGenJobSubscription(jobObj.jobId);
+        }
+        return { job: jobObj };
+      } catch (err) {
+        // Verwaisten Selfie-Upload sofort aufraeumen, falls Job-Start fehlschlaegt
+        try { await window.FKCloud.cleanupBitMeSelfieViaWorker(workerBaseUrl, up.storagePath); } catch (_) {}
+        throw err;
+      }
+    },
     onCancel: () => {
+      if (unsubActiveGenJob) { try { unsubActiveGenJob(); } catch (_) {} unsubActiveGenJob = null; }
       document.getElementById("p-bitme")?.classList.remove("on");
     },
     onSave: async ({ config, blob, ext, previewDataUrl }) => {
@@ -7992,6 +8066,33 @@ function openBitMe() {
       showToast("BitMe gelöscht – dein normales Profilbild bleibt aktiv.");
     }
   });
+  if (cloudConnected && window.FKCloud && currentUser.uid && !currentUser.isGuest) {
+    if (typeof window.FKCloud.subscribeBitMeGeneratorPublicConfig === "function") {
+      window.FKCloud.subscribeBitMeGeneratorPublicConfig((genCfg, meta) => {
+        cachedGenPublicCfg = genCfg || {};
+        if (activeWebAppBitMeEditor && typeof activeWebAppBitMeEditor.setGeneratorPublicConfig === "function") {
+          activeWebAppBitMeEditor.setGeneratorPublicConfig(cachedGenPublicCfg, meta);
+        }
+        const wUrl = String((cachedGenPublicCfg && cachedGenPublicCfg.workerBaseUrl) || "").trim();
+        if (wUrl && typeof window.FKCloud.fetchBitMeActiveJob === "function") {
+          window.FKCloud.fetchBitMeActiveJob(wUrl).then(activeRes => {
+            if (activeRes && activeRes.activeJob && activeWebAppBitMeEditor) {
+              activeWebAppBitMeEditor.setActiveJob(activeRes.activeJob);
+              if (activeRes.activeJob.jobId) attachActiveGenJobSubscription(activeRes.activeJob.jobId);
+            }
+          }).catch(() => {});
+        }
+      });
+    }
+    if (typeof window.FKCloud.subscribeBitMeUserUsage === "function") {
+      window.FKCloud.subscribeBitMeUserUsage(currentUser.uid, "", (usage, meta) => {
+        if (activeWebAppBitMeEditor && typeof activeWebAppBitMeEditor.setGeneratorUsage === "function") {
+          activeWebAppBitMeEditor.setGeneratorUsage(usage, meta);
+        }
+        if (usage && usage.activeJobId) attachActiveGenJobSubscription(usage.activeJobId);
+      });
+    }
+  }
   if (cloudConnected && window.FKCloud && currentUser.uid && !currentUser.isGuest && typeof window.FKCloud.getUserByUid === "function") {
     window.FKCloud.getUserByUid(currentUser.uid).then(fresh => {
       if (fresh && fresh.bitMeProfile && activeWebAppBitMeEditor && typeof activeWebAppBitMeEditor.setConfig === "function") {

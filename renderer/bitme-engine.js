@@ -2904,7 +2904,47 @@
     let templatesMeta = { source: opts.sourceLabel || "Cloud Firestore (bitme_templates) + Firebase Storage", syncedAt: 0 };
     let templatesError = "";
     let cloudRefreshing = false;
-    let aiCfg = Object.assign({ provider: "none", endpointUrl: "", modelName: "", maskedKey: "" }, opts.aiProviderCfg || {});
+    let aiCfg = Object.assign({
+      activeMotor: "disabled",
+      enabled: false,
+      killSwitch: false,
+      workerBaseUrl: "",
+      stylizeEnabled: true,
+      stylizeModel: "gemini-2.5-flash-image",
+      stylizeRegion: "europe-west4",
+      monthlyLimitDefault: 3,
+      tariffLimits: { standard: 3, basic: 3, premium: 5, vip: 8 },
+      globalMonthlyBudgetEur: 50,
+      estimatedCostPerJobEur: 0.35,
+      motorAPreferred: "meshy",
+      motorBStatus: "phase_2_prepared",
+      secretRefMeshy: "projects/fitnessapp-c2e81/secrets/MESHY_API_KEY/versions/latest",
+      secretRefTripo: "projects/fitnessapp-c2e81/secrets/TRIPO_API_KEY/versions/latest",
+      privacyNoticeText: ""
+    }, opts.aiProviderCfg || {});
+    let genPublicCfg = Object.assign({
+      enabled: false,
+      killSwitch: false,
+      activeMotor: "disabled",
+      workerBaseUrl: "",
+      stylizeEnabled: true,
+      monthlyLimitDefault: 3,
+      tariffLimits: { standard: 3, basic: 3, premium: 5, vip: 8 },
+      privacyNoticeText: "Dein Selfie wird privat hochgeladen, optional über Google Vertex AI (EU) im FitnessKind-Stil vereinheitlicht und zur 3D-Erzeugung an den externen 3D-Dienst (Motor A: Meshy / Tripo3D, USA/Global; Aufbewahrung gemäß Anbieter-API) übertragen. Dein Roh-Selfie wird direkt nach Abschluss oder Fehler sowie automatisch spätestens nach 24 Stunden gelöscht. Dein normales Profilbild (profilePicUrl) wird niemals überschrieben.",
+      updatedAtBerlin: ""
+    }, opts.generatorPublicCfg || {});
+    let genPublicMeta = { source: "Cloud (public_config/bitme_generator)", syncedAt: 0 };
+    let genUsage = Object.assign({ usedCount: 0, activeJobId: "", monthKey: "" }, opts.generatorUsage || {});
+    let genUsageMeta = { source: "Cloud (Firestore bitme_usage)", syncedAt: 0 };
+    let genActiveJob = opts.activeJob || null;
+    let genSelectedBlob = null;
+    let genSelectedPreviewUrl = "";
+    let genStylePreset = "sport_fitness";
+    let genConsentChecked = false;
+    let genBusy = false;
+    let genErrorMsg = "";
+    let genWorkerHealth = null;
+    let genHealthChecking = false;
     let dirty = false;
 
     hostEl.innerHTML = `
@@ -3011,6 +3051,7 @@
     function renderMainTabs() {
       const cloudCount = getSortedCloudModels().length;
       const tabs = [
+        { id: "photo_3d", label: "Foto zu 3D", icon: ICONS.selfie },
         { id: "cloud_models", label: cloudCount > 0 ? `Cloud-Sprites (${cloudCount})` : "Cloud-Sprites", icon: ICONS.spark },
         { id: "fashion", label: "Fashion", icon: ICONS.fashion },
         { id: "wardrobe", label: "Kleiderschrank", icon: ICONS.wardrobe },
@@ -3029,7 +3070,7 @@
         b.onclick = () => {
           mainTab = b.dataset.tab;
           // Auto-Zoom-Komfort wie im Detail-Referenzvideo
-          if (mainTab === "cloud_models" || mainTab === "fashion" || mainTab === "pet" || mainTab === "scene") cfg.cameraView = "full";
+          if (mainTab === "photo_3d" || mainTab === "cloud_models" || mainTab === "fashion" || mainTab === "pet" || mainTab === "scene") cfg.cameraView = "full";
           else if (mainTab === "selfie") cfg.cameraView = "selfie";
           else if (mainTab === "avatar") cfg.cameraView = avatarCat === "body" ? "full" : "face";
           renderZoomBar();
@@ -3343,6 +3384,11 @@
 
     function renderSubcatsAndPanel() {
       panelEl.innerHTML = "";
+      if (mainTab === "photo_3d") {
+        subcatsEl.innerHTML = "";
+        renderPhoto3DPanel();
+        return;
+      }
       if (mainTab === "cloud_models") {
         const subs = [
           { id: "all", label: "Alle Cloud-Modelle" },
@@ -4071,12 +4117,314 @@
       panelEl.appendChild(grid);
     }
 
-    function renderStudioRenderPanel() {
+    function escHtml(s) {
+      return String(s == null ? "" : s)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function isUserActiveMemberOrAdmin() {
+      if (mode === "studio") return { allowed: true, isAdmin: true, reason: "Studio Admin" };
+      const u = opts.currentUser || {};
+      const role = String(u.role || "").toLowerCase();
+      const isAdmin = Boolean(u.isAdmin || role === "admin" || role === "superadmin" || role === "studio_admin" || role === "owner");
+      if (isAdmin) return { allowed: true, isAdmin: true, reason: "Admin" };
+      if (u.isGuest) return { allowed: false, isAdmin: false, reason: "Gast-Zugang" };
+      const st = String(u.accountStatus || "").toLowerCase().trim();
+      const blocked = ["interessent", "gast", "guest", "ehemalig", "ehemaliges_mitglied", "former", "gekündigt", "gekuendigt", "inaktiv", "inactive", "gesperrt", "blocked", "pending"];
+      if (st && blocked.some(b => st.includes(b))) {
+        return { allowed: false, isAdmin: false, reason: `Status „${u.accountStatus}“` };
+      }
+      const allowed = ["aktiv", "active", "mitglied", "member", "bestandsmitglied", "vip", "premium", "basic", "standard"];
+      const ok = !st ? Boolean(u.membershipActive || u.isMember) : allowed.some(a => st.includes(a));
+      return { allowed: ok, isAdmin: false, reason: ok ? "Aktives Mitglied" : `Status „${u.accountStatus || "unbekannt"}“` };
+    }
+
+    function resolveUserMonthlyLimit() {
+      const u = opts.currentUser || {};
+      const tariffRaw = String(u.membershipTariffId || u.membershipId || u.membershipType || u.tariff || u.tarif || "standard").toLowerCase().trim();
+      const limits = (genPublicCfg && genPublicCfg.tariffLimits && typeof genPublicCfg.tariffLimits === "object")
+        ? genPublicCfg.tariffLimits
+        : {};
+      if (tariffRaw && Object.prototype.hasOwnProperty.call(limits, tariffRaw)) {
+        return Math.max(0, Number(limits[tariffRaw]) || 0);
+      }
+      return Math.max(0, Number(genPublicCfg && genPublicCfg.monthlyLimitDefault != null ? genPublicCfg.monthlyLimitDefault : 3) || 0);
+    }
+
+    function compressSelfieFileToBlob(file) {
+      return new Promise((resolve, reject) => {
+        if (!file || !/^image\/(jpeg|png|webp)$/i.test(file.type || "")) {
+          reject(new Error("Bitte ein JPG-, PNG- oder WebP-Foto auswählen."));
+          return;
+        }
+        const img = new Image();
+        const objUrl = URL.createObjectURL(file);
+        img.onload = () => {
+          try {
+            const maxDim = 1024;
+            let w = img.naturalWidth || img.width || 1024;
+            let h = img.naturalHeight || img.height || 1024;
+            if (w > maxDim || h > maxDim) {
+              const scale = Math.min(maxDim / w, maxDim / h);
+              w = Math.max(128, Math.round(w * scale));
+              h = Math.max(128, Math.round(h * scale));
+            }
+            const c = document.createElement("canvas");
+            c.width = w;
+            c.height = h;
+            const ctx = c.getContext("2d");
+            ctx.fillStyle = "#11141c";
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            c.toBlob(blob => {
+              URL.revokeObjectURL(objUrl);
+              if (!blob) { reject(new Error("Bild konnte nicht komprimiert werden.")); return; }
+              if (blob.size > 5 * 1024 * 1024) { reject(new Error("Komprimiertes Foto überschreitet 5 MB.")); return; }
+              resolve({ blob, dataUrl: c.toDataURL("image/jpeg", 0.85), width: w, height: h });
+            }, "image/jpeg", 0.86);
+          } catch (err) {
+            URL.revokeObjectURL(objUrl);
+            reject(err);
+          }
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(objUrl);
+          reject(new Error("Das ausgewählte Foto konnte nicht gelesen werden."));
+        };
+        img.src = objUrl;
+      });
+    }
+
+    function renderPhoto3DPanel() {
+      const eligibility = isUserActiveMemberOrAdmin();
+      const isEnabled = Boolean(genPublicCfg && genPublicCfg.enabled && genPublicCfg.activeMotor && genPublicCfg.activeMotor !== "disabled");
+      const isKilled = Boolean(genPublicCfg && genPublicCfg.killSwitch);
+      const workerUrl = String((genPublicCfg && genPublicCfg.workerBaseUrl) || "").trim();
+      const monthlyLimit = resolveUserMonthlyLimit();
+      const usedCount = Math.max(0, Number((genUsage && genUsage.usedCount) || 0));
+      const remaining = eligibility.isAdmin ? null : Math.max(0, monthlyLimit - usedCount);
+      const hasActiveJob = Boolean(genActiveJob && ["queued", "stylizing", "generating_3d", "rendering_sprites"].includes(genActiveJob.status));
+      const presets = [
+        { id: "sport_fitness", label: "Sport & Fitness" },
+        { id: "casual_street", label: "Casual Street" },
+        { id: "studio_coach", label: "Studio Coach" },
+        { id: "athletic", label: "Athletisch" }
+      ];
+      const statusLabels = {
+        queued: "In Warteschlange (Cloud-Worker)",
+        stylizing: "Schritt 1/3: Einheitliche FitnessKind-Vorlage (Vertex AI)",
+        generating_3d: "Schritt 2/3: 3D-Figur wird in der Cloud erzeugt",
+        rendering_sprites: "Schritt 3/3: 512x512 Sprites & Qualitäts-Check",
+        completed: "Fertig – 3D-BitMe erfolgreich übernommen",
+        failed: "Fehlgeschlagen – Kontingent wurde zurückgebucht"
+      };
+      const progressPct = genActiveJob
+        ? Math.max(0, Math.min(100, Number(genActiveJob.progress || (genActiveJob.status === "completed" ? 100 : 12))))
+        : 0;
+      const canStart = eligibility.allowed
+        && !isKilled
+        && (isEnabled || eligibility.isAdmin)
+        && Boolean(workerUrl)
+        && !hasActiveJob
+        && !genBusy
+        && (eligibility.isAdmin || remaining > 0)
+        && Boolean(genSelectedBlob)
+        && genConsentChecked;
+
+      let stateBanner = "";
+      if (!eligibility.allowed) {
+        stateBanner = `<div role="alert" style="background:rgba(229,9,20,0.14);border:1px solid rgba(229,9,20,0.55);color:#fecaca;border-radius:10px;padding:12px;font-size:12px;line-height:1.5;margin-bottom:10px;">
+          <strong>Nur für aktive FitnessKind-Mitglieder</strong><br>
+          Dein Konto hat aktuell den Status (${escHtml(eligibility.reason)}). Die 1-Klick-Foto-zu-3D-BitMe-Generierung steht ausschließlich aktiven Mitgliedern zur Verfügung – für Gäste, Interessenten und ehemalige Mitglieder wird kein Job gestartet und es entstehen keine Kosten.<br>
+          <strong>Nächster Schritt:</strong> Du kannst weiterhin die kostenlosen Cloud-Sprites und den Baukasten nutzen oder am Studio-Empfang eine aktive Mitgliedschaft freischalten.
+        </div>`;
+      } else if (isKilled) {
+        stateBanner = `<div role="alert" style="background:rgba(229,9,20,0.16);border:1px solid rgba(229,9,20,0.6);color:#fecaca;border-radius:10px;padding:10px 12px;font-size:12px;margin-bottom:10px;">
+          <strong>Not-Aus-Schalter aktiv:</strong> Die 3D-Cloud-Generierung wurde vom Studio-Admin vorübergehend gestoppt.
+        </div>`;
+      } else if (!isEnabled) {
+        stateBanner = `<div style="background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.5);color:#fde68a;border-radius:10px;padding:10px 12px;font-size:12px;line-height:1.45;margin-bottom:10px;">
+          <strong>Aktuell im Studio Manager deaktiviert</strong> (System startet standardmäßig deaktiviert bis nach bestandenem Live-Test).
+          ${eligibility.isAdmin ? '<br><span style="color:#86efac;">Admin-Hinweis: Mit konfiguriertem Worker kannst du hier den internen Admin-End-to-End-Test ausführen.</span>' : ""}
+        </div>`;
+      }
+
+      const activeJobBox = genActiveJob ? `
+        <div style="background:#0f172a;border:1px solid ${genActiveJob.status === "failed" ? "rgba(239,68,68,0.6)" : (genActiveJob.status === "completed" ? "rgba(34,197,94,0.6)" : "rgba(59,130,246,0.5)")};border-radius:10px;padding:12px;margin-bottom:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:700;color:#f8fafc;margin-bottom:6px;">
+            <span>${escHtml(statusLabels[genActiveJob.status] || genActiveJob.status || "Status")}</span>
+            <span>${progressPct} %</span>
+          </div>
+          <div style="height:8px;background:#1e293b;border-radius:999px;overflow:hidden;margin-bottom:8px;">
+            <div style="height:100%;width:${progressPct}%;background:${genActiveJob.status === "failed" ? "#ef4444" : (genActiveJob.status === "completed" ? "#22c55e" : "#e50914")};transition:width .3s ease;"></div>
+          </div>
+          <div style="font-size:11px;color:#94a3b8;">
+            Job-ID: ${escHtml(genActiveJob.jobId || "-")} · Stand: ${escHtml(genActiveJob.updatedAtBerlin || formatBerlinNow())}
+          </div>
+          ${genActiveJob.status === "failed" ? `<div role="alert" style="margin-top:8px;font-size:12px;color:#fca5a5;">
+            <strong>Ursache:</strong> ${escHtml(genActiveJob.errorGerman || genActiveJob.errorMessageDe || "Erzeugung fehlgeschlagen.")}<br>
+            <strong>Nächster Schritt:</strong> ${escHtml(genActiveJob.nextStepGerman || genActiveJob.nextStepDe || "Bitte erneut mit einem gut beleuchteten Frontfoto versuchen.")}
+            ${genActiveJob.quotaRefunded ? "<br>Dein Monatskontingent wurde automatisch zurückgebucht." : ""}
+          </div>` : ""}
+          ${genActiveJob.status === "completed" && genActiveJob.spriteFullUrl ? `<div style="margin-top:8px;font-size:12px;color:#86efac;">
+            Dein 3D-BitMe (512x512 Sprite) wurde automatisch übernommen. Dein normales Profilbild bleibt unberührt.
+          </div>` : ""}
+        </div>
+      ` : "";
+
       panelEl.innerHTML = `
         <div class="fkb-swatches-box" style="margin-top:0;">
-          <div class="fkb-swatches-title">Prompt-Rendersystem (Asset per Beschreibung erzeugen &amp; in Vorschau pruefen)</div>
+          <div class="fkb-swatches-title">1-Klick Foto zu 3D-BitMe (Cloud-Generierung)</div>
+          ${stateBanner}
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;background:#0f172a;border:1px solid rgba(255,255,255,0.08);border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:12px;">
+            <div>
+              <strong style="color:#f8fafc;">Monatskontingent:</strong>
+              <span style="color:${eligibility.isAdmin ? "#86efac" : (remaining > 0 ? "#f8fafc" : "#fca5a5")};font-weight:700;">
+                ${eligibility.isAdmin ? "Unbegrenzt (Admin)" : `${remaining} von ${monthlyLimit} frei (verbraucht: ${usedCount})`}
+              </span>
+              <div style="font-size:11px;color:#94a3b8;margin-top:2px;">Max. 1 aktiver Job gleichzeitig · Fehler buchen automatisch zurück</div>
+            </div>
+            <div style="text-align:right;font-size:11px;color:#94a3b8;">
+              <div>Quelle: ${escHtml((genUsageMeta && genUsageMeta.source) || "Cloud Live")}</div>
+              <div>Stand: ${escHtml((genPublicCfg && genPublicCfg.updatedAtBerlin) || formatBerlinNow())}</div>
+            </div>
+          </div>
+          ${activeJobBox}
+          ${genErrorMsg ? `<div role="alert" style="background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.5);color:#fecaca;border-radius:10px;padding:10px 12px;font-size:12px;margin-bottom:10px;">${escHtml(genErrorMsg)}</div>` : ""}
+          ${eligibility.allowed ? `
+            <div style="margin-bottom:10px;">
+              <div style="font-size:12px;font-weight:700;color:#e2e8f0;margin-bottom:6px;">1. Stil-Vorlage wählen</div>
+              <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                ${presets.map(p => `<button type="button" class="fkb-chip ${genStylePreset === p.id ? "on" : ""}" data-gen-preset="${p.id}">${p.label}</button>`).join("")}
+              </div>
+            </div>
+            <div style="margin-bottom:10px;">
+              <div style="font-size:12px;font-weight:700;color:#e2e8f0;margin-bottom:6px;">2. Front-Selfie wählen (privat, max. 5 MB, automatische Löschung)</div>
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                <label class="fkb-pill-btn" style="cursor:pointer;display:inline-flex;align-items:center;">
+                  Foto auswählen
+                  <input type="file" id="fkbSelfieFileInput" accept="image/jpeg,image/png,image/webp" style="display:none;">
+                </label>
+                ${genSelectedPreviewUrl
+                  ? `<img src="${genSelectedPreviewUrl}" alt="Gewähltes Foto" style="width:48px;height:48px;object-fit:cover;border-radius:8px;border:1px solid rgba(255,255,255,0.2);">
+                     <span style="font-size:11px;color:#86efac;">Foto bereit (${Math.round((genSelectedBlob ? genSelectedBlob.size : 0) / 1024)} KB)</span>`
+                  : `<span style="font-size:11px;color:#94a3b8;">Noch kein Foto ausgewählt (JPG, PNG oder WebP)</span>`}
+              </div>
+            </div>
+            <label style="display:flex;align-items:flex-start;gap:8px;background:#0f172a;border:1px solid rgba(255,255,255,0.1);border-radius:10px;padding:10px;font-size:11px;color:#cbd5e1;line-height:1.45;margin-bottom:10px;cursor:pointer;">
+              <input type="checkbox" id="fkbGenConsentChk" ${genConsentChecked ? "checked" : ""} style="margin-top:2px;">
+              <span><strong>Einwilligung &amp; Datenschutz:</strong> ${escHtml(genPublicCfg.privacyNoticeText || "")}</span>
+            </label>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;">
+              <button type="button" class="fkb-pill-btn primary" id="fkbBtnStartPhoto3D" ${canStart ? "" : "disabled"} style="opacity:${canStart ? "1" : "0.45"};">
+                ${genBusy ? "Startet Cloud-Job…" : "3D-BitMe jetzt erstellen"}
+              </button>
+              <button type="button" class="fkb-pill-btn" id="fkbBtnRefreshGenState">Status aktualisieren</button>
+            </div>
+          ` : ""}
+        </div>
+      `;
+
+      panelEl.querySelectorAll("[data-gen-preset]").forEach(btn => {
+        btn.onclick = () => {
+          genStylePreset = btn.dataset.genPreset;
+          renderPhoto3DPanel();
+        };
+      });
+      const fileInp = panelEl.querySelector("#fkbSelfieFileInput");
+      if (fileInp) {
+        fileInp.onchange = async ev => {
+          const f = ev.target && ev.target.files && ev.target.files[0];
+          if (!f) return;
+          genErrorMsg = "";
+          try {
+            const compressed = await compressSelfieFileToBlob(f);
+            genSelectedBlob = compressed.blob;
+            genSelectedPreviewUrl = compressed.dataUrl;
+            renderPhoto3DPanel();
+          } catch (err) {
+            genErrorMsg = err && err.message ? err.message : "Foto konnte nicht verarbeitet werden.";
+            renderPhoto3DPanel();
+          }
+        };
+      }
+      const consentChk = panelEl.querySelector("#fkbGenConsentChk");
+      if (consentChk) {
+        consentChk.onchange = () => {
+          genConsentChecked = Boolean(consentChk.checked);
+          renderPhoto3DPanel();
+        };
+      }
+      const refreshBtn = panelEl.querySelector("#fkbBtnRefreshGenState");
+      if (refreshBtn && typeof opts.onRefreshGeneratorState === "function") {
+        refreshBtn.onclick = async () => {
+          genErrorMsg = "";
+          try {
+            await opts.onRefreshGeneratorState();
+            setStatus("Cloud-Generator-Status aktualisiert.", false);
+          } catch (err) {
+            genErrorMsg = (err && err.message) || "Status konnte nicht aktualisiert werden.";
+          }
+          renderPhoto3DPanel();
+        };
+      }
+      const startBtn = panelEl.querySelector("#fkbBtnStartPhoto3D");
+      if (startBtn && typeof opts.onStartPhoto3DGeneration === "function") {
+        startBtn.onclick = async () => {
+          if (!canStart || genBusy) return;
+          genBusy = true;
+          genErrorMsg = "";
+          renderPhoto3DPanel();
+          const idempotencyKey = `gen_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+          try {
+            const jobRes = await opts.onStartPhoto3DGeneration({
+              blob: genSelectedBlob,
+              stylePreset: genStylePreset,
+              consentAccepted: true,
+              idempotencyKey,
+              workerBaseUrl: workerUrl
+            });
+            if (jobRes && jobRes.job) genActiveJob = jobRes.job;
+            genSelectedBlob = null;
+            genSelectedPreviewUrl = "";
+            setStatus("3D-BitMe-Job gestartet! Du kannst die App schließen – der Fortschritt wird automatisch fortgesetzt.", false);
+          } catch (err) {
+            const detail = err && err.nextStepDe ? ` Nächster Schritt: ${err.nextStepDe}` : "";
+            genErrorMsg = ((err && err.message) || "Job konnte nicht gestartet werden.") + detail;
+            setStatus(genErrorMsg, true);
+          } finally {
+            genBusy = false;
+            renderPhoto3DPanel();
+          }
+        };
+      }
+    }
+
+    function renderStudioRenderPanel() {
+      const tariffs = (aiCfg && aiCfg.tariffLimits && typeof aiCfg.tariffLimits === "object")
+        ? aiCfg.tariffLimits
+        : { standard: 3, basic: 3, premium: 5, vip: 8 };
+      const motorVal = aiCfg.activeMotor || "disabled";
+      const healthBox = genWorkerHealth ? `
+        <div style="margin-top:8px;padding:10px;border-radius:8px;background:#0f172a;border:1px solid ${genWorkerHealth.ok ? "rgba(34,197,94,0.5)" : "rgba(239,68,68,0.5)"};font-size:11px;color:#e2e8f0;line-height:1.5;">
+          <strong>Live-Health-Check (${escHtml(genWorkerHealth.checkedAtBerlin || formatBerlinNow())}):</strong>
+          ${genWorkerHealth.ok ? "Erreichbar (HTTP 200)" : `Fehler: ${escHtml(genWorkerHealth.error || "Nicht erreichbar")}`}<br>
+          ${genWorkerHealth.ok ? `
+            Vertrag: v${escHtml(genWorkerHealth.contractVersion || "1.0.0")} · Region: ${escHtml(genWorkerHealth.region || genWorkerHealth.workerRegion || "europe-west3")} · Vertex: ${escHtml(genWorkerHealth.vertexRegion || "europe-west4")} (${escHtml(genWorkerHealth.vertexModel || "gemini-2.5-flash-image")})<br>
+            Queue: ${escHtml(genWorkerHealth.queueMode || "Cloud Pub/Sub Push")} · Aktiv für Mitglieder: <strong>${genWorkerHealth.enabled ? "Ja" : "Nein (Deaktiviert)"}</strong> · Not-Aus: <strong>${genWorkerHealth.killSwitch ? "AKTIV" : "Aus"}</strong><br>
+            Secret Manager Keys vorhanden: Meshy = <strong>${(genWorkerHealth.secretsStatus && genWorkerHealth.secretsStatus.meshyConfigured) ? "Ja" : "Nein"}</strong> · Tripo3D = <strong>${(genWorkerHealth.secretsStatus && genWorkerHealth.secretsStatus.tripoConfigured) ? "Ja" : "Nein"}</strong> · Motor B: <strong>${escHtml(genWorkerHealth.motorBStatus || "phase_2_prepared")}</strong>
+          ` : ""}
+        </div>
+      ` : "";
+
+      panelEl.innerHTML = `
+        <div class="fkb-swatches-box" style="margin-top:0;">
+          <div class="fkb-swatches-title">Prompt-Rendersystem (Asset per Beschreibung erzeugen &amp; in Vorschau prüfen)</div>
           <div style="display:flex;gap:8px;margin-bottom:8px;">
-            <input type="text" class="fkb-input" id="fkbPromptInput" placeholder="z. B. Athletin mit Zopf, gelbe Sonnenbrille, Trainingsjacke, Strand, Selfie" value="${(cfg.promptUsed || "").replace(/"/g, "&quot;")}">
+            <input type="text" class="fkb-input" id="fkbPromptInput" placeholder="z. B. Athletin mit Zopf, gelbe Sonnenbrille, Trainingsjacke, Strand, Selfie" value="${escHtml(cfg.promptUsed || "")}">
             <button type="button" class="fkb-pill-btn primary" id="fkbBtnRunPrompt" style="white-space:nowrap;">Rendern</button>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px;">
@@ -4085,39 +4433,173 @@
             <button type="button" class="fkb-chip ${cfg.outputFormat === "gif" ? "on" : ""}" data-fmt="gif">Animiertes GIF89a</button>
           </div>
           <div style="margin-top:10px;display:flex;gap:8px;align-items:center;">
-            <input type="text" class="fkb-input" id="fkbTemplateName" placeholder="Vorlagen-Name fuer Studio-Bibliothek (bitme_templates)...">
+            <input type="text" class="fkb-input" id="fkbTemplateName" placeholder="Vorlagen-Name für Studio-Bibliothek (bitme_templates)...">
           </div>
         </div>
+
         <div class="fkb-swatches-box">
-          <div class="fkb-swatches-title">Optionaler externer KI-Render-Anbieter</div>
-          <div style="font-size:12px;color:#fbbf24;margin-bottom:8px;">Status: Bereit, Live-Verbindung braucht Einrichtung (keine Keys im Repo, kein Fake-Render).</div>
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;">
-            <input type="text" class="fkb-input" id="fkbAiProvider" placeholder="Anbieter (z. B. Vertex / OpenAI)" value="${(aiCfg.provider || "").replace(/"/g, "&quot;")}">
-            <input type="text" class="fkb-input" id="fkbAiModel" placeholder="Modell-ID" value="${(aiCfg.modelName || "").replace(/"/g, "&quot;")}">
-            <input type="password" class="fkb-input" id="fkbAiKey" placeholder="API-Key (wird maskiert gespeichert)">
+          <div class="fkb-swatches-title">BitMe Cloud-Generierung (Admin-Steuerung · API-Vertrag v1.0.0)</div>
+          <div style="font-size:11px;color:#94a3b8;margin-bottom:10px;line-height:1.45;">
+            Quelle: Cloud Firestore (<code>webtool_config/bitme_render_provider</code> + öffentlicher Auszug <code>public_config/bitme_generator</code>) · Stand: ${escHtml(aiCfg.updatedAtBerlin || formatBerlinNow())}<br>
+            Sicherheit: API-Keys liegen ausschließlich im <strong>Google Cloud Secret Manager</strong> (niemals im Code, Git, Firestore, README oder PDF).
           </div>
-          <div style="margin-top:8px;display:flex;justify-content:flex-end;">
-            <button type="button" class="fkb-pill-btn" id="fkbBtnSaveAi">Anbieter-Setup speichern</button>
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-bottom:10px;">
+            <label style="display:flex;flex-direction:column;gap:4px;font-size:11px;color:#cbd5e1;">
+              <span>Aktiver 3D-Motor</span>
+              <select class="fkb-input" id="fkbGenMotor">
+                <option value="disabled" ${motorVal === "disabled" ? "selected" : ""}>Deaktiviert (Standard vor Live-Test)</option>
+                <option value="motor_a_meshy" ${motorVal === "motor_a_meshy" ? "selected" : ""}>Motor A: Meshy API (Cloud)</option>
+                <option value="motor_a_tripo" ${motorVal === "motor_a_tripo" ? "selected" : ""}>Motor A: Tripo3D API (Cloud)</option>
+                <option value="motor_b_gpu" ${motorVal === "motor_b_gpu" ? "selected" : ""}>Motor B: Eigene GPU [Phase 2 – vorbereitet, noch nicht live]</option>
+              </select>
+            </label>
+            <label style="display:flex;flex-direction:column;gap:4px;font-size:11px;color:#cbd5e1;">
+              <span>Cloud-Worker Basis-URL (nur Admin, HTTPS)</span>
+              <input type="url" class="fkb-input" id="fkbGenWorkerUrl" placeholder="https://fitnesskind-bitme-3d-worker-...run.app" value="${escHtml(aiCfg.workerBaseUrl || "")}">
+            </label>
           </div>
+
+          <div style="display:flex;flex-wrap:wrap;gap:14px;margin-bottom:10px;padding:10px;border-radius:8px;background:#0f172a;border:1px solid rgba(255,255,255,0.08);font-size:12px;color:#e2e8f0;">
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+              <input type="checkbox" id="fkbGenEnabled" ${aiCfg.enabled && motorVal !== "disabled" && motorVal !== "motor_b_gpu" ? "checked" : ""}>
+              <span>Für aktive Mitglieder freischalten</span>
+            </label>
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;color:#fca5a5;">
+              <input type="checkbox" id="fkbGenKillSwitch" ${aiCfg.killSwitch ? "checked" : ""}>
+              <span><strong>Not-Aus-Schalter (Kill-Switch)</strong></span>
+            </label>
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+              <input type="checkbox" id="fkbGenStylize" ${aiCfg.stylizeEnabled !== false ? "checked" : ""}>
+              <span>Vertex-AI-Stilisierung vor 3D-Stufe (EU)</span>
+            </label>
+          </div>
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:10px;">
+            <label style="display:flex;flex-direction:column;gap:4px;font-size:11px;color:#cbd5e1;">
+              <span>Standard-Limit / Monat</span>
+              <input type="number" min="0" max="50" class="fkb-input" id="fkbGenLimitDef" value="${Number(aiCfg.monthlyLimitDefault != null ? aiCfg.monthlyLimitDefault : 3)}">
+            </label>
+            <label style="display:flex;flex-direction:column;gap:4px;font-size:11px;color:#cbd5e1;">
+              <span>Tarif: Basic</span>
+              <input type="number" min="0" max="50" class="fkb-input" id="fkbGenLimitBasic" value="${Number(tariffs.basic != null ? tariffs.basic : 3)}">
+            </label>
+            <label style="display:flex;flex-direction:column;gap:4px;font-size:11px;color:#cbd5e1;">
+              <span>Tarif: Premium</span>
+              <input type="number" min="0" max="50" class="fkb-input" id="fkbGenLimitPremium" value="${Number(tariffs.premium != null ? tariffs.premium : 5)}">
+            </label>
+            <label style="display:flex;flex-direction:column;gap:4px;font-size:11px;color:#cbd5e1;">
+              <span>Tarif: VIP</span>
+              <input type="number" min="0" max="50" class="fkb-input" id="fkbGenLimitVip" value="${Number(tariffs.vip != null ? tariffs.vip : 8)}">
+            </label>
+            <label style="display:flex;flex-direction:column;gap:4px;font-size:11px;color:#cbd5e1;">
+              <span>Monats-Budgetlimit (€)</span>
+              <input type="number" min="0" max="10000" step="1" class="fkb-input" id="fkbGenBudgetEur" value="${Number(aiCfg.globalMonthlyBudgetEur != null ? aiCfg.globalMonthlyBudgetEur : 50)}">
+            </label>
+            <label style="display:flex;flex-direction:column;gap:4px;font-size:11px;color:#cbd5e1;">
+              <span>Schätzkosten/Job (€)</span>
+              <input type="number" min="0" max="50" step="0.05" class="fkb-input" id="fkbGenCostEur" value="${Number(aiCfg.estimatedCostPerJobEur != null ? aiCfg.estimatedCostPerJobEur : 0.35)}">
+            </label>
+          </div>
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-bottom:10px;">
+            <label style="display:flex;flex-direction:column;gap:4px;font-size:11px;color:#94a3b8;">
+              <span>Secret-Manager-Referenz Meshy (kein Klartext-Key!)</span>
+              <input type="text" class="fkb-input" id="fkbGenSecMeshy" value="${escHtml(aiCfg.secretRefMeshy || "projects/fitnessapp-c2e81/secrets/MESHY_API_KEY/versions/latest")}">
+            </label>
+            <label style="display:flex;flex-direction:column;gap:4px;font-size:11px;color:#94a3b8;">
+              <span>Secret-Manager-Referenz Tripo3D (kein Klartext-Key!)</span>
+              <input type="text" class="fkb-input" id="fkbGenSecTripo" value="${escHtml(aiCfg.secretRefTripo || "projects/fitnessapp-c2e81/secrets/TRIPO_API_KEY/versions/latest")}">
+            </label>
+          </div>
+
+          <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;">
+            <button type="button" class="fkb-pill-btn" id="fkbBtnCheckWorkerHealth" ${genHealthChecking ? "disabled" : ""}>
+              ${genHealthChecking ? "Prüfe Worker…" : "Live-Health-Check prüfen"}
+            </button>
+            <button type="button" class="fkb-pill-btn primary" id="fkbBtnSaveAi">Cloud-Generator-Setup speichern</button>
+          </div>
+          ${healthBox}
         </div>
       `;
+
       panelEl.querySelector("#fkbBtnRunPrompt").onclick = () => {
         const txt = panelEl.querySelector("#fkbPromptInput").value;
         commitChange(c => Object.assign(c, parsePromptToConfig(txt, c)));
         renderZoomBar();
-        setStatus("Prompt gerendert – bitte Vorschau pruefen und bei Zufriedenheit oben auf Speichern klicken.", false);
+        setStatus("Prompt gerendert – bitte Vorschau prüfen und bei Zufriedenheit oben auf Speichern klicken.", false);
       };
       panelEl.querySelectorAll("[data-fmt]").forEach(b => {
         b.onclick = () => { commitChange(c => { c.outputFormat = b.dataset.fmt; }); renderStudioRenderPanel(); };
       });
+      const healthBtn = panelEl.querySelector("#fkbBtnCheckWorkerHealth");
+      if (healthBtn) {
+        healthBtn.onclick = async () => {
+          const wUrl = panelEl.querySelector("#fkbGenWorkerUrl").value.trim();
+          if (!wUrl) { setStatus("Bitte zuerst eine HTTPS Worker-URL eintragen.", true); return; }
+          if (typeof opts.onCheckWorkerHealth !== "function") { setStatus("Health-Check-Handler nicht verfügbar.", true); return; }
+          genHealthChecking = true;
+          renderStudioRenderPanel();
+          try {
+            genWorkerHealth = await opts.onCheckWorkerHealth(wUrl);
+            setStatus("Live-Health-Check erfolgreich abgeschlossen.", false);
+          } catch (err) {
+            genWorkerHealth = { ok: false, error: (err && err.message) || "Nicht erreichbar", checkedAtBerlin: formatBerlinNow() };
+            setStatus("Health-Check fehlgeschlagen: " + genWorkerHealth.error, true);
+          } finally {
+            genHealthChecking = false;
+            renderStudioRenderPanel();
+          }
+        };
+      }
       panelEl.querySelector("#fkbBtnSaveAi").onclick = async () => {
         if (typeof opts.onSaveAiProvider !== "function") return;
-        const prov = panelEl.querySelector("#fkbAiProvider").value.trim();
-        const mod = panelEl.querySelector("#fkbAiModel").value.trim();
-        const rawKey = panelEl.querySelector("#fkbAiKey").value.trim();
-        const masked = rawKey ? ("****" + rawKey.slice(-4)) : (aiCfg.maskedKey || "");
-        aiCfg = await opts.onSaveAiProvider({ provider: prov, modelName: mod, maskedKey: masked, status: "Bereit, Live-Verbindung braucht Einrichtung" });
-        setStatus("KI-Anbieter-Setup maskiert gespeichert (Bereit, Live-Verbindung braucht Einrichtung).", false);
+        const motor = panelEl.querySelector("#fkbGenMotor").value;
+        const enabledRaw = panelEl.querySelector("#fkbGenEnabled").checked;
+        if (motor === "motor_b_gpu" && enabledRaw) {
+          setStatus("Motor B (Eigene GPU) ist Phase 2 (vorbereitet, noch nicht live) und kann nicht für Mitglieder freigeschaltet werden.", true);
+          return;
+        }
+        const limitDef = Math.max(0, Math.min(50, parseInt(panelEl.querySelector("#fkbGenLimitDef").value, 10) || 0));
+        const limitBasic = Math.max(0, Math.min(50, parseInt(panelEl.querySelector("#fkbGenLimitBasic").value, 10) || 0));
+        const limitPrem = Math.max(0, Math.min(50, parseInt(panelEl.querySelector("#fkbGenLimitPremium").value, 10) || 0));
+        const limitVip = Math.max(0, Math.min(50, parseInt(panelEl.querySelector("#fkbGenLimitVip").value, 10) || 0));
+        const payload = {
+          activeMotor: motor,
+          enabled: motor === "disabled" || motor === "motor_b_gpu" ? false : enabledRaw,
+          killSwitch: panelEl.querySelector("#fkbGenKillSwitch").checked,
+          stylizeEnabled: panelEl.querySelector("#fkbGenStylize").checked,
+          workerBaseUrl: panelEl.querySelector("#fkbGenWorkerUrl").value.trim(),
+          monthlyLimitDefault: limitDef,
+          tariffLimits: {
+            standard: limitDef,
+            basic: limitBasic,
+            premium: limitPrem,
+            vip: limitVip
+          },
+          globalMonthlyBudgetEur: Math.max(0, Math.min(10000, Number(panelEl.querySelector("#fkbGenBudgetEur").value) || 0)),
+          estimatedCostPerJobEur: Math.max(0, Math.min(50, Number(panelEl.querySelector("#fkbGenCostEur").value) || 0.35)),
+          motorAPreferred: motor === "motor_a_tripo" ? "tripo" : "meshy",
+          secretRefMeshy: panelEl.querySelector("#fkbGenSecMeshy").value.trim(),
+          secretRefTripo: panelEl.querySelector("#fkbGenSecTripo").value.trim()
+        };
+        try {
+          aiCfg = await opts.onSaveAiProvider(payload);
+          genPublicCfg = Object.assign({}, genPublicCfg, {
+            enabled: aiCfg.enabled,
+            killSwitch: aiCfg.killSwitch,
+            activeMotor: aiCfg.activeMotor,
+            workerBaseUrl: aiCfg.workerBaseUrl,
+            stylizeEnabled: aiCfg.stylizeEnabled,
+            monthlyLimitDefault: aiCfg.monthlyLimitDefault,
+            tariffLimits: aiCfg.tariffLimits,
+            updatedAtBerlin: aiCfg.updatedAtBerlin
+          });
+          setStatus("Cloud-Generator-Konfiguration sicher gespeichert (ohne Klartext-Keys).", false);
+          renderStudioRenderPanel();
+        } catch (err) {
+          setStatus("Speichern fehlgeschlagen: " + (err && err.message ? err.message : String(err)), true);
+        }
       };
     }
 
@@ -4263,6 +4745,40 @@
         templatesError = String(msg || "Cloud-Sprites konnten nicht geladen werden. Nächster Schritt: Verbindung prüfen und auf „Cloud neu laden“ klicken.");
         renderMainTabs();
         if (mainTab === "cloud_models") renderSubcatsAndPanel();
+      },
+      setGeneratorPublicConfig: (nextCfg, meta) => {
+        if (nextCfg && typeof nextCfg === "object") genPublicCfg = Object.assign({}, genPublicCfg, nextCfg);
+        if (meta && typeof meta === "object") genPublicMeta = Object.assign({}, genPublicMeta, meta);
+        if (mainTab === "photo_3d") renderPhoto3DPanel();
+      },
+      setGeneratorUsage: (nextUsage, meta) => {
+        if (nextUsage && typeof nextUsage === "object") genUsage = Object.assign({}, genUsage, nextUsage);
+        if (meta && typeof meta === "object") genUsageMeta = Object.assign({}, genUsageMeta, meta);
+        if (mainTab === "photo_3d") renderPhoto3DPanel();
+      },
+      setActiveJob: job => {
+        genActiveJob = job || null;
+        if (job && job.status === "completed" && job.spriteFullUrl) {
+          cfg.cloudModel = Object.assign({}, cfg.cloudModel || {}, {
+            modelId: job.jobId || "generated_3d",
+            title: "Mein 3D-BitMe",
+            spriteFullUrl: job.spriteFullUrl,
+            spriteHeadUrl: job.spriteHeadUrl || job.spriteFullUrl,
+            spriteFullPath: job.spriteFullPath || "",
+            spriteHeadPath: job.spriteHeadPath || "",
+            catalogVersion: String(job.spriteVersion || Date.now()),
+            syncedAtMs: Date.now(),
+            syncedAtBerlin: job.updatedAtBerlin || formatBerlinNow()
+          });
+          savedSnapshot = JSON.stringify(cfg);
+          dirty = false;
+          redrawMain();
+        }
+        if (mainTab === "photo_3d") renderPhoto3DPanel();
+      },
+      setAiProviderConfig: nextAi => {
+        if (nextAi && typeof nextAi === "object") aiCfg = Object.assign({}, aiCfg, nextAi);
+        if (mainTab === "render") renderStudioRenderPanel();
       }
     };
   }
