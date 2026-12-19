@@ -1,6 +1,6 @@
 # WebAppFK Windows App (`WebAppFKWindowsApp`)
 
-> **Letzter GitHub-Upload:** Zuletzt am **19. Dezember 2026 um 07:56 Uhr (MEZ)** auf GitHub (`origin/main`) hochgeladen – **Goal erreicht: 1:1-Sync mit `WebToolFK` & App-Updater-Angleichung (`main.js` liefert Quelle + `Europe/Berlin`-Zeitstempel, Energiebalken zeigt echte Prozentzahl & Phase).**
+> **Letzter GitHub-Upload:** Zuletzt am **19. Dezember 2026 um 08:15 Uhr (MEZ)** auf GitHub (`origin/main`) hochgeladen – **Goal erreicht: 1:1-Sync mit `WebToolFK` (`renderer/cloud-sync.js` aktualisiert; Member App bleibt strikt Anzeige ohne Release-Verwaltung).**
 
 > **Automatisierter Monitoring- & WhatsApp-Reminder (10-Minuten-Intervall):**  
 > Dieses README sowie die READMEs von [`FitnessKindV6`](https://github.com/erikgoersch0401-design/FitnessKindV6), [`WebToolFK`](https://github.com/erikgoersch0401-design/WebToolFK) und [`WebToolFKWindowsApp`](https://github.com/erikgoersch0401-design/WebToolFKWindowsApp) werden alle **10 Minuten** über GitHub ausgelesen, sodass der KI-Bot alle **10 Minuten** eine Status-Erinnerung per **WhatsApp** senden kann.
@@ -50,6 +50,7 @@ npm.cmd run sync-web
 
 ## Update-Log
 
+- [x] **19.12.2026, 08:15 Uhr (MEZ) · Goal erreicht:** 1:1-Sync mit `WebToolFK` (`renderer/cloud-sync.js` per `diff` verifiziert); Member App bleibt strikt Anzeige ohne Admin-Release-Verwaltung.
 - [x] **19.12.2026, 07:56 Uhr (MEZ) · Goal erreicht:** 1:1-Sync mit `WebToolFK` + App-Updater-Update (`main.js` liefert explizit `source` & `checkedAtBerlin` in `Europe/Berlin`; `renderer/webapp.html` zeigt echte Prozentzahl + Phase am Energiebalken und Commit-Quelle/Zeitstempel).
 - [x] **19.12.2026, 03:42 Uhr (MEZ) · Goal erreicht:** 1:1-Sync mit `WebToolFK` (`renderer/bitme-engine.js`, `renderer/webapp.html`, `renderer/cloud-sync.js`, `scripts/sync-from-webtool.js` per `diff` verifiziert): Neues BitMe-Editor- & Prompt-Rendersystem ohne 3D/GLB (Haare/Farben, Hautfarbe, Brille gelb/schwarz mit & ohne Tönung, Uhr links/rechts, Rucksack, Klamotten/Outfits, Hintergrund, PNG/GIF89a, Undo/Zufall/Löschen bei erhaltenem Profilfoto); alle 10 Alt-GLBs (`renderer/models/*.glb`) nach Sicherung entfernt.
 - [x] **19.12.2026, 03:15 Uhr (MEZ) · Goal erreicht:** 1:1-Sync mit `WebToolFK` (`renderer/webapp.html`, `renderer/cloud-sync.js`, per `diff` verifiziert): Zentrale Marken-Synchronisation **„Mein Fitnessstudio“** (`admin_config/brand_profile`) übernimmt Kurzname, Langname mit Rechtsform und Support-Kontakt live in die Member App; Umfrage-Abstimmungen schreiben sicher in die Subcollection `bot_surveys/{id}/votes/{uid}`; Bezahlung in der Member App bleibt streng Anzeige/Mitglied-werden.

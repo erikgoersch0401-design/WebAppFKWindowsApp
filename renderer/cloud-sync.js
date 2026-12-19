@@ -3738,6 +3738,73 @@
       });
     },
 
+    // 2b. Android App-Update / Release-Metadaten (nur admin_config/global_dashboard, merge: true)
+    async getAppReleaseMetadata() {
+      if (!init()) return null;
+      try {
+        const doc = await db.collection("admin_config").doc("global_dashboard").get();
+        const d = doc.exists ? (doc.data() || {}) : {};
+        return {
+          androidLatestVersionCode: Math.max(0, parseInt(d.androidLatestVersionCode, 10) || 0),
+          androidLatestVersionName: String(d.androidLatestVersionName || "").trim(),
+          androidReleaseTag: String(d.androidReleaseTag || "").trim(),
+          androidUpdateCommitCount: Math.max(0, parseInt(d.androidUpdateCommitCount, 10) || 0),
+          androidApkDownloadUrl: String(d.androidApkDownloadUrl || "").trim(),
+          androidApkSizeBytes: Math.max(0, parseInt(d.androidApkSizeBytes, 10) || 0),
+          androidApkSha256: String(d.androidApkSha256 || "").trim().toLowerCase(),
+          androidReleaseNotes: String(d.androidReleaseNotes || "").trim(),
+          updatedAt: Number(d.androidReleaseUpdatedAt || d.updatedAt || 0) || 0,
+          source: "Firestore admin_config/global_dashboard"
+        };
+      } catch (err) {
+        throw new Error("Release-Metadaten konnten nicht geladen werden: " + (err && err.message ? err.message : String(err)));
+      }
+    },
+
+    async saveAppReleaseMetadata(meta) {
+      if (!init()) throw new Error(lastError || "Cloud nicht verfügbar");
+      const m = meta && typeof meta === "object" ? meta : {};
+      const vc = Number(m.androidLatestVersionCode);
+      if (!Number.isInteger(vc) || vc < 1) {
+        throw new Error("versionCode muss eine positive ganze Zahl (>= 1) sein.");
+      }
+      const url = String(m.androidApkDownloadUrl || "").trim();
+      if (!/^https:\/\/[^\s]+$/i.test(url)) {
+        throw new Error("Download-Link muss eine gültige https://-URL sein.");
+      }
+      const sha = String(m.androidApkSha256 || "").trim().toLowerCase();
+      if (sha !== "" && !/^[0-9a-f]{64}$/.test(sha)) {
+        throw new Error("SHA-256 muss genau 64 Hex-Zeichen enthalten oder leer bleiben.");
+      }
+      const sizeRaw = m.androidApkSizeBytes === "" || m.androidApkSizeBytes === null || m.androidApkSizeBytes === undefined
+        ? 0
+        : Number(m.androidApkSizeBytes);
+      if (!Number.isInteger(sizeRaw) || sizeRaw < 0) {
+        throw new Error("Dateigröße (Bytes) muss eine ganze Zahl >= 0 sein.");
+      }
+      const commitsRaw = m.androidUpdateCommitCount === "" || m.androidUpdateCommitCount === null || m.androidUpdateCommitCount === undefined
+        ? 0
+        : Number(m.androidUpdateCommitCount);
+      if (!Number.isInteger(commitsRaw) || commitsRaw < 0) {
+        throw new Error("Commit-Zahl muss eine ganze Zahl >= 0 sein.");
+      }
+      const now = Date.now();
+      const payload = {
+        androidLatestVersionCode: vc,
+        androidLatestVersionName: String(m.androidLatestVersionName || "").trim(),
+        androidReleaseTag: String(m.androidReleaseTag || "").trim(),
+        androidUpdateCommitCount: commitsRaw,
+        androidApkDownloadUrl: url,
+        androidApkSizeBytes: sizeRaw,
+        androidApkSha256: sha,
+        androidReleaseNotes: String(m.androidReleaseNotes || "").trim(),
+        androidReleaseUpdatedAt: now,
+        updatedAt: now
+      };
+      await db.collection("admin_config").doc("global_dashboard").set(payload, { merge: true });
+      return Object.assign({}, payload, { source: "Firestore admin_config/global_dashboard" });
+    },
+
     // 3. Kurse (Collection: "courses" – entspricht CourseEntity.kt)
     async getAllCourses() {
       if (!init()) return [];
