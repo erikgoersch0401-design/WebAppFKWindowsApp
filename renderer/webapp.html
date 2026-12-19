@@ -2587,6 +2587,10 @@ html.light .exp-comm-role-badge.is-fr{color:#1d4ed8}
       <div class="wa-sys-stat" id="waUpdaterVersionBox">Version wird ermittelt…</div>
       <div class="wa-sys-note" id="waUpdaterStatusNote">Tippe auf „Nach Updates suchen“, um den aktuellen GitHub-Stand zu prüfen.</div>
       <div class="wa-prog-wrap" id="waUpdaterProgressWrap" style="display:none" aria-live="polite" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;margin-bottom:4px">
+          <span id="waUpdaterProgressPhase" style="color:var(--mut)">Update wird geladen…</span>
+          <strong id="waUpdaterProgressPercent" style="color:#e50914">0 %</strong>
+        </div>
         <div class="wa-prog-track wa-energy-track">
           <div class="wa-prog-bar wa-energy-fill" id="waUpdaterProgressBar" style="width:0%"></div>
           <canvas class="wa-energy-wave" id="waUpdaterWaveCanvas" width="380" height="26" aria-hidden="true"></canvas>
@@ -4994,6 +4998,8 @@ function refreshWebAppUpdaterSheet() {
   function applyWaUpdateProgress(p) {
     const wrap = document.getElementById("waUpdaterProgressWrap");
     const barEl = document.getElementById("waUpdaterProgressBar");
+    const phaseEl = document.getElementById("waUpdaterProgressPhase");
+    const pctEl = document.getElementById("waUpdaterProgressPercent");
     if (!wrap) return;
     if (!p) {
       if (waEnergyAnim.rafId) {
@@ -5004,11 +5010,20 @@ function refreshWebAppUpdaterSheet() {
       waEnergyAnim.targetPct = 0;
       waEnergyAnim.displayPct = 0;
       if (barEl) barEl.style.width = "0%";
+      if (pctEl) pctEl.textContent = "0 %";
+      wrap.setAttribute("aria-valuenow", "0");
       wrap.style.display = "none";
       return;
     }
     const target = Math.max(0, Math.min(100, Math.round(Number(p.percent) || 0)));
     wrap.style.display = "block";
+    wrap.setAttribute("aria-valuenow", String(target));
+    if (pctEl) pctEl.textContent = target + " %";
+    if (phaseEl) {
+      phaseEl.textContent = p.label
+        ? String(p.label)
+        : (p.error ? "Fehler beim Update" : (p.done || target >= 100 ? "Update bereit" : "Update wird verarbeitet…"));
+    }
     waEnergyAnim.targetPct = target;
     waEnergyAnim.active = Boolean(p.active && target < 100);
     if (p.done) waEnergyAnim.displayPct = 100;
@@ -5178,15 +5193,17 @@ function refreshWebAppUpdaterSheet() {
         const remVer = res.remoteVersion || curVer;
         const remSha = res.remoteShortSha ? (" (" + res.remoteShortSha + ")") : "";
         const msgPart = res.remoteMessage ? (" · " + res.remoteMessage) : "";
+        const src = res.source || "GitHub Compare API";
+        const ts = res.checkedAtBerlin || (new Date().toLocaleString("de-DE", { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) + " Uhr (MEZ)");
         if (res.hasUpdate) {
           const count = Math.max(1, Number(res.updateCount) || 1);
-          if (noteEl) noteEl.textContent = (count === 1 ? "1 neues Update" : (count + " neue Updates")) + " verfügbar: v" + remVer + remSha + msgPart;
+          if (noteEl) noteEl.textContent = (count === 1 ? "1 neuer Commit" : (count + " neue Commits")) + " verfügbar: v" + remVer + remSha + msgPart + " · Quelle: " + src + " · Stand: " + ts;
           if (instBtn) {
             instBtn.textContent = res.canAutoUpdate ? "Update jetzt installieren" : "Auf GitHub öffnen";
             instBtn.style.display = "";
           }
         } else {
-          if (noteEl) noteEl.textContent = "Aktuellster Stand installiert (v" + curVer + remSha + msgPart + ").";
+          if (noteEl) noteEl.textContent = "Aktuellster Stand installiert (v" + curVer + remSha + msgPart + ") · Quelle: " + src + " · Stand: " + ts;
           if (instBtn) {
             instBtn.style.display = res.canAutoUpdate ? "" : "none";
             instBtn.textContent = "Setup / Sync erneut ausführen";

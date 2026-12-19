@@ -487,6 +487,19 @@ async function checkForUpdates() {
     if (!hasUpdate) hasUpdate = codeChanged;
   }
   const updateCount = hasUpdate ? Math.max(1, codeCommitCount || 1) : 0;
+  let checkedAtBerlin = "";
+  try {
+    checkedAtBerlin = new Date().toLocaleString("de-DE", {
+      timeZone: "Europe/Berlin",
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit"
+    }) + " Uhr (MEZ)";
+  } catch (_) {
+    checkedAtBerlin = new Date().toISOString();
+  }
 
   return {
     ok: true,
@@ -501,6 +514,8 @@ async function checkForUpdates() {
     remoteMessage,
     hasUpdate,
     updateCount,
+    source: ghExe ? "GitHub Releases & Compare API" : "Git Remote",
+    checkedAtBerlin,
     hasReleaseExe,
     releaseTag,
     canAutoUpdate: Boolean(localRepoDir || hasReleaseExe),
