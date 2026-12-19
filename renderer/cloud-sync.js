@@ -34,6 +34,14 @@
   let cachedMailCloudConfig = null;
   let activeAdminUid = "";
 
+  function getCurrentAuthUid() {
+    try {
+      const u = global.firebase && typeof global.firebase.auth === "function" && global.firebase.auth().currentUser;
+      if (u && u.uid) return String(u.uid);
+    } catch (_) {}
+    return String(activeAdminUid || "");
+  }
+
   function classifyMailMessage(from, subject, snippet, labels) {
     const f = String(from || "");
     const text = `${f} ${subject || ""} ${snippet || ""}`.toLowerCase();
@@ -10553,10 +10561,11 @@
       await db.collection("webtool_channel_connections").doc(id).set({
         connected: false,
         status: "offline",
-        accessToken: "",
         accessTokenMasked: "—",
-        botToken: "",
         botTokenMasked: "—",
+        hasAccessTokenConfigured: false,
+        hasBotTokenConfigured: false,
+        hasWebhookSecretConfigured: false,
         lastError: "Verbindung durch Admin getrennt",
         updatedAt: Date.now()
       }, { merge: true });
@@ -10733,18 +10742,20 @@
       const validOpt = (Array.isArray(s.options) ? s.options : []).some(x => x.id === optionId);
       if (!validOpt) throw new Error("Ungültige Antwort-Option.");
 
-      const votes = Object.assign({}, s.votesByUser || {});
-      if (votes[voterUid] && !s.allowVoteChange) {
+      const voteRef = ref.collection("votes").doc(String(voterUid));
+      const existingVote = await voteRef.get();
+      if (existingVote.exists && !s.allowVoteChange) {
         throw new Error("Stimme wurde bereits abgegeben – Änderung ist bei dieser Umfrage gesperrt.");
       }
-      votes[voterUid] = {
+      const votePayload = {
+        uid: String(voterUid),
         optionId,
         medium: String(o.medium || "app"),
         voterName: s.anonymous ? "Anonym" : String(o.voterName || voterUid),
         votedAt: nowMs
       };
-      await ref.set({ votesByUser: votes, updatedAt: nowMs }, { merge: true });
-      return { ok: true, surveyId, votesByUser: votes };
+      await voteRef.set(votePayload, { merge: true });
+      return { ok: true, surveyId, vote: votePayload };
     },
 
     async closeBotSurvey(surveyId, actorName) {
@@ -10808,6 +10819,7 @@
       await db.collection("payment_providers").doc(id).set(payload, { merge: true });
       await db.collection("payment_audit_log").add({
         timestamp: nowMs,
+        actorUid: getCurrentAuthUid(),
         action: "provider_config_saved",
         providerId: id,
         actorName,
@@ -10874,6 +10886,7 @@
 
       await db.collection("payment_audit_log").add({
         timestamp: nowMs,
+        actorUid: getCurrentAuthUid(),
         action: "sepa_mandate_updated",
         customerUid: String(customerUid),
         customerName: sepaDoc.customerName,
@@ -10962,6 +10975,7 @@
       await this.recalculateCustomerOpenPayments(customerUid);
       await db.collection("payment_audit_log").add({
         timestamp: nowMs,
+        actorUid: getCurrentAuthUid(),
         action: "payment_recorded",
         transactionId: ref.id,
         invoiceNumber,
@@ -11001,6 +11015,7 @@
       if (prev.customerUid) await this.recalculateCustomerOpenPayments(prev.customerUid);
       await db.collection("payment_audit_log").add({
         timestamp: nowMs,
+        actorUid: getCurrentAuthUid(),
         action: "payment_status_changed",
         transactionId: String(txId),
         invoiceNumber: prev.invoiceNumber || "",
@@ -11028,6 +11043,607 @@
           err => { if (typeof onError === "function") onError(err); }
         );
       return trackUnsub(unsub);
+    },
+
+    // =========================================================================
+    // BEZAHLUNG ERWEITERUNG: STUDIO-BANKKONTO, KASSE, ALLE SEPA-MANDATE, TRENNEN
+    // =========================================================================
+    async disconnectPaymentProvider(providerId, actor) {
+      if (!this.hasFinanceRight(actor)) {
+        throw new Error("Zugriff verweigert: Nur Admins mit Finanzen-Recht dürfen Zahlungsanbieter trennen.");
+      }
+      if (!init() || !providerId) throw new Error("Anbieter-ID fehlt.");
+      const nowMs = Date.now();
+      const actorName = String((actor && (actor.view_username || actor.firstName)) || "Admin");
+      await db.collection("payment_providers").doc(String(providerId)).set({
+        enabled: false,
+        status: "nicht_verbunden",
+        publicKeyMasked: "",
+        secretKeyMasked: "",
+        webhookSecretMasked: "",
+        hasSecretConfigured: false,
+        lastCheckedAt: nowMs,
+        lastError: "Verbindung getrennt",
+        updatedAt: nowMs,
+        updatedBy: actorName
+      }, { merge: true });
+      await db.collection("payment_audit_log").add({
+        timestamp: nowMs,
+        actorUid: getCurrentAuthUid(),
+        action: "provider_disconnected",
+        providerId: String(providerId),
+        actorName,
+        details: `Zahlungsanbieter ${providerId} getrennt und Schlüssel entfernt.`
+      });
+    },
+
+    subscribeStudioBankAccount(onUpdate, onError) {
+      if (!init()) {
+        if (typeof onError === "function") onError(new Error("Cloud nicht initialisiert"));
+        return () => {};
+      }
+      const unsub = db.collection("admin_config").doc("studio_bank").onSnapshot(
+        snap => onUpdate(snap.exists ? (snap.data() || {}) : {}, { source: "Cloud (admin_config/studio_bank)", syncedAt: Date.now() }),
+        err => { if (typeof onError === "function") onError(err); }
+      );
+      return trackUnsub(unsub);
+    },
+
+    async saveStudioBankAccount(data, actor) {
+      if (!this.hasFinanceRight(actor)) {
+        throw new Error("Zugriff verweigert: Nur Admins mit Finanzen-Recht dürfen das Studio-Bankkonto bearbeiten.");
+      }
+      if (!init()) throw new Error("Cloud nicht initialisiert");
+      const nowMs = Date.now();
+      const actorName = String((actor && (actor.view_username || actor.firstName)) || "Admin");
+      const rawIban = String((data && data.iban) || "").replace(/\s+/g, "").toUpperCase();
+      const payload = {
+        accountHolder: String((data && data.accountHolder) || "").trim(),
+        bankName: String((data && data.bankName) || "").trim(),
+        bic: String((data && data.bic) || "").trim().toUpperCase(),
+        creditorId: String((data && data.creditorId) || "").trim(),
+        purposePrefix: String((data && data.purposePrefix) || "FitnessKind Beitrag").trim(),
+        updatedAt: nowMs,
+        updatedBy: actorName
+      };
+      if (rawIban) {
+        payload.ibanLast4 = rawIban.slice(-4);
+        payload.ibanMasked = rawIban.slice(0, 4) + " •••• •••• " + rawIban.slice(-4);
+        payload.hasIbanConfigured = true;
+      }
+      await db.collection("admin_config").doc("studio_bank").set(payload, { merge: true });
+      await db.collection("payment_audit_log").add({
+        timestamp: nowMs,
+        actorUid: getCurrentAuthUid(),
+        action: "studio_bank_updated",
+        actorName,
+        details: `Studio-Bankkonto aktualisiert (${payload.accountHolder || "—"} · IBAN: ${payload.ibanMasked || "unverändert"} · Gläubiger-ID: ${payload.creditorId || "—"})`
+      });
+      return payload;
+    },
+
+    subscribeAllSepaMandates(onUpdate, onError) {
+      if (!init()) {
+        if (typeof onError === "function") onError(new Error("Cloud nicht initialisiert"));
+        return () => {};
+      }
+      const unsub = db.collection("payment_sepa_mandates").onSnapshot(
+        snap => {
+          const list = snap.docs.map(doc => {
+            const d = doc.data() || {};
+            const last4 = d.ibanLast4 || (d.iban ? String(d.iban).replace(/\s+/g, "").slice(-4) : "");
+            return {
+              id: doc.id,
+              customerUid: d.customerUid || doc.id,
+              customerName: d.customerName || d.accountHolder || doc.id,
+              accountHolder: d.accountHolder || "",
+              ibanLast4: last4,
+              ibanMasked: d.ibanMasked || (last4 ? "DE•• •••• •••• " + last4 : "—"),
+              bic: d.bic || "",
+              mandateRef: d.mandateRef || "",
+              creditorId: d.creditorId || "",
+              mandateDate: d.mandateDate || "",
+              status: d.status || "aktiv",
+              updatedAt: Number(d.updatedAt || 0)
+            };
+          });
+          onUpdate(list, { source: "Cloud (payment_sepa_mandates)", syncedAt: Date.now() });
+        },
+        err => { if (typeof onError === "function") onError(err); }
+      );
+      return trackUnsub(unsub);
+    },
+
+    subscribeCashEntries(onUpdate, onError, limitCount = 200) {
+      if (!init()) {
+        if (typeof onError === "function") onError(new Error("Cloud nicht initialisiert"));
+        return () => {};
+      }
+      const unsub = db.collection("payment_cash_entries")
+        .orderBy("createdAt", "desc")
+        .limit(limitCount)
+        .onSnapshot(
+          snap => {
+            const list = snap.docs.map(doc => Object.assign({ id: doc.id }, doc.data() || {}));
+            onUpdate(list, { source: "Cloud (payment_cash_entries)", syncedAt: Date.now() });
+          },
+          err => { if (typeof onError === "function") onError(err); }
+        );
+      return trackUnsub(unsub);
+    },
+
+    async recordCashEntry(entry, actor) {
+      if (!this.hasFinanceRight(actor)) {
+        throw new Error("Zugriff verweigert: Nur Admins mit Finanzen-Recht dürfen Kassenbuchungen erfassen.");
+      }
+      if (!init()) throw new Error("Cloud nicht initialisiert");
+      const nowMs = Date.now();
+      const actorName = String((actor && (actor.view_username || actor.firstName)) || "Admin");
+      const receiptNo = "FK-Q-" + new Date(nowMs).toISOString().slice(0, 10).replace(/-/g, "") + "-" + Math.floor(1000 + Math.random() * 9000);
+      const amount = Math.round(Number((entry && entry.amount) || 0) * 100) / 100;
+      const payload = {
+        receiptNo,
+        type: String((entry && entry.type) || "bar"), // bar | ec | gutschein
+        customerUid: String((entry && entry.customerUid) || ""),
+        customerName: String((entry && entry.customerName) || "Laufkunde").trim(),
+        studio: String((entry && entry.studio) || "").trim(),
+        purpose: String((entry && entry.purpose) || "Kassenzahlung").trim(),
+        amount,
+        note: String((entry && entry.note) || "").trim(),
+        dayClosed: false,
+        createdAt: nowMs,
+        createdBy: actorName
+      };
+      const ref = await db.collection("payment_cash_entries").add(payload);
+      await db.collection("payment_audit_log").add({
+        timestamp: nowMs,
+        actorUid: getCurrentAuthUid(),
+        action: "cash_entry_recorded",
+        actorName,
+        details: `Kasse (${payload.type.toUpperCase()}) ${amount.toFixed(2)} EUR · ${payload.customerName} · ${payload.purpose} (${receiptNo})`
+      });
+      return Object.assign({ id: ref.id }, payload);
+    },
+
+    // =========================================================================
+    // MODERNER CLOUD-ANRUFBEANTWORTER (AUFGABEN 1 & 2)
+    // =========================================================================
+    subscribeVoicemailProviders(onUpdate, onError) {
+      if (!init()) {
+        if (typeof onError === "function") onError(new Error("Cloud nicht initialisiert"));
+        return () => {};
+      }
+      const unsub = db.collection("voicemail_providers").onSnapshot(
+        snap => {
+          const map = {};
+          snap.docs.forEach(doc => { map[doc.id] = Object.assign({ id: doc.id }, doc.data() || {}); });
+          onUpdate(map, { source: "Cloud (voicemail_providers)", syncedAt: Date.now() });
+        },
+        err => { if (typeof onError === "function") onError(err); }
+      );
+      return trackUnsub(unsub);
+    },
+
+    async saveVoicemailProviderConfig(providerId, cfg, actor) {
+      if (!init() || !providerId) throw new Error("Anbieter-ID fehlt.");
+      const nowMs = Date.now();
+      const actorName = String((actor && (actor.view_username || actor.firstName)) || "Admin");
+      const maskVal = (val) => {
+        const s = String(val || "").trim();
+        if (!s) return "";
+        return s.length <= 6 ? "••••••" : s.slice(0, 3) + "••••••" + s.slice(-3);
+      };
+      const payload = {
+        providerId: String(providerId),
+        label: String((cfg && cfg.label) || providerId),
+        enabled: !!(cfg && cfg.enabled),
+        connected: !!(cfg && cfg.connected),
+        status: String((cfg && cfg.status) || "nicht_verbunden"),
+        phoneNumber: String((cfg && cfg.phoneNumber) || "").trim(),
+        numberMode: String((cfg && cfg.numberMode) || "new_number"),
+        studioName: String((cfg && cfg.studioName) || "").trim(),
+        sipHost: String((cfg && cfg.sipHost) || "").trim(),
+        sipUser: String((cfg && cfg.sipUser) || "").trim(),
+        forwardingTarget: String((cfg && cfg.forwardingTarget) || "").trim(),
+        webhookUrl: String((cfg && cfg.webhookUrl) || "").trim(),
+        lastCheckedAt: Number((cfg && cfg.lastCheckedAt) || nowMs),
+        lastError: String((cfg && cfg.lastError) || ""),
+        updatedAt: nowMs,
+        updatedBy: actorName
+      };
+      if (cfg && cfg.apiKey) {
+        payload.apiKeyMasked = maskVal(cfg.apiKey);
+        payload.hasApiKey = true;
+      }
+      if (cfg && cfg.apiSecret) {
+        payload.apiSecretMasked = maskVal(cfg.apiSecret);
+        payload.hasApiSecret = true;
+      }
+      if (cfg && cfg.webhookSecret) {
+        payload.webhookSecretMasked = maskVal(cfg.webhookSecret);
+        payload.hasWebhookSecret = true;
+      }
+      if (cfg && cfg.disconnect) {
+        payload.enabled = false;
+        payload.connected = false;
+        payload.status = "nicht_verbunden";
+        payload.apiKeyMasked = "";
+        payload.apiSecretMasked = "";
+        payload.webhookSecretMasked = "";
+        payload.hasApiKey = false;
+        payload.hasApiSecret = false;
+        payload.hasWebhookSecret = false;
+        payload.lastError = "Verbindung getrennt";
+      }
+      await db.collection("voicemail_providers").doc(String(providerId)).set(payload, { merge: true });
+      await db.collection("voicemail_audit_log").add({
+        timestamp: nowMs,
+        action: cfg && cfg.disconnect ? "voicemail_provider_disconnected" : "voicemail_provider_updated",
+        providerId: String(providerId),
+        actorUid: getCurrentAuthUid(),
+        actorName,
+        details: `${payload.label} · Status: ${payload.status} · Nummer: ${payload.phoneNumber || "—"}`
+      });
+      return payload;
+    },
+
+    subscribeVoicemailConfig(onUpdate, onError) {
+      if (!init()) {
+        if (typeof onError === "function") onError(new Error("Cloud nicht initialisiert"));
+        return () => {};
+      }
+      const unsub = db.collection("webtool_config").doc("voicemail_flow").onSnapshot(
+        snap => onUpdate(snap.exists ? (snap.data() || {}) : {}, { source: "Cloud (webtool_config/voicemail_flow)", syncedAt: Date.now() }),
+        err => { if (typeof onError === "function") onError(err); }
+      );
+      return trackUnsub(unsub);
+    },
+
+    async saveVoicemailConfig(cfg, actor) {
+      if (!init()) throw new Error("Cloud nicht initialisiert");
+      const nowMs = Date.now();
+      const actorName = String((actor && (actor.view_username || actor.firstName)) || "Admin");
+      const payload = Object.assign({}, cfg || {}, {
+        updatedAt: nowMs,
+        updatedBy: actorName
+      });
+      await db.collection("webtool_config").doc("voicemail_flow").set(payload, { merge: true });
+      await db.collection("voicemail_audit_log").add({
+        timestamp: nowMs,
+        action: "voicemail_flow_updated",
+        actorUid: getCurrentAuthUid(),
+        actorName,
+        details: `Anrufablauf & Datenschutz aktualisiert (Einwilligung: ${payload.consentRequired !== false ? "Pflicht" : "Aus"}, Aufbewahrung: ${payload.retentionDays || 90} Tage, Bot: ${payload.botEnabled ? "Aktiv" : "Aus"})`
+      });
+      return payload;
+    },
+
+    subscribeVoicemailTickets(onUpdate, onError, limitCount = 150) {
+      if (!init()) {
+        if (typeof onError === "function") onError(new Error("Cloud nicht initialisiert"));
+        return () => {};
+      }
+      const unsub = db.collection("voicemail_tickets")
+        .orderBy("createdAt", "desc")
+        .limit(limitCount)
+        .onSnapshot(
+          snap => {
+            const list = snap.docs.map(doc => Object.assign({ id: doc.id }, doc.data() || {}));
+            onUpdate(list, { source: "Cloud (voicemail_tickets)", syncedAt: Date.now() });
+          },
+          err => { if (typeof onError === "function") onError(err); }
+        );
+      return trackUnsub(unsub);
+    },
+
+    async createVoicemailTicket(data, actor) {
+      if (!init()) throw new Error("Cloud nicht initialisiert");
+      const nowMs = Date.now();
+      const actorName = String((actor && (actor.view_username || actor.firstName)) || "System");
+      const ticketNumber = "AB-" + new Date(nowMs).toISOString().slice(2, 10).replace(/-/g, "") + "-" + Math.floor(100 + Math.random() * 900);
+      const consentGiven = data && data.consentGiven !== false;
+      const payload = {
+        ticketNumber,
+        medium: "anruf",
+        phoneNumber: String((data && data.phoneNumber) || "").trim(),
+        studio: String((data && data.studio) || "").trim(),
+        customerUid: String((data && data.customerUid) || "").trim(),
+        customerName: String((data && data.customerName) || "Unbekannter Anrufer").trim(),
+        isNewContact: !(data && data.customerUid),
+        category: String((data && data.category) || "Allgemein").trim(),
+        status: String((data && data.status) || "neu"), // neu | gehoert | rueckruf_faellig | verpasst | erledigt
+        assignedToUid: String((data && data.assignedToUid) || ""),
+        assignedToName: String((data && data.assignedToName) || ""),
+        audioUrl: String((data && data.audioUrl) || ""),
+        audioStoragePath: String((data && data.audioStoragePath) || ""),
+        durationSec: Number((data && data.durationSec) || 0),
+        consentAnnouncementPlayed: consentGiven,
+        transcript: consentGiven ? String((data && data.transcript) || "") : "",
+        transcriptStatus: consentGiven ? String((data && data.transcriptStatus) || "fertig") : "gesperrt_ohne_einwilligung",
+        transcriptError: String((data && data.transcriptError) || ""),
+        summary: String((data && data.summary) || ""),
+        callbackRequested: !!(data && data.callbackRequested),
+        callbackPreferredTime: String((data && data.callbackPreferredTime) || ""),
+        callbackOutcome: String((data && data.callbackOutcome) || ""),
+        missedCall: !!(data && data.missedCall),
+        botHandled: !!(data && data.botHandled),
+        isSimulatedTest: !!(data && data.isSimulatedTest),
+        internalNote: String((data && data.internalNote) || ""),
+        history: Array.isArray(data && data.history) ? data.history : [{
+          at: nowMs,
+          actor: (data && data.botHandled) ? "FitnessKind Service-Bot (automatisch)" : actorName,
+          text: (data && data.missedCall) ? "Verpasster Anruf ohne Sprachnachricht eingegangen." : "Sprachnachricht nach Datenschutz-Ansage aufgezeichnet."
+        }],
+        createdAt: nowMs,
+        updatedAt: nowMs
+      };
+      const ref = await db.collection("voicemail_tickets").add(payload);
+
+      // Einheitliche Ticket-Verbindung (7-Tage-Regel): in support_tickets spiegeln
+      try {
+        await db.collection("support_tickets").doc("vm_" + ref.id).set({
+          ticketNumber,
+          medium: "anruf",
+          voicemailTicketId: ref.id,
+          phoneNumber: payload.phoneNumber,
+          studio: payload.studio,
+          customerUid: payload.customerUid,
+          customerName: payload.customerName,
+          category: payload.category,
+          status: payload.status === "erledigt" ? "erledigt" : "offen",
+          assignedToUid: payload.assignedToUid,
+          assignedToName: payload.assignedToName,
+          lastMessage: payload.summary || payload.transcript || (payload.missedCall ? "Verpasster Anruf" : "Neue Sprachnachricht"),
+          callbackRequested: payload.callbackRequested,
+          archived: false,
+          createdAt: nowMs,
+          updatedAt: nowMs
+        }, { merge: true });
+      } catch (_) {}
+
+      await db.collection("voicemail_audit_log").add({
+        timestamp: nowMs,
+        action: payload.isSimulatedTest ? "voicemail_test_call_created" : "voicemail_ticket_created",
+        ticketId: ref.id,
+        actorUid: getCurrentAuthUid(),
+        actorName,
+        details: `${ticketNumber} · ${payload.phoneNumber || "unbekannt"} · ${payload.category} · Einwilligung: ${consentGiven ? "Ja" : "Nein"}`
+      });
+      return Object.assign({ id: ref.id }, payload);
+    },
+
+    async updateVoicemailTicket(ticketId, patch, actor) {
+      if (!init() || !ticketId) throw new Error("Ticket-ID fehlt.");
+      const nowMs = Date.now();
+      const actorName = String((actor && (actor.view_username || actor.firstName)) || "Mitarbeiter");
+      const updateObj = Object.assign({}, patch || {}, { updatedAt: nowMs, updatedBy: actorName });
+      await db.collection("voicemail_tickets").doc(String(ticketId)).set(updateObj, { merge: true });
+      try {
+        const supPatch = { updatedAt: nowMs };
+        if (updateObj.status) supPatch.status = updateObj.status === "erledigt" ? "erledigt" : (updateObj.assignedToName ? "in_bearbeitung" : "offen");
+        if (updateObj.assignedToName !== undefined) supPatch.assignedToName = updateObj.assignedToName;
+        if (updateObj.assignedToUid !== undefined) supPatch.assignedToUid = updateObj.assignedToUid;
+        if (updateObj.customerUid !== undefined) supPatch.customerUid = updateObj.customerUid;
+        if (updateObj.customerName !== undefined) supPatch.customerName = updateObj.customerName;
+        await db.collection("support_tickets").doc("vm_" + String(ticketId)).set(supPatch, { merge: true });
+      } catch (_) {}
+      await db.collection("voicemail_audit_log").add({
+        timestamp: nowMs,
+        action: "voicemail_ticket_updated",
+        ticketId: String(ticketId),
+        actorUid: getCurrentAuthUid(),
+        actorName,
+        details: `Ticket aktualisiert (${Object.keys(patch || {}).join(", ")})`
+      });
+    },
+
+    async deleteVoicemailTicket(ticketId, audioStoragePath, actor) {
+      if (!init() || !ticketId) throw new Error("Ticket-ID fehlt.");
+      const nowMs = Date.now();
+      const actorName = String((actor && (actor.view_username || actor.firstName)) || "Admin");
+      await db.collection("voicemail_tickets").doc(String(ticketId)).delete();
+      try { await db.collection("support_tickets").doc("vm_" + String(ticketId)).delete(); } catch (_) {}
+      if (audioStoragePath && storage) {
+        try { await storage.ref(String(audioStoragePath)).delete(); } catch (_) {}
+      }
+      await db.collection("voicemail_audit_log").add({
+        timestamp: nowMs,
+        action: "voicemail_ticket_deleted",
+        ticketId: String(ticketId),
+        actorUid: getCurrentAuthUid(),
+        actorName,
+        details: `Anruf-Ticket & Audio echt in Cloud/Storage gelöscht (${ticketId})`
+      });
+    },
+
+    subscribeVoicemailBlocklist(onUpdate, onError) {
+      if (!init()) {
+        if (typeof onError === "function") onError(new Error("Cloud nicht initialisiert"));
+        return () => {};
+      }
+      const unsub = db.collection("voicemail_blocklist").orderBy("createdAt", "desc").onSnapshot(
+        snap => {
+          const list = snap.docs.map(doc => Object.assign({ id: doc.id }, doc.data() || {}));
+          onUpdate(list, { source: "Cloud (voicemail_blocklist)", syncedAt: Date.now() });
+        },
+        err => { if (typeof onError === "function") onError(err); }
+      );
+      return trackUnsub(unsub);
+    },
+
+    async addVoicemailBlockedNumber(phone, reason, actor) {
+      if (!init()) throw new Error("Cloud nicht initialisiert");
+      const clean = String(phone || "").trim();
+      if (!clean) throw new Error("Rufnummer fehlt.");
+      const nowMs = Date.now();
+      const actorName = String((actor && (actor.view_username || actor.firstName)) || "Admin");
+      await db.collection("voicemail_blocklist").add({
+        phoneNumber: clean,
+        reason: String(reason || "Spam / unerwünscht").trim(),
+        createdAt: nowMs,
+        createdBy: actorName
+      });
+      await db.collection("voicemail_audit_log").add({
+        timestamp: nowMs,
+        action: "voicemail_number_blocked",
+        actorUid: getCurrentAuthUid(),
+        actorName,
+        details: `Nummer gesperrt: ${clean} (${reason || "Spam"})`
+      });
+    },
+
+    async removeVoicemailBlockedNumber(docId, actor) {
+      if (!init() || !docId) return;
+      const nowMs = Date.now();
+      const actorName = String((actor && (actor.view_username || actor.firstName)) || "Admin");
+      await db.collection("voicemail_blocklist").doc(String(docId)).delete();
+      await db.collection("voicemail_audit_log").add({
+        timestamp: nowMs,
+        action: "voicemail_number_unblocked",
+        actorUid: getCurrentAuthUid(),
+        actorName,
+        details: `Sperre aufgehoben (${docId})`
+      });
+    },
+
+    subscribeVoicemailAuditLogs(onUpdate, onError, limitCount = 80) {
+      if (!init()) {
+        if (typeof onError === "function") onError(new Error("Cloud nicht initialisiert"));
+        return () => {};
+      }
+      const unsub = db.collection("voicemail_audit_log").orderBy("timestamp", "desc").limit(limitCount).onSnapshot(
+        snap => {
+          const list = snap.docs.map(doc => Object.assign({ id: doc.id }, doc.data() || {}));
+          onUpdate(list, { source: "Cloud (voicemail_audit_log)", syncedAt: Date.now() });
+        },
+        err => { if (typeof onError === "function") onError(err); }
+      );
+      return trackUnsub(unsub);
+    },
+
+    async uploadVoicemailGreetingAudio(file) {
+      if (!init() || !file) throw new Error("Datei fehlt.");
+      if (!storage) throw new Error("Firebase Storage nicht initialisiert.");
+      const safeName = String(file.name || "ansage.mp3").replace(/[^a-zA-Z0-9._-]/g, "_");
+      const storagePath = `voicemail_audio/greetings/${Date.now()}_${safeName}`;
+      const ref = storage.ref(storagePath);
+      await ref.put(file, { contentType: file.type || "audio/mpeg" });
+      const url = await ref.getDownloadURL();
+      return { url, storagePath, fileName: safeName };
+    },
+
+    // =========================================================================
+    // MEIN FITNESSSTUDIO (MARKE, UNTERNEHMENSDATEN & GALERIE – AUFGABE 7)
+    // =========================================================================
+    subscribeBrandProfile(onUpdate, onError) {
+      if (!init()) {
+        if (typeof onError === "function") onError(new Error("Cloud nicht initialisiert"));
+        return () => {};
+      }
+      const unsub = db.collection("admin_config").doc("brand_profile").onSnapshot(
+        snap => onUpdate(snap.exists ? (snap.data() || {}) : {}, { source: "Cloud (admin_config/brand_profile)", syncedAt: Date.now() }),
+        err => { if (typeof onError === "function") onError(err); }
+      );
+      return trackUnsub(unsub);
+    },
+
+    async saveBrandProfile(profile, actor) {
+      if (!init()) throw new Error("Cloud nicht initialisiert");
+      const cu = actor || {};
+      if (cu.role === "staff" && !(cu.permissions && cu.permissions.admin)) {
+        throw new Error("Zugriff verweigert: Nur Admins dürfen 'Mein Fitnessstudio' ändern.");
+      }
+      const nowMs = Date.now();
+      const actorName = String(cu.view_username || cu.firstName || "Admin");
+      const companyName = String((profile && profile.companyName) || "").trim();
+      const legalForm = String((profile && profile.legalForm) || "").trim();
+      const legalFormCustom = String((profile && profile.legalFormCustom) || "").trim();
+      const effectiveLegalForm = legalForm === "sonstige" ? legalFormCustom : legalForm;
+      const fullLegalName = [companyName, effectiveLegalForm].filter(Boolean).join(" ").trim() || companyName;
+      const shortName = String((profile && profile.shortName) || "").trim() || companyName || "FitnessKind";
+      const payload = {
+        companyName,
+        legalForm,
+        legalFormCustom,
+        effectiveLegalForm,
+        fullLegalName,
+        shortName,
+        address: String((profile && profile.address) || "").trim(),
+        phone: String((profile && profile.phone) || "").trim(),
+        email: String((profile && profile.email) || "").trim(),
+        website: String((profile && profile.website) || "").trim(),
+        openingHours: String((profile && profile.openingHours) || "").trim(),
+        socialInstagram: String((profile && profile.socialInstagram) || "").trim(),
+        socialTiktok: String((profile && profile.socialTiktok) || "").trim(),
+        socialFacebook: String((profile && profile.socialFacebook) || "").trim(),
+        socialYoutube: String((profile && profile.socialYoutube) || "").trim(),
+        syncToBriefkopf: profile && profile.syncToBriefkopf !== false,
+        mediaItems: Array.isArray(profile && profile.mediaItems) ? profile.mediaItems : [],
+        primaryMediaId: String((profile && profile.primaryMediaId) || ""),
+        updatedAt: nowMs,
+        updatedBy: actorName
+      };
+      await db.collection("admin_config").doc("brand_profile").set(payload, { merge: true });
+      if (payload.syncToBriefkopf && payload.fullLegalName) {
+        try {
+          await db.collection("webtool_config").doc("briefkopf").set({
+            companyName: payload.fullLegalName,
+            address: payload.address || undefined,
+            phone: payload.phone || undefined,
+            email: payload.email || undefined,
+            website: payload.website || undefined,
+            updatedAt: nowMs,
+            updatedBy: actorName
+          }, { merge: true });
+        } catch (_) {}
+      }
+      await db.collection("brand_audit_log").add({
+        timestamp: nowMs,
+        action: "brand_profile_saved",
+        actorUid: getCurrentAuthUid(),
+        actorName,
+        details: `Langname: ${payload.fullLegalName || "—"} · Kurzname: ${payload.shortName} · Medien: ${payload.mediaItems.length}`
+      });
+      return payload;
+    },
+
+    subscribeBrandAuditLogs(onUpdate, onError, limitCount = 60) {
+      if (!init()) {
+        if (typeof onError === "function") onError(new Error("Cloud nicht initialisiert"));
+        return () => {};
+      }
+      const unsub = db.collection("brand_audit_log").orderBy("timestamp", "desc").limit(limitCount).onSnapshot(
+        snap => {
+          const list = snap.docs.map(doc => Object.assign({ id: doc.id }, doc.data() || {}));
+          onUpdate(list, { source: "Cloud (brand_audit_log)", syncedAt: Date.now() });
+        },
+        err => { if (typeof onError === "function") onError(err); }
+      );
+      return trackUnsub(unsub);
+    },
+
+    async uploadBrandMedia(file, mediaType) {
+      if (!init() || !file) throw new Error("Datei fehlt.");
+      const safeName = String(file.name || "brand_media").replace(/[^a-zA-Z0-9._-]/g, "_");
+      const storagePath = `brand_media/${mediaType || "photo"}/${Date.now()}_${safeName}`;
+      if (storage) {
+        try {
+          const ref = storage.ref(storagePath);
+          await ref.put(file, { contentType: file.type || "image/png" });
+          const url = await ref.getDownloadURL();
+          return { url, storagePath, fileName: safeName, contentType: file.type || "image/png" };
+        } catch (_) {}
+      }
+      if (typeof this.uploadBannerMedia === "function") {
+        const res = await this.uploadBannerMedia(file, "brand_" + (mediaType || "photo"));
+        return { url: (res && res.url) || "", storagePath: (res && res.path) || "", fileName: safeName, contentType: file.type || "image/png" };
+      }
+      throw new Error("Cloud-Medien-Upload nicht verfügbar.");
+    },
+
+    async deleteBrandMedia(storagePath) {
+      if (!storagePath || !init() || !storage) return;
+      try { await storage.ref(String(storagePath)).delete(); } catch (_) {}
     }
   };
 

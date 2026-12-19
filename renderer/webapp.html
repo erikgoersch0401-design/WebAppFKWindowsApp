@@ -4685,7 +4685,74 @@ function startCloudSubscriptions(user) {
   if (window.FKWebAppExperience && typeof window.FKWebAppExperience.startCloudSubscriptions === "function") {
     window.FKWebAppExperience.startCloudSubscriptions(user);
   }
+  startLiveBrandProfileSync();
 }
+
+let LIVE_BRAND_PROFILE = {
+  shortName: "FitnessKind",
+  companyName: "FitnessKind",
+  legalForm: "",
+  fullLegalName: "FitnessKind",
+  primaryMediaUrl: "",
+  address: "",
+  phone: "",
+  email: "",
+  openingHours: "",
+  syncedAt: 0
+};
+let _unsubBrandProfile = null;
+
+function applyLiveBrandProfile(data) {
+  if (!data || typeof data !== "object") return;
+  const shortName = String(data.shortName || data.companyName || "FitnessKind").trim() || "FitnessKind";
+  const companyName = String(data.companyName || shortName).trim() || shortName;
+  const legalForm = String(data.legalForm || "").trim();
+  const fullLegalName = String(data.fullLegalName || [companyName, legalForm].filter(Boolean).join(" ")).trim() || shortName;
+  const mediaList = Array.isArray(data.media) ? data.media : [];
+  const primary = mediaList.find(m => m && m.isPrimary && m.url) || mediaList.find(m => m && m.url) || null;
+  const primaryMediaUrl = String(data.primaryMediaUrl || (primary && primary.url) || "").trim();
+
+  LIVE_BRAND_PROFILE = {
+    shortName,
+    companyName,
+    legalForm,
+    fullLegalName,
+    primaryMediaUrl,
+    address: String(data.address || "").trim(),
+    phone: String(data.phone || "").trim(),
+    email: String(data.email || "").trim(),
+    openingHours: String(data.openingHours || "").trim(),
+    syncedAt: Date.now()
+  };
+  window.FKLiveBrandProfile = LIVE_BRAND_PROFILE;
+
+  document.title = shortName;
+  const loginTitle = document.querySelector("#loginScreen .login-hotbar h2");
+  if (loginTitle) loginTitle.textContent = shortName;
+  const dashTitle = document.getElementById("ouDashTitle");
+  if (dashTitle) dashTitle.textContent = shortName;
+  const pdCreator = document.getElementById("pdCreatorInfo");
+  if (pdCreator && pdCreator.textContent && pdCreator.textContent.startsWith("Von: FitnessKind")) {
+    pdCreator.textContent = "Von: " + shortName;
+  }
+  const legalHint = document.getElementById("waLiveLegalBrandName");
+  if (legalHint) legalHint.textContent = fullLegalName;
+  if (LIVE_BRAND_PROFILE.email) {
+    const mailLink = document.querySelector('a.contact-link[data-ext="E-Mail"]');
+    if (mailLink) {
+      mailLink.href = "mailto:" + LIVE_BRAND_PROFILE.email + "?subject=" + encodeURIComponent("Support Anfrage - " + shortName + " App");
+      mailLink.textContent = "E-Mail: " + LIVE_BRAND_PROFILE.email;
+    }
+  }
+}
+
+function startLiveBrandProfileSync() {
+  if (_unsubBrandProfile || !window.FKCloud || typeof window.FKCloud.subscribeBrandProfile !== "function") return;
+  _unsubBrandProfile = window.FKCloud.subscribeBrandProfile(data => {
+    if (data) applyLiveBrandProfile(data);
+  });
+}
+setTimeout(() => { try { startLiveBrandProfileSync(); } catch (_) {} }, 600);
 
 // ================= TOAST =================
 let toastTimer;
