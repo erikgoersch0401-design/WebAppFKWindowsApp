@@ -11736,7 +11736,10 @@
     async saveUserBitMe(uid, bitMeProfile, imageUrl, storagePath, useBitMeAvatar) {
       if (!init() || !uid) throw new Error("Benutzer-ID fehlt.");
       const nowMs = Date.now();
-      const cleanProfile = Object.assign({}, bitMeProfile || {}, {
+      const baseProfile = (typeof window !== "undefined" && window.FKBitMe && typeof window.FKBitMe.toCloudProfile === "function")
+        ? window.FKBitMe.toCloudProfile(bitMeProfile || {})
+        : Object.assign({}, bitMeProfile || {});
+      const cleanProfile = Object.assign({}, baseProfile, {
         updatedAt: nowMs
       });
       // WICHTIG: profilePicUrl bleibt zu 100 % unberuehrt!
@@ -11785,6 +11788,10 @@
       const nowMs = Date.now();
       const actorName = String((actor && (actor.view_username || actor.firstName)) || "Studio Manager");
       const docId = tpl && tpl.id ? String(tpl.id) : ("tpl_" + nowMs);
+      const rawCfg = (tpl && tpl.config && typeof tpl.config === "object") ? tpl.config : {};
+      const compactCfg = (typeof window !== "undefined" && window.FKBitMe && typeof window.FKBitMe.toCloudProfile === "function")
+        ? window.FKBitMe.toCloudProfile(rawCfg)
+        : rawCfg;
       const payload = {
         name: String((tpl && tpl.name) || "BitMe Vorlage").trim().slice(0, 100),
         promptUsed: String((tpl && tpl.promptUsed) || "").trim().slice(0, 600),
@@ -11793,7 +11800,7 @@
         ext: String((tpl && tpl.ext) || "png"),
         version: Math.max(1, Number((tpl && tpl.version) || 1)),
         license: "FitnessKind Eigenentwicklung (lizenzfrei)",
-        config: (tpl && tpl.config && typeof tpl.config === "object") ? tpl.config : {},
+        config: compactCfg,
         updatedAt: nowMs,
         updatedBy: actorName
       };

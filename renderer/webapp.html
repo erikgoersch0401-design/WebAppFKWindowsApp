@@ -4208,7 +4208,7 @@ Hier findest du Informationen zu deinem Studio – also genau dem Standort, an d
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-storage-compat.js"></script>
 <script src="cloud-config.local.js"></script>
 <script src="cloud-sync.js?v=20261219c"></script>
-<script src="bitme-engine.js?v=20261219c"></script>
+<script src="bitme-engine.js?v=20261219e"></script>
 <script src="unified-bot.js?v=20261217x"></script>
 <script src="emoji-catalog.js?v=20261216a"></script>
 <script src="webapp-experience.js?v=20261217u"></script>
@@ -7621,6 +7621,18 @@ function openBitMe() {
       showToast("BitMe gelöscht – dein normales Profilbild bleibt aktiv.");
     }
   });
+  if (cloudConnected && window.FKCloud && currentUser.uid && !currentUser.isGuest && typeof window.FKCloud.getUserByUid === "function") {
+    window.FKCloud.getUserByUid(currentUser.uid).then(fresh => {
+      if (fresh && fresh.bitMeProfile && activeWebAppBitMeEditor && typeof activeWebAppBitMeEditor.setConfig === "function") {
+        currentUser.bitMeProfile = fresh.bitMeProfile;
+        if (fresh.bitMeImageUrl) currentUser.bitMeImageUrl = fresh.bitMeImageUrl;
+        if (fresh.bitMeImagePath) currentUser.bitMeImagePath = fresh.bitMeImagePath;
+        if (!activeWebAppBitMeEditor.hasUnsavedChanges()) {
+          activeWebAppBitMeEditor.setConfig(fresh.bitMeProfile);
+        }
+      }
+    }).catch(() => {});
+  }
   if (!unsubWebAppBitMeTemplates && window.FKCloud && typeof window.FKCloud.subscribeBitMeTemplates === "function") {
     unsubWebAppBitMeTemplates = window.FKCloud.subscribeBitMeTemplates(list => {
       cachedBitMeTemplates = list || [];
