@@ -1198,14 +1198,15 @@
         </div>
 
         <div class="footer-bottom">
-          <span>&copy; 2026 FitnessKind</span>
+          <span id="wsBrandCopy">&copy; 2026 FitnessKind</span>
           <div class="footer-legal">
-            <a href="#secOverview">Impressum</a>
-            <a href="#secOverview">Datenschutz</a>
-            <a href="#secOverview">AGB</a>
-            <a href="#secOverview">Hausordnung</a>
-            <a href="#secOverview">Vertrag widerrufen</a>
-            <a href="#secOverview">Cookie-Einstellungen</a>
+            <a href="#legal-impressum" data-legal-key="impressum">Impressum</a>
+            <a href="#legal-datenschutz" data-legal-key="datenschutz">Datenschutz</a>
+            <a href="#legal-agb" data-legal-key="agb">AGB</a>
+            <a href="#legal-hausordnung" data-legal-key="hausordnung">Hausordnung</a>
+            <a href="#legal-widerruf" data-legal-key="widerruf">Widerrufsbelehrung</a>
+            <a href="#legal-teilnahmebedingungen" data-legal-key="teilnahmebedingungen">Teilnahmebedingungen</a>
+            <a href="#legal-preisliste_hinweise" data-legal-key="preisliste_hinweise">Preisliste &amp; Hinweise</a>
           </div>
         </div>
       </div>
@@ -1632,12 +1633,142 @@
       if (e.key === "fk_webseite_content") applyWebToolWebseiteContent();
     });
   </script>
+  <!-- Rechtstexte-Modal (Cloud admin_config/legal_texts — feste einheitliche Groesse, Inhalt scrollbar, 0 Hardcode) -->
+  <div id="wsLegalModalBackdrop" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.72);backdrop-filter:blur(6px);align-items:center;justify-content:center;padding:16px;" role="dialog" aria-modal="true" aria-labelledby="wsLegalModalTitle">
+    <div style="width:min(640px,94vw);height:min(580px,86vh);background:#0f172a;color:#f8fafc;border:1px solid rgba(255,255,255,.16);border-radius:16px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.6);">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid rgba(255,255,255,.12);flex:none;">
+        <div>
+          <h3 id="wsLegalModalTitle" style="margin:0;font-size:18px;font-weight:800;color:#fff;">Rechtstext</h3>
+          <div id="wsLegalModalMeta" style="font-size:12px;color:#94a3b8;margin-top:3px;">Quelle: Cloud (admin_config/legal_texts)</div>
+        </div>
+        <button type="button" id="wsLegalModalClose" style="background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:8px;padding:6px 12px;font-weight:700;cursor:pointer;">Schließen</button>
+      </div>
+      <div id="wsLegalModalBody" style="flex:1;overflow-y:auto;padding:18px 20px;white-space:pre-wrap;font-size:14px;line-height:1.65;color:#e2e8f0;"></div>
+      <div id="wsLegalModalFooter" style="padding:12px 20px;border-top:1px solid rgba(255,255,255,.12);font-size:12px;color:#94a3b8;display:flex;justify-content:space-between;align-items:center;gap:10px;flex:none;">
+        <span id="wsLegalModalSource">Quelle: Cloud (admin_config/legal_texts)</span>
+        <a id="wsLegalModalExtLink" href="#" target="_blank" rel="noopener noreferrer" style="display:none;color:#f87171;font-weight:700;text-decoration:none;">Externe Seite öffnen</a>
+      </div>
+    </div>
+  </div>
+
   <!-- Firebase SDKs & FitnessKind Cloud Bridge für Live-Sync aus dem WebTool auf allen Geräten -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-storage-compat.js"></script>
   <script src="cloud-config.local.js"></script>
-  <script src="cloud-sync.js"></script>
+  <script src="cloud-sync.js?v=20261219j"></script>
   <script src="webseite-edit-bridge.js"></script>
+  <script>
+    (function () {
+      const LEGAL_DEFS = {
+        datenschutz: "Datenschutzerklärung",
+        agb: "Allgemeine Geschäftsbedingungen (AGB)",
+        impressum: "Impressum",
+        widerruf: "Widerrufsbelehrung",
+        hausordnung: "Hausordnung",
+        teilnahmebedingungen: "Teilnahmebedingungen",
+        preisliste_hinweise: "Preisliste & Vertragshinweise"
+      };
+      const LEGAL_ALIAS = { teilnahme: "teilnahmebedingungen", preisliste: "preisliste_hinweise" };
+      let liveLegalTexts = {};
+      let legalMeta = { source: "Cloud (admin_config/legal_texts)", syncedAt: 0, error: "" };
+
+      function fmtBerlin(ts) {
+        if (!ts) return "Noch nicht geladen";
+        try {
+          return new Date(Number(ts)).toLocaleString("de-DE", {
+            timeZone: "Europe/Berlin",
+            day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"
+          }) + " Uhr (MEZ)";
+        } catch (_) { return "Unbekannt"; }
+      }
+
+      function resolveDoc(rawKey) {
+        const k = LEGAL_ALIAS[String(rawKey || "").toLowerCase()] || String(rawKey || "").toLowerCase();
+        const defTitle = LEGAL_DEFS[k] || rawKey || "Rechtstext";
+        const alt = k === "teilnahmebedingungen" ? "teilnahme" : (k === "preisliste_hinweise" ? "preisliste" : "");
+        const item = liveLegalTexts[k] || (alt ? liveLegalTexts[alt] : null);
+        const active = item && item.active !== false;
+        const content = item ? String(item.content || "").trim() : "";
+        const title = (item && item.title) ? String(item.title).trim() : defTitle;
+        const versionDate = (item && item.versionDate) ? String(item.versionDate).trim() : "";
+        const webUrl = (item && item.webUrl) ? String(item.webUrl).trim() : "";
+        if (!active || !content) {
+          return { available: false, title, versionDate, webUrl, text: title + " liegt noch nicht vor – bitte an das Studio wenden." };
+        }
+        return { available: true, title, versionDate, webUrl, text: content };
+      }
+
+      const backdrop = document.getElementById("wsLegalModalBackdrop");
+      const titleEl = document.getElementById("wsLegalModalTitle");
+      const metaEl = document.getElementById("wsLegalModalMeta");
+      const bodyEl = document.getElementById("wsLegalModalBody");
+      const srcEl = document.getElementById("wsLegalModalSource");
+      const extEl = document.getElementById("wsLegalModalExtLink");
+      const closeBtn = document.getElementById("wsLegalModalClose");
+
+      function openLegalModal(key) {
+        const d = resolveDoc(key);
+        if (titleEl) titleEl.textContent = d.title;
+        if (metaEl) {
+          metaEl.textContent = d.available && d.versionDate
+            ? ("Stand: " + d.versionDate + " · Synchronisiert: " + fmtBerlin(legalMeta.syncedAt))
+            : ("Synchronisiert: " + fmtBerlin(legalMeta.syncedAt));
+        }
+        if (bodyEl) {
+          bodyEl.textContent = legalMeta.error && !d.available
+            ? (d.text + "\n\nCloud-Hinweis: " + legalMeta.error)
+            : d.text;
+        }
+        if (srcEl) srcEl.textContent = "Quelle: " + legalMeta.source;
+        if (extEl) {
+          if (d.available && d.webUrl && /^https?:\/\//i.test(d.webUrl)) {
+            extEl.href = d.webUrl;
+            extEl.style.display = "inline";
+          } else {
+            extEl.style.display = "none";
+          }
+        }
+        if (backdrop) backdrop.style.display = "flex";
+      }
+
+      function closeLegalModal() {
+        if (backdrop) backdrop.style.display = "none";
+      }
+      if (closeBtn) closeBtn.addEventListener("click", closeLegalModal);
+      if (backdrop) backdrop.addEventListener("click", (e) => { if (e.target === backdrop) closeLegalModal(); });
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeLegalModal(); });
+
+      document.querySelectorAll("[data-legal-key]").forEach(a => {
+        a.addEventListener("click", (e) => {
+          e.preventDefault();
+          openLegalModal(a.getAttribute("data-legal-key"));
+        });
+      });
+
+      if (window.FKCloud && typeof window.FKCloud.init === "function" && window.FKCloud.init()) {
+        if (typeof window.FKCloud.subscribeLegalTexts === "function") {
+          window.FKCloud.subscribeLegalTexts(
+            (doc, meta) => {
+              liveLegalTexts = (doc && doc.texts && typeof doc.texts === "object") ? doc.texts : {};
+              legalMeta = { source: (meta && meta.source) || "Cloud (admin_config/legal_texts)", syncedAt: (meta && meta.syncedAt) || Date.now(), error: "" };
+            },
+            (err) => {
+              legalMeta = { source: "Cloud (admin_config/legal_texts)", syncedAt: Date.now(), error: String((err && err.message) || err) };
+            }
+          );
+        }
+        if (typeof window.FKCloud.subscribeBrandProfile === "function") {
+          window.FKCloud.subscribeBrandProfile((bp) => {
+            if (!bp) return;
+            const copyEl = document.getElementById("wsBrandCopy");
+            const name = String(bp.fullLegalName || bp.shortName || "").trim();
+            if (copyEl && name) copyEl.textContent = "\u00A9 2026 " + name;
+          });
+        }
+      }
+    })();
+  </script>
 </body>
 </html>

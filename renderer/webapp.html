@@ -466,7 +466,6 @@ html.light .tile.dis,html.light .tile:disabled{border-color:#e2e2e8;color:#999}
   overflow:hidden;touch-action:none;cursor:grab;user-select:none;
 }
 .bitme-3d-viewport:active{cursor:grabbing}
-.bitme-glb-viewer{width:100%;height:100%;display:block;--poster-color:transparent;background:transparent}
 .bitme-loading{
   position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
   background:rgba(15,15,20,.65);pointer-events:none;z-index:4;color:#fff;font-size:13px;font-weight:600;
@@ -4161,15 +4160,16 @@ Hier findest du Informationen zu deinem Studio – also genau dem Standort, an d
 
 <!-- Firebase Firestore & Storage SDK + gesicherte lokale Cloud-Konfiguration (gitignored) + Cloud Bridge -->
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-storage-compat.js"></script>
 <script src="cloud-config.local.js"></script>
-<script src="cloud-sync.js?v=20261219i"></script>
-<script src="bitme-engine.js?v=20261219i"></script>
+<script src="cloud-sync.js?v=20261219j"></script>
+<script src="bitme-engine.js?v=20261219j"></script>
 <script src="unified-bot.js?v=20261217x"></script>
 <script src="emoji-catalog.js?v=20261216a"></script>
 <script src="webapp-experience.js?v=20261217u"></script>
-<script src="webapp-studios-map.js?v=20261219i"></script>
+<script src="webapp-studios-map.js?v=20261219j"></script>
 
 <script>
 // ================= STAMMDATEN (Live aus Firestore "studios" — keine hart einprogrammierten Alt-Studios) =================
@@ -4715,9 +4715,19 @@ try {
   }
 } catch (_) {}
 
+const LEGAL_KEY_ALIASES = {
+  teilnahme: "teilnahmebedingungen",
+  teilnahmebedingungen: "teilnahmebedingungen",
+  preisliste: "preisliste_hinweise",
+  preisliste_hinweise: "preisliste_hinweise"
+};
+
 function getLiveLegalDoc(key) {
-  const def = LEGAL_DOC_ORDER.find(d => d.key === key) || { key, title: key };
-  const item = LIVE_LEGAL_TEXTS && LIVE_LEGAL_TEXTS[key];
+  const rawKey = String(key || "").trim().toLowerCase();
+  const canonKey = LEGAL_KEY_ALIASES[rawKey] || rawKey;
+  const def = LEGAL_DOC_ORDER.find(d => d.key === canonKey) || { key: canonKey, title: key };
+  const legacyAlt = canonKey === "teilnahmebedingungen" ? "teilnahme" : (canonKey === "preisliste_hinweise" ? "preisliste" : "");
+  const item = (LIVE_LEGAL_TEXTS && LIVE_LEGAL_TEXTS[canonKey]) || (legacyAlt && LIVE_LEGAL_TEXTS && LIVE_LEGAL_TEXTS[legacyAlt]) || null;
   const active = item && item.active !== false;
   const content = item ? String(item.content || "").trim() : "";
   const title = (item && item.title) ? String(item.title).trim() : def.title;
@@ -6111,13 +6121,13 @@ function openJoinDocumentViewer(docName) {
   const brandAddr = (LIVE_BRAND_PROFILE && LIVE_BRAND_PROFILE.address) || "";
   const formatLiveLegal = (key, fallbackTitle) => {
     const info = typeof getLiveLegalDoc === "function" ? getLiveLegalDoc(key) : null;
-    if (!info || info.missing) {
-      return (info && info.title ? info.title : fallbackTitle) + " liegt noch nicht vor – bitte an das Studio wenden.";
+    if (!info || !info.available) {
+      return (info && info.text) ? info.text : ((info && info.title ? info.title : fallbackTitle) + " liegt noch nicht vor – bitte an das Studio wenden.");
     }
     const headerParts = [info.title];
     if (info.versionDate) headerParts.push("Stand: " + info.versionDate);
     if (info.webUrl) headerParts.push("Web: " + info.webUrl);
-    return headerParts.join(" · ") + "\n\n" + info.content;
+    return headerParts.join(" · ") + "\n\n" + info.text;
   };
 
   if (docName === "AGB") {
@@ -6184,8 +6194,10 @@ function openJoinDocumentViewer(docName) {
       ") mein ausdrückliches Einverständnis zum Abschluss des Mitgliedschaftsvertrages bei " + brandLong + " für " +
       document.getElementById("joinFirstName").value.trim() + " " + document.getElementById("joinLastName").value.trim() +
       " sowie zur Teilnahme am regulären Studiobetrieb.";
+  } else if (/preis/i.test(String(docName || ""))) {
+    contentEl.textContent = formatLiveLegal("preisliste_hinweise", docName || "Preisliste & Vertragshinweise");
   } else {
-    contentEl.textContent = formatLiveLegal("teilnahme", docName || "Teilnahmebedingungen");
+    contentEl.textContent = formatLiveLegal("teilnahmebedingungen", docName || "Teilnahmebedingungen");
   }
   openOverlay(document.getElementById("s-join-doc-viewer"));
 }

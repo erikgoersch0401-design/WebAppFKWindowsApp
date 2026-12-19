@@ -2128,7 +2128,7 @@
                   <span class="fk-map-perm-badge ${mapApiState.status === "ok" ? "is-ok" : "is-err"}">${mapApiState.status === "ok" ? "Aktiv" : "Fehlt / Ungültig"}</span>
                   <small>${mapApiState.status === "ok"
                     ? `Quelle: ${esc(mapApiState.source)} · Zuletzt geprüft: ${esc(formatBerlinTime(mapApiState.checkedAt || mapApiState.lastTestedAt || Date.now()))} Uhr`
-                    : "Im Studio Manager unter Einstellungen → Karten & API einrichten."} © CARTO · © OpenStreetMap</small>
+                    : "Im Studio Manager unter Mein Fitnessstudio → Karten & API einrichten."} © CARTO · © OpenStreetMap</small>
                 </div>
                 ${(isMgr && bridge && typeof bridge.onOpenMapApiSettings === "function")
                   ? `<button type="button" class="fk-map-btn-sec" id="fkSetOpenMapApiBtn" style="padding:5px 10px;font-size:11.5px;">Einrichtung öffnen</button>`

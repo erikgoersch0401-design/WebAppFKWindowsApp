@@ -2743,6 +2743,7 @@
     async saveWebseiteConfig(config) {
       if (!init()) throw new Error(lastError || "Cloud nicht verfügbar");
       const payload = {
+        websiteDomainUrl: String((config && config.websiteDomainUrl) || "").trim(),
         pricingBannerUrl: String((config && config.pricingBannerUrl) || ""),
         footerCategories: Array.isArray(config && config.footerCategories) ? config.footerCategories : [],
         updatedAt: Date.now()
@@ -2908,6 +2909,7 @@
           companyName: String(d.companyName || ""),
           department: String(d.department || ""),
           street: String(d.street || ""),
+          houseNumber: String(d.houseNumber || ""),
           zipCode: String(d.zipCode || ""),
           city: String(d.city || ""),
           country: String(d.country || "Deutschland"),
@@ -2928,6 +2930,7 @@
         companyName: String(p.companyName || "").trim(),
         department: String(p.department || "").trim(),
         street: String(p.street || "").trim(),
+        houseNumber: String(p.houseNumber || "").trim(),
         zipCode: String(p.zipCode || "").trim(),
         city: String(p.city || "").trim(),
         country: String(p.country || "Deutschland").trim() || "Deutschland",
@@ -2954,6 +2957,7 @@
         companyName: String(d.companyName || ""),
         department: String(d.department || ""),
         street: String(d.street || ""),
+        houseNumber: String(d.houseNumber || ""),
         zipCode: String(d.zipCode || ""),
         city: String(d.city || ""),
         country: String(d.country || "Deutschland"),
@@ -4036,11 +4040,21 @@
         const list = [];
         snap.forEach(doc => {
           const d = doc.data() || {};
+          const street = String(d.street || "").trim();
+          const houseNumber = String(d.houseNumber || "").trim();
+          const zipCode = String(d.zipCode || "").trim();
+          const city = String(d.city || "").trim();
+          const composed = [[street, houseNumber].filter(Boolean).join(" ").trim(), [zipCode, city].filter(Boolean).join(" ").trim()].filter(Boolean).join(", ");
           list.push({
             docId: doc.id,
             name: String(d.name || doc.id),
-            address: String(d.address || ""),
+            street,
+            houseNumber,
+            zipCode,
+            city,
+            address: composed || String(d.address || ""),
             phone: String(d.phone || ""),
+            website: String(d.website || ""),
             occupancy: String(d.occupancy || d.status || "gut besucht"),
             openingHours: String(d.openingHours || "Mo–So: 06:00 – 23:00"),
             latitude: Number(d.latitude || 0),
@@ -4062,10 +4076,20 @@
       const cleanName = String(item.name || "").trim();
       if (!cleanName) throw new Error("Studio-Name fehlt");
       const docId = String(item.docId || cleanName).replace(/\//g, "_");
+      const street = String(item.street || "").trim();
+      const houseNumber = String(item.houseNumber || "").trim();
+      const zipCode = String(item.zipCode || "").trim();
+      const city = String(item.city || "").trim();
+      const derivedAddr = [[street, houseNumber].filter(Boolean).join(" ").trim(), [zipCode, city].filter(Boolean).join(" ").trim()].filter(Boolean).join(", ");
       const payload = {
         name: cleanName,
-        address: String(item.address || "").trim(),
+        street,
+        houseNumber,
+        zipCode,
+        city,
+        address: derivedAddr || String(item.address || "").trim(),
         phone: String(item.phone || "").trim(),
+        website: String(item.website || "").trim(),
         occupancy: String(item.occupancy || "gut besucht").trim(),
         status: String(item.occupancy || "gut besucht").trim(),
         openingHours: String(item.openingHours || "").trim(),
@@ -5865,11 +5889,21 @@
             const name = String(d.name || doc.id);
             const lat = Number(d.latitude != null ? d.latitude : (d.lat != null ? d.lat : 0)) || 0;
             const lng = Number(d.longitude != null ? d.longitude : (d.lng != null ? d.lng : 0)) || 0;
+            const street = String(d.street || "").trim();
+            const houseNumber = String(d.houseNumber || "").trim();
+            const zipCode = String(d.zipCode || "").trim();
+            const city = String(d.city || "").trim();
+            const composed = [[street, houseNumber].filter(Boolean).join(" ").trim(), [zipCode, city].filter(Boolean).join(" ").trim()].filter(Boolean).join(", ");
             map[name.toLowerCase()] = {
               docId: doc.id,
               name: name,
-              address: String(d.address || ""),
+              street: street,
+              houseNumber: houseNumber,
+              zipCode: zipCode,
+              city: city,
+              address: composed || String(d.address || ""),
               phone: String(d.phone || ""),
+              website: String(d.website || ""),
               occupancy: String(d.occupancy || d.status || ""),
               openingHours: String(d.openingHours || ""),
               lat: lat,
@@ -12242,12 +12276,35 @@
       };
     },
 
+    isStrictAdminActor(actor) {
+      if (!actor || typeof actor !== "object") return false;
+      if (actor.isAdmin === true) return true;
+      if (actor.permissions && actor.permissions.admin === true) return true;
+      const role = String(actor.role || "").trim().toLowerCase();
+      if (role === "staff" || role === "member" || role === "user" || role === "kunde" || role === "guest") return false;
+      return role === "admin" || role === "studio_admin" || role === "owner" || role === "superadmin" || role === "inhaber" || role === "geschaeftsfuehrer" || role === "leitung";
+    },
+
+    getFirebaseAuthStatus() {
+      try {
+        const hasSdk = !!(global.firebase && typeof global.firebase.auth === "function");
+        const curUser = hasSdk ? global.firebase.auth().currentUser : null;
+        return {
+          sdkLoaded: hasSdk,
+          signedIn: !!(curUser && !curUser.isAnonymous),
+          uid: curUser ? String(curUser.uid || "") : "",
+          isAnonymous: !!(curUser && curUser.isAnonymous),
+          lastAuthAttemptError: ""
+        };
+      } catch (e) {
+        return { sdkLoaded: false, signedIn: false, uid: "", isAnonymous: false, lastAuthAttemptError: String((e && e.message) || e) };
+      }
+    },
+
     async saveMapConfig(payload, actor) {
       if (!init()) throw new Error("Cloud nicht initialisiert");
-      const actorRole = String((actor && actor.role) || "").toLowerCase();
-      const isAdm = !actor || actor.isAdmin === true || actorRole.includes("admin") || actorRole.includes("inhaber") || actorRole.includes("leitung");
-      if (!isAdm) {
-        throw new Error("Nur Administratoren dürfen den Karten-API-Key ändern.");
+      if (!this.isStrictAdminActor(actor)) {
+        throw new Error("Zugriff verweigert: Nur angemeldete Administratoren dürfen den Karten-API-Key ändern.");
       }
       const apiKey = String((payload && payload.apiKey) || "").trim();
       const masked = this.maskApiKey(apiKey);
@@ -12274,7 +12331,7 @@
           action: "map_config_updated",
           actorUid,
           actorName,
-          details: `Karten-API (${docData.providerLabel}) aktualisiert (${masked || "leer"}) · Test: ${docData.lastTestOk ? "OK" : "Fehler/Ausstehend"}`
+          details: `Karten-API (${docData.providerLabel}) aktualisiert (${masked || "leer"}) · Einschränkung bestätigt: ${docData.unrestrictedWarningAck ? "Ja" : "Noch offen"} · Test: ${docData.lastTestOk ? "OK" : "Fehler/Ausstehend"}`
         });
       } catch (_) {}
       return Object.assign({ configured: !!apiKey }, docData);
@@ -12282,10 +12339,8 @@
 
     async deleteMapConfig(actor) {
       if (!init()) throw new Error("Cloud nicht initialisiert");
-      const actorRole = String((actor && actor.role) || "").toLowerCase();
-      const isAdm = !actor || actor.isAdmin === true || actorRole.includes("admin") || actorRole.includes("inhaber") || actorRole.includes("leitung");
-      if (!isAdm) {
-        throw new Error("Nur Administratoren dürfen den Karten-API-Key löschen.");
+      if (!this.isStrictAdminActor(actor)) {
+        throw new Error("Zugriff verweigert: Nur angemeldete Administratoren dürfen den Karten-API-Key löschen.");
       }
       const nowMs = Date.now();
       const actorName = String((actor && (actor.view_username || actor.displayName || actor.username)) || "Admin").replace(/@.*$/, "").trim().slice(0, 120) || "Admin";
