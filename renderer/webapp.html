@@ -4473,24 +4473,41 @@ function startCloudSubscriptions(user) {
   cloudChallengesLoaded = false;
   cloudCoursesLoaded = false;
 
-  // 1. Live Studios (Auslastung & Stammdaten)
+  // 1. Live Studios (Auslastung & Stammdaten — inkl. neu im Studiomanager angelegter Studios!)
   window.FKCloud.subscribeStudios((studioMap, meta) => {
-    STUDIOS_DATA.forEach(s => {
-      const m = studioMap[s.name.toLowerCase()];
-      if (m) {
-        if (m.occupancy) s.occupancy = m.occupancy;
-        if (m.address) s.address = m.address;
-        if (m.phone) s.phone = m.phone;
-        if (m.lat) s.lat = m.lat;
-        if (m.lng) s.lng = m.lng;
-      }
-    });
+    const cloudEntries = Object.values(studioMap || {}).filter(m => m && m.name);
+    if (cloudEntries.length > 0) {
+      const fallbackByKey = {};
+      STUDIOS_DATA.forEach(s => {
+        if (s && s.name) fallbackByKey[s.name.toLowerCase()] = s;
+      });
+      const nextStudios = cloudEntries.map(m => {
+        const fb = fallbackByKey[String(m.name).toLowerCase()] || {};
+        return {
+          docId: m.docId || fb.docId || m.name,
+          name: String(m.name),
+          address: m.address || fb.address || "",
+          phone: m.phone || fb.phone || "",
+          occupancy: m.occupancy || fb.occupancy || "gut besucht",
+          openingHours: m.openingHours || fb.openingHours || "",
+          lat: Number(m.lat || m.latitude || fb.lat || 0) || 0,
+          lng: Number(m.lng || m.longitude || fb.lng || 0) || 0,
+          reviewUrl: m.reviewUrl || fb.reviewUrl || ("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(m.address || m.name)),
+          googleMapsUrl: m.googleMapsUrl || fb.googleMapsUrl || "",
+          bannerImageUrl: m.bannerImageUrl || fb.bannerImageUrl || ""
+        };
+      }).sort((a, b) => a.name.localeCompare(b.name, "de"));
+      STUDIOS_DATA.splice(0, STUDIOS_DATA.length, ...nextStudios);
+    }
     if (window.FKUnifiedMap) {
       window.FKUnifiedMap.setStudiosMeta({
         source: (meta && meta.source) || "Cloud (studios)",
         syncedAt: (meta && meta.syncedAt) || Date.now(),
         error: ""
       });
+      if (typeof window.FKUnifiedMap.refresh === "function") {
+        try { window.FKUnifiedMap.refresh(); } catch (_) {}
+      }
     }
     if (document.getElementById("p-studios").classList.contains("on")) renderStudiosPage();
     renderDashCard();

@@ -90,16 +90,18 @@
 
     return raw.map(s => {
       const key = normalizeKey(s.name);
-      const fallback = STUDIO_COORDS[key] || { displayName: "FitnessKing " + s.name, lat: 50.6558, lng: 6.8045 };
+      const fallback = STUDIO_COORDS[key] || { displayName: /^fitness/i.test(s.name) ? s.name : ("FitnessKind " + s.name), lat: 50.6558, lng: 6.8045 };
       const lat = Number(s.lat || s.latitude || fallback.lat);
       const lng = Number(s.lng || s.longitude || fallback.lng);
       return {
         key,
         name: s.name,
-        displayName: fallback.displayName || ("FitnessKing " + s.name),
+        displayName: fallback.displayName || s.name,
         address: s.address || "",
         phone: s.phone || "",
         occupancy: s.occupancy || "gut besucht",
+        openingHours: s.openingHours || "",
+        bannerImageUrl: s.bannerImageUrl || "",
         reviewUrl: s.reviewUrl || ("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(s.address || s.name)),
         lat,
         lng,

@@ -1,6 +1,6 @@
 # WebAppFK Windows App (`WebAppFKWindowsApp`)
 
-> **Letzter GitHub-Upload:** Zuletzt am **19. Dezember 2026 um 01:14 Uhr (MEZ)** auf GitHub (`origin/main`) hochgeladen – **Goal erreicht: 1:1-Sync `renderer/cloud-sync.js` (erweiterter Firestore-`studios`-Live-Listener synchron zum Studiomanager); Release-Installer `HIER-KLICKEN-FitnessKind-Member-App-INSTALLER.exe` baut automatisch nach.**
+> **Letzter GitHub-Upload:** Zuletzt am **19. Dezember 2026 um 01:30 Uhr (MEZ)** auf GitHub (`origin/main`) hochgeladen – **Goal erreicht: 1:1-Sync mit WebToolFK (`renderer/webapp.html`, `renderer/webapp-studios-map.js`) — im Studiomanager neu angelegte Studios erscheinen ab sofort live in der Member App (Studios auswählen & Map).**
 
 > **Automatisierter Monitoring- & WhatsApp-Reminder (10-Minuten-Intervall):**  
 > Dieses README sowie die READMEs von [`FitnessKindV6`](https://github.com/erikgoersch0401-design/FitnessKindV6), [`WebToolFK`](https://github.com/erikgoersch0401-design/WebToolFK) und [`WebToolFKWindowsApp`](https://github.com/erikgoersch0401-design/WebToolFKWindowsApp) werden alle **10 Minuten** über GitHub ausgelesen, sodass der KI-Bot alle **10 Minuten** eine Status-Erinnerung per **WhatsApp** senden kann.
@@ -50,6 +50,7 @@ npm.cmd run sync-web
 
 ## Update-Log
 
+- [x] **19.12.2026, 01:30 Uhr (MEZ) · Goal erreicht:** 1:1-Sync mit `WebToolFK` (`renderer/webapp.html`, `renderer/webapp-studios-map.js`, SHA-256 verifiziert): Alle neu im Studiomanager angelegten Studios aus Firestore `studios` erscheinen ab sofort live in der Member App (Studios auswählen, Home/Community Map & Dashboard).
 - [x] **19.12.2026, 01:14 Uhr (MEZ) · Goal erreicht:** 1:1-Sync `renderer/cloud-sync.js` (SHA-256 identisch mit `WebToolFK` & `WebToolFKWindowsApp`) — erweiterter Firestore-`studios`-Live-Listener synchron zum neuen Studiomanager-Bereich **„Studios → Studio hinzufügen“**. GitHub Actions aktualisiert `HIER-KLICKEN-FitnessKind-Member-App-INSTALLER.exe` im Release `v1.0.0` automatisch mit.
 - [x] **19.12.2026, 00:48 Uhr (MEZ) · Goal erreicht:** Direkt-Installer **`HIER-KLICKEN-FitnessKind-Member-App-INSTALLER.exe`** direkt unter GitHub Release `v1.0.0` (ohne ZIP-Entpacken!) eingerichtet; `.github/workflows/build-windows-setup.yml` auf automatischen Release-Upload bei jedem App-Push auf `main` erweitert und `README.md` ganz oben mit 1-Klick-Direktlink versehen.
 - **19.12.2026, 00:26 Uhr (MEZ) · Goal erreicht:** 1:1-Sync der aktualisierten `renderer/webapp.html` (3-Schritte-Trainingsplan-Erstellung mit 1-Klick-Split-Vorlagen, Auswählen/Anpassen-Tabs & Live-Biomechanik-Prüfung).
