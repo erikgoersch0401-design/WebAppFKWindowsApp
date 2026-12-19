@@ -11,7 +11,7 @@
 (function (global) {
   "use strict";
 
-  const ENGINE_VERSION = "3.0.0";
+  const ENGINE_VERSION = "3.1.0";
   const CANVAS_SIZE = 512;
 
   // ---------------------------------------------------------------------------
@@ -45,9 +45,90 @@
 
   const BODY_SHAPES = [
     { id: "slim", label: "Schlank" },
+    { id: "lean_fit", label: "Definiert" },
     { id: "athletic", label: "Athletisch" },
     { id: "broad", label: "Kraeftig" },
     { id: "curvy", label: "Kurvig" }
+  ];
+
+  const FACE_SHAPES = [
+    { id: "oval", label: "Oval" },
+    { id: "round", label: "Weich Rund" },
+    { id: "square", label: "Markant" },
+    { id: "heart", label: "Herzform" },
+    { id: "diamond", label: "Schmal" }
+  ];
+
+  const EAR_STYLES = [
+    { id: "standard", label: "Normal" },
+    { id: "small", label: "Klein" },
+    { id: "large", label: "Gross" },
+    { id: "pointed", label: "Spitz" }
+  ];
+
+  const EAR_ACCESSORIES = [
+    { id: "none", label: "Ohne" },
+    { id: "hearing_left", label: "Hoergeraet L" },
+    { id: "hearing_right", label: "Hoergeraet R" },
+    { id: "hearing_both", label: "Hoergeraet L+R" }
+  ];
+
+  const PIERCING_EAR_STYLES = [
+    { id: "none", label: "Kein Ohr-Piercing" },
+    { id: "stud", label: "Ohrstecker" },
+    { id: "ring", label: "Ohr-Ring" },
+    { id: "double_ring", label: "Doppel-Ring" },
+    { id: "helix", label: "Helix-Cuff" }
+  ];
+
+  const PIERCING_NOSE_STYLES = [
+    { id: "none", label: "Kein Nasen-Piercing" },
+    { id: "stud", label: "Nasen-Stecker" },
+    { id: "ring", label: "Nasen-Ring" },
+    { id: "septum", label: "Septum" }
+  ];
+
+  const PIERCING_BROW_STYLES = [
+    { id: "none", label: "Kein Brauen-Piercing" },
+    { id: "barbell", label: "Brauen-Stecker" },
+    { id: "ring", label: "Brauen-Ring" }
+  ];
+
+  const PIERCING_COLORS = [
+    { id: "silver", label: "Silber", hex: "#e2e8f0" },
+    { id: "gold", label: "Gold", hex: "#f59e0b" },
+    { id: "rosegold", label: "Rosegold", hex: "#f4a3a8" },
+    { id: "black", label: "Schwarz", hex: "#16181f" },
+    { id: "fk_red", label: "FK Akzent", hex: "#cc1818" }
+  ];
+
+  const PET_STYLES = [
+    { id: "none", label: "Kein Haustier" },
+    { id: "dog_puppy", label: "Hund (Welpe)" },
+    { id: "cat", label: "Katze" },
+    { id: "shiba", label: "Sport-Hund" },
+    { id: "bunny", label: "Kaninchen" },
+    { id: "parrot", label: "Papagei" }
+  ];
+
+  const PET_COLORS = [
+    { id: "caramel", label: "Karamell", hex: "#d49a6a" },
+    { id: "espresso", label: "Schoko", hex: "#4a3327" },
+    { id: "snow", label: "Schneeweiss", hex: "#f1f5f9" },
+    { id: "ginger", label: "Fuchsrot", hex: "#c86d32" },
+    { id: "slate", label: "Silbergrau", hex: "#64748b" },
+    { id: "emerald", label: "Smaragd", hex: "#10b981" }
+  ];
+
+  const SELFIE_POSES = [
+    { id: "smile_wave", label: "Freundlich", pose: "wave", mouth: "broad_smile", eye: "natural" },
+    { id: "peace_wink", label: "Peace & Zwinkern", pose: "peace", mouth: "smile", eye: "wink" },
+    { id: "thumbs_grin", label: "Daumen hoch", pose: "thumbs_up", mouth: "broad_smile", eye: "wide" },
+    { id: "selfie_classic", label: "Selfie-Hand", pose: "selfie", mouth: "selfie_grin", eye: "natural" },
+    { id: "happy_laugh", label: "Lachen", pose: "cheer", mouth: "laugh", eye: "relaxed" },
+    { id: "sport_focus", label: "Fokus", pose: "arms_crossed", mouth: "determined", eye: "sport" },
+    { id: "cool_smirk", label: "Cool", pose: "stand", mouth: "smirk", eye: "relaxed" },
+    { id: "gym_pump", label: "Training", pose: "training", mouth: "broad_smile", eye: "sport" }
   ];
 
   const HAIR_STYLES = [
@@ -251,30 +332,34 @@
   ];
 
   const POSES = [
-    { id: "stand", label: "Stehen" },
-    { id: "wave", label: "Winken" },
-    { id: "thumbs_up", label: "Daumen hoch" },
-    { id: "training", label: "Training" },
-    { id: "selfie", label: "Selfie-Pose" },
-    { id: "peace", label: "Peace" },
-    { id: "arms_crossed", label: "Stark" },
-    { id: "cheer", label: "Jubel" }
+    { id: "stand", label: "Stehen", group: "stand" },
+    { id: "sit", label: "Sitzen", group: "sit" },
+    { id: "wave", label: "Winken", group: "stand" },
+    { id: "thumbs_up", label: "Daumen hoch", group: "stand" },
+    { id: "training", label: "Training", group: "sport" },
+    { id: "selfie", label: "Selfie-Pose", group: "selfie" },
+    { id: "peace", label: "Peace", group: "selfie" },
+    { id: "arms_crossed", label: "Stark", group: "sport" },
+    { id: "cheer", label: "Jubel", group: "sport" }
   ];
 
   const SCENES = [
-    { id: "aurora", label: "Nordlicht" },
-    { id: "studio", label: "Fitness-Studio" },
-    { id: "park", label: "Stadtpark" },
-    { id: "beach", label: "Strand" },
-    { id: "city", label: "Skyline" },
-    { id: "gradient_slate", label: "Neutral Edel" },
-    { id: "gradient_crimson", label: "FK Akzent" },
-    { id: "transparent", label: "Transparent" }
+    { id: "aurora", label: "Nordlicht", group: "place" },
+    { id: "cozy_room", label: "Lounge", group: "place" },
+    { id: "studio", label: "Fitness-Studio", group: "place" },
+    { id: "park", label: "Stadtpark", group: "place" },
+    { id: "beach", label: "Strand", group: "place" },
+    { id: "city", label: "Skyline", group: "place" },
+    { id: "gradient_sky", label: "Pastell-Himmel", group: "gradient" },
+    { id: "gradient_sunset", label: "Abendrot", group: "gradient" },
+    { id: "gradient_slate", label: "Neutral Edel", group: "gradient" },
+    { id: "gradient_crimson", label: "FK Akzent", group: "gradient" },
+    { id: "transparent", label: "Transparent", group: "gradient" }
   ];
 
   const CAMERA_VIEWS = [
-    { id: "full", label: "Ganzkoerper" },
-    { id: "upper", label: "Oberkoerper" },
+    { id: "full", label: "Ganz" },
+    { id: "upper", label: "Ober" },
     { id: "face", label: "Gesicht" },
     { id: "selfie", label: "Selfie" }
   ];
@@ -392,6 +477,9 @@
       bodyShape: "athletic",
       heightScale: 1.0,
       skinTone: "#e7b58e",
+      faceShape: "oval",
+      earStyle: "standard",
+      earAccessory: "none",
       hairStyle: "short_sport",
       hairColor: "#332118",
       hairHighlightColor: "",
@@ -402,6 +490,10 @@
       mouthStyle: "smile",
       beardStyle: "none",
       beardColor: "#332118",
+      piercingEar: "none",
+      piercingNose: "none",
+      piercingBrow: "none",
+      piercingColor: "#e2e8f0",
       hasFreckles: false,
       hasWrinkles: false,
       topStyle: "tshirt",
@@ -422,9 +514,14 @@
       hasBackpack: false,
       backpackColor: "#262b36",
       jewelry: "none",
+      petStyle: "none",
+      petColor: "#d49a6a",
       pose: "stand",
       cameraView: "full",
       bgStyle: "aurora",
+      selfiePose: "smile_wave",
+      selfieCamera: "face",
+      selfieBg: "use_scene",
       outputFormat: "png",
       savedOutfits: [],
       promptUsed: "",
@@ -439,9 +536,11 @@
     if (raw.face && typeof raw.face === "object") Object.assign(flat, raw.face);
     if (raw.layer && typeof raw.layer === "object") Object.assign(flat, raw.layer);
     if (raw.acc && typeof raw.acc === "object") Object.assign(flat, raw.acc);
+    if (raw.selfie && typeof raw.selfie === "object") Object.assign(flat, raw.selfie);
     delete flat.face;
     delete flat.layer;
     delete flat.acc;
+    delete flat.selfie;
     const out = Object.assign({}, d, flat);
     // Abwaertskompatibilitaet fuer v2-Eintraege: flach-rotes Standard-Shirt auf neuen 3D-Look anheben,
     // wenn Nutzer noch kein v3-Profil gespeichert hatte (Version < 3 und default rot ohne Jacke).
@@ -471,7 +570,7 @@
     return out;
   }
 
-  // Kompaktes Cloud-Schema mit exakt 26 Top-Level-Keys (Firestore Rules <= 35 Keys, 100 % verlustfrei Android/Web/Windows)
+  // Kompaktes Cloud-Schema mit exakt 27 Top-Level-Keys (Firestore Rules <= 35 Keys, 100 % verlustfrei Android/Web/Windows)
   function toCloudProfile(raw) {
     const c = normalizeConfig(raw);
     return {
@@ -499,6 +598,9 @@
       savedOutfits: Array.isArray(c.savedOutfits) ? c.savedOutfits.slice(0, 20) : [],
       updatedAt: Number(c.updatedAt) || Date.now(),
       face: {
+        faceShape: c.faceShape || "oval",
+        earStyle: c.earStyle || "standard",
+        earAccessory: c.earAccessory || "none",
         hairHighlightColor: c.hairHighlightColor || "",
         eyeStyle: c.eyeStyle,
         eyebrowStyle: c.eyebrowStyle,
@@ -506,6 +608,10 @@
         mouthStyle: c.mouthStyle,
         beardStyle: c.beardStyle,
         beardColor: c.beardColor,
+        piercingEar: c.piercingEar || "none",
+        piercingNose: c.piercingNose || "none",
+        piercingBrow: c.piercingBrow || "none",
+        piercingColor: c.piercingColor || "#e2e8f0",
         hasFreckles: Boolean(c.hasFreckles),
         hasWrinkles: Boolean(c.hasWrinkles)
       },
@@ -523,7 +629,14 @@
         watchColor: c.watchColor,
         hasBackpack: Boolean(c.hasBackpack),
         backpackColor: c.backpackColor,
-        jewelry: c.jewelry
+        jewelry: c.jewelry,
+        petStyle: c.petStyle || "none",
+        petColor: c.petColor || "#d49a6a"
+      },
+      selfie: {
+        selfiePose: c.selfiePose || "smile_wave",
+        selfieCamera: c.selfieCamera || "face",
+        selfieBg: c.selfieBg || "use_scene"
       }
     };
   }
@@ -679,6 +792,66 @@
       return;
     }
 
+    if (bgStyle === "cozy_room") {
+      // Warme moderne Studio-Lounge (eigene Illustration)
+      const wall = ctx.createLinearGradient(0, 0, 0, S * 0.78);
+      wall.addColorStop(0, "#f5d7b0");
+      wall.addColorStop(0.55, "#e6b883");
+      wall.addColorStop(1, "#c8925b");
+      ctx.fillStyle = wall;
+      ctx.fillRect(0, 0, S, S * 0.78);
+      // Warmes Fensterlicht links
+      const sun = ctx.createRadialGradient(S * 0.18, S * 0.22, 10, S * 0.22, S * 0.28, S * 0.56);
+      sun.addColorStop(0, "rgba(255, 251, 235, 0.62)");
+      sun.addColorStop(1, "rgba(255, 251, 235, 0)");
+      ctx.fillStyle = sun;
+      ctx.fillRect(0, 0, S, S * 0.78);
+      // Dezente Wandleiste & Teppich-Holzboden
+      ctx.fillStyle = "#b07948";
+      ctx.fillRect(0, S * 0.74, S, S * 0.04);
+      const wood = ctx.createLinearGradient(0, S * 0.78, 0, S);
+      wood.addColorStop(0, "#a47148");
+      wood.addColorStop(1, "#6f472b");
+      ctx.fillStyle = wood;
+      ctx.fillRect(0, S * 0.78, S, S * 0.22);
+      // Teppich-Akzent
+      ctx.fillStyle = "rgba(187, 224, 209, 0.72)";
+      ctx.beginPath();
+      ctx.roundRect(S * 0.14, S * 0.83, S * 0.72, S * 0.13, 12);
+      ctx.fill();
+      return;
+    }
+
+    if (bgStyle === "gradient_sky") {
+      const g = ctx.createLinearGradient(0, 0, S, S);
+      g.addColorStop(0, "#dbeafe");
+      g.addColorStop(0.5, "#c7d2fe");
+      g.addColorStop(1, "#e0e7ff");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, S, S);
+      const glow = ctx.createRadialGradient(S * 0.5, S * 0.28, 12, S * 0.5, S * 0.35, S * 0.55);
+      glow.addColorStop(0, "rgba(255,255,255,0.65)");
+      glow.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, S, S);
+      return;
+    }
+
+    if (bgStyle === "gradient_sunset") {
+      const g = ctx.createLinearGradient(0, 0, S, S);
+      g.addColorStop(0, "#3b1d5a");
+      g.addColorStop(0.45, "#be4b6a");
+      g.addColorStop(1, "#f59e6c");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, S, S);
+      const glow = ctx.createRadialGradient(S * 0.5, S * 0.34, 10, S * 0.5, S * 0.38, S * 0.56);
+      glow.addColorStop(0, "rgba(254, 240, 138, 0.35)");
+      glow.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, S, S);
+      return;
+    }
+
     if (bgStyle === "gradient_crimson") {
       const g = ctx.createLinearGradient(0, 0, S, S);
       g.addColorStop(0, "#14141c");
@@ -752,17 +925,18 @@
     const ctx = canvas.getContext("2d");
     ctx.clearRect(0, 0, S, H);
 
-    // 1. Hintergrund / Szenerie
-    drawSceneBackground(ctx, opts.overrideBg || cfg.bgStyle, Math.max(S, H));
+    // 1. Hintergrund / Szenerie (im Selfie-Modus optional getrennter Selfie-Hintergrund)
+    const activeBg = opts.overrideBg || (view === "selfie" && cfg.selfieBg && cfg.selfieBg !== "use_scene" ? cfg.selfieBg : cfg.bgStyle);
+    drawSceneBackground(ctx, activeBg, Math.max(S, H));
 
     // 2. Einheitliche Kamera-Transformation (Zoom: full / upper / face / selfie)
     // Wichtig: Fuer Cloud-Speicherung (opts.forceUniformMap) immer 100 % einheitlicher Massstab!
     const bob = frameIndex ? Math.sin((frameIndex / 6) * Math.PI * 2) * 3.0 : 0;
     const isFemale = cfg.gender === "f";
     const shape = cfg.bodyShape || "athletic";
-    const shoulderMult = shape === "broad" ? 1.13 : (shape === "slim" ? 0.90 : (shape === "curvy" ? 0.95 : 1.0));
-    const waistMult = shape === "broad" ? 1.10 : (shape === "slim" ? 0.88 : (shape === "curvy" ? 0.86 : 0.96));
-    const hipMult = shape === "curvy" ? 1.16 : (shape === "broad" ? 1.08 : (shape === "slim" ? 0.90 : (isFemale ? 1.05 : 0.96)));
+    const shoulderMult = shape === "broad" ? 1.14 : (shape === "slim" ? 0.89 : (shape === "lean_fit" ? 0.96 : (shape === "curvy" ? 0.95 : 1.03)));
+    const waistMult = shape === "broad" ? 1.11 : (shape === "slim" ? 0.87 : (shape === "lean_fit" ? 0.90 : (shape === "curvy" ? 0.85 : 0.96)));
+    const hipMult = shape === "curvy" ? 1.17 : (shape === "broad" ? 1.09 : (shape === "slim" ? 0.89 : (shape === "lean_fit" ? 0.94 : (isFemale ? 1.05 : 0.97))));
     const hScale = opts.forceUniformMap ? 1.0 : cfg.heightScale;
 
     ctx.save();
@@ -772,17 +946,24 @@
     ctx.scale(scaleBase, scaleBase);
 
     if (view === "face") {
-      ctx.translate(256, 256);
-      ctx.scale(2.15, 2.15);
-      ctx.translate(-256, -148);
+      ctx.translate(256, 266);
+      ctx.scale(2.05, 2.05);
+      ctx.translate(-256, -142);
     } else if (view === "selfie") {
-      ctx.translate(256, 256);
-      ctx.scale(1.68, 1.68);
-      ctx.translate(-256, -182);
+      const sCam = opts.selfieCamera || cfg.selfieCamera || "face";
+      if (sCam === "face") {
+        ctx.translate(256, 268);
+        ctx.scale(1.92, 1.92);
+        ctx.translate(-256, -150);
+      } else {
+        ctx.translate(256, 262);
+        ctx.scale(1.48, 1.48);
+        ctx.translate(-256, -192);
+      }
     } else if (view === "upper") {
-      ctx.translate(256, 256);
-      ctx.scale(1.42, 1.42);
-      ctx.translate(-256, -206);
+      ctx.translate(256, 264);
+      ctx.scale(1.38, 1.38);
+      ctx.translate(-256, -200);
     } else if (view === "lower") {
       ctx.translate(256, 256);
       ctx.scale(1.48, 1.48);
@@ -792,10 +973,10 @@
       ctx.scale(1.95, 1.95);
       ctx.translate(-256, -424);
     } else {
-      // Full body (einheitlicher Massstab mit 10% Safe-Zone oben & unten)
-      ctx.translate(256, 470);
-      ctx.scale(0.95, 0.95 * hScale);
-      ctx.translate(-256, -470);
+      // Full body: komfortabler Kopfraum oben, damit Top-Buttons niemals den Kopf ueberlappen!
+      ctx.translate(256, 474);
+      ctx.scale(0.90, 0.90 * hScale);
+      ctx.translate(-256, -460);
     }
     ctx.translate(0, bob);
 
@@ -812,6 +993,22 @@
     const isDress = cfg.bottomStyle === "sport_dress" || cfg.bottomStyle === "casual_dress";
     const isSkirt = cfg.bottomStyle === "pleated_skirt";
     const pose = cfg.pose || "stand";
+
+    // Sitz-Hocker im Hintergrund fuer Sitz-Pose
+    if (pose === "sit" && (view === "full" || view === "lower")) {
+      const benchG = ctx.createLinearGradient(cx - 72, 336, cx + 72, 462);
+      benchG.addColorStop(0, "#334155");
+      benchG.addColorStop(1, "#0f172a");
+      ctx.fillStyle = benchG;
+      ctx.beginPath();
+      ctx.roundRect(cx - 68, 344, 136, 24, 9);
+      ctx.fill();
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(cx - 56, 368, 12, 92);
+      ctx.fillRect(cx + 44, 368, 12, 92);
+      ctx.fillStyle = "#cc1818";
+      ctx.fillRect(cx - 42, 353, 84, 4);
+    }
 
     // Boden-Kontaktschatten (3D-Verankerung)
     if (view === "full" || view === "lower" || view === "shoes") {
@@ -1108,36 +1305,82 @@
     ctx.fillStyle = chinAO;
     ctx.fillRect(cx - 22, 178, 44, 30);
 
-    // Ohren (links & rechts mit innerer Tiefe)
+    // Ohren (links & rechts mit einstellbarer Form/Groesse, Hoergeraet & Ohr-Piercings)
+    const earRx = cfg.earStyle === "small" ? 8 : (cfg.earStyle === "large" ? 13 : 10);
+    const earRy = cfg.earStyle === "small" ? 12 : (cfg.earStyle === "large" ? 19 : 15);
+    const pCol = cfg.piercingColor || "#e2e8f0";
     [-1, 1].forEach(dir => {
-      const ex = cx + dir * 57;
+      const ex = cx + dir * (cfg.earStyle === "large" ? 59 : 57);
       const ey = 136;
-      ctx.fillStyle = makeCylinderGrad(ctx, ex - 10, ex + 10, skin, 0.10, 0.25);
+      ctx.fillStyle = makeCylinderGrad(ctx, ex - earRx, ex + earRx, skin, 0.12, 0.25);
       ctx.beginPath();
-      ctx.ellipse(ex, ey, 10, 15, dir * 0.14, 0, Math.PI * 2);
+      if (cfg.earStyle === "pointed") {
+        ctx.moveTo(ex - dir * 4, ey - 10);
+        ctx.quadraticCurveTo(ex + dir * 16, ey - 20, ex + dir * 13, ey - 4);
+        ctx.quadraticCurveTo(ex + dir * 10, ey + 15, ex - dir * 2, ey + 14);
+        ctx.closePath();
+      } else {
+        ctx.ellipse(ex, ey, earRx, earRy, dir * 0.14, 0, Math.PI * 2);
+      }
       ctx.fill();
       ctx.strokeStyle = rgba(skinDark, 0.55);
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(ex - dir * 1, ey, 5.5, 0, Math.PI * 2);
+      ctx.arc(ex - dir * 1, ey, Math.max(4, earRx * 0.55), 0, Math.PI * 2);
       ctx.stroke();
-      // Ohrringe / Stecker
-      if (cfg.jewelry === "earrings_stud" || cfg.jewelry === "necklace_and_studs") {
-        ctx.fillStyle = "#f8fafc";
+
+      // Optionales Hoergeraet (Ohr-Accessoire)
+      const hasHear = (cfg.earAccessory === "hearing_both") ||
+        (cfg.earAccessory === "hearing_left" && dir === -1) ||
+        (cfg.earAccessory === "hearing_right" && dir === 1);
+      if (hasHear) {
+        ctx.strokeStyle = "#94a3b8";
+        ctx.lineWidth = 4;
+        ctx.lineCap = "round";
         ctx.beginPath();
-        ctx.arc(ex + dir * 1, ey + 11, 3.2, 0, Math.PI * 2);
+        ctx.arc(ex + dir * 2, ey - 2, earRy * 0.72, dir < 0 ? Math.PI * 0.75 : -Math.PI * 0.25, dir < 0 ? Math.PI * 1.45 : Math.PI * 0.35);
+        ctx.stroke();
+        ctx.fillStyle = "#f59e0b";
+        ctx.beginPath();
+        ctx.arc(ex - dir * 2, ey + 4, 3.2, 0, Math.PI * 2);
         ctx.fill();
-      } else if (cfg.jewelry === "earrings_hoop") {
-        ctx.strokeStyle = "#f59e0b";
+      }
+
+      // Ohrringe / Ohr-Piercings
+      const earP = cfg.piercingEar || "none";
+      if (earP === "stud" || cfg.jewelry === "earrings_stud" || cfg.jewelry === "necklace_and_studs") {
+        ctx.fillStyle = earP !== "none" ? pCol : "#f8fafc";
+        ctx.beginPath();
+        ctx.arc(ex + dir * 1, ey + earRy * 0.74, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (earP === "ring" || earP === "double_ring" || cfg.jewelry === "earrings_hoop") {
+        ctx.strokeStyle = earP !== "none" ? pCol : "#f59e0b";
         ctx.lineWidth = 2.6;
         ctx.beginPath();
-        ctx.arc(ex + dir * 1, ey + 15, 6.2, 0, Math.PI * 2);
+        ctx.arc(ex + dir * 1, ey + earRy * 0.96, 5.8, 0, Math.PI * 2);
+        ctx.stroke();
+        if (earP === "double_ring") {
+          ctx.lineWidth = 2.1;
+          ctx.beginPath();
+          ctx.arc(ex + dir * 5, ey + earRy * 0.56, 4.2, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+      if (earP === "helix") {
+        ctx.strokeStyle = pCol;
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.arc(ex + dir * (earRx * 0.6), ey - earRy * 0.42, 4.2, 0, Math.PI * 2);
         ctx.stroke();
       }
     });
 
-    // Geformter 3D-Kopf (natuerliche Wangen & weiche Kinnlinie statt rundem Kreis!)
-    const jawWidth = isFemale ? 48 : 53;
+    // Geformter 3D-Kopf mit 5 Gesichtsformen (oval, round, square, heart, diamond)
+    const fShape = cfg.faceShape || "oval";
+    const cheekW = fShape === "round" ? 61 : (fShape === "diamond" ? 54 : (fShape === "square" ? 59 : 57));
+    const jawWidth = fShape === "square" ? 60 : (fShape === "round" ? 56 : (fShape === "heart" ? 39 : (fShape === "diamond" ? 41 : (isFemale ? 48 : 53))));
+    const chinY = fShape === "round" ? 193 : (fShape === "diamond" ? 200 : 196);
     const faceGrad = ctx.createRadialGradient(cx - 18, 106, 12, cx, 134, 78);
     faceGrad.addColorStop(0, skinLight);
     faceGrad.addColorStop(0.55, skin);
@@ -1147,10 +1390,10 @@
     ctx.fillStyle = faceGrad;
     ctx.beginPath();
     ctx.moveTo(cx, 66);
-    ctx.bezierCurveTo(cx + 48, 66, cx + 60, 96, cx + 57, 134);
-    ctx.bezierCurveTo(cx + 55, 166, cx + jawWidth * 0.52, 192, cx, 196);
-    ctx.bezierCurveTo(cx - jawWidth * 0.52, 192, cx - 55, 166, cx - 57, 134);
-    ctx.bezierCurveTo(cx - 60, 96, cx - 48, 66, cx, 66);
+    ctx.bezierCurveTo(cx + 48, 66, cx + cheekW + 3, 96, cx + cheekW, 134);
+    ctx.bezierCurveTo(cx + cheekW - 2, 166, cx + jawWidth * 0.56, chinY - 4, cx, chinY);
+    ctx.bezierCurveTo(cx - jawWidth * 0.56, chinY - 4, cx - cheekW + 2, 166, cx - cheekW, 134);
+    ctx.bezierCurveTo(cx - cheekW - 3, 96, cx - 48, 66, cx, 66);
     ctx.closePath();
     ctx.fill();
 
@@ -1209,6 +1452,51 @@
     drawNose3D(ctx, cx, cfg.noseStyle, skinLight, skinDark);
     drawMouth3D(ctx, cx, cfg.mouthStyle, skinDark, isFemale);
 
+    // Nasen- & Brauen-Piercings (eigene Designs)
+    if (cfg.piercingNose && cfg.piercingNose !== "none") {
+      ctx.save();
+      ctx.fillStyle = pCol;
+      ctx.strokeStyle = pCol;
+      if (cfg.piercingNose === "stud") {
+        ctx.beginPath();
+        ctx.arc(cx + 9.5, 145.5, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (cfg.piercingNose === "ring") {
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.arc(cx + 10, 146.5, 3.6, -0.3, Math.PI * 1.4);
+        ctx.stroke();
+      } else if (cfg.piercingNose === "septum") {
+        ctx.lineWidth = 2.1;
+        ctx.beginPath();
+        ctx.arc(cx, 150.5, 4.4, 0.15 * Math.PI, 0.85 * Math.PI);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    if (cfg.piercingBrow && cfg.piercingBrow !== "none") {
+      ctx.save();
+      ctx.fillStyle = pCol;
+      ctx.strokeStyle = pCol;
+      if (cfg.piercingBrow === "barbell") {
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(cx + 31, 104);
+        ctx.lineTo(cx + 33, 114);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(cx + 31, 104, 1.9, 0, Math.PI * 2);
+        ctx.arc(cx + 33, 114, 1.9, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (cfg.piercingBrow === "ring") {
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.arc(cx + 32, 109, 4.2, -0.6, Math.PI * 1.3);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     // -------------------------------------------------------------------------
     // 4g. HAARE (Vorderseite mit 3D-Volumen, Glanzbogen & optionalen Straehnen)
     // -------------------------------------------------------------------------
@@ -1224,6 +1512,178 @@
       drawHeadwear3D(ctx, cx, cfg.headwear, cfg.headwearColor);
     }
 
+    // -------------------------------------------------------------------------
+    // 4i. OPTIONALES HAUSTIER (eigene FitnessKind 3D-Look Assets, einheitliche Position)
+    // -------------------------------------------------------------------------
+    if (cfg.petStyle && cfg.petStyle !== "none" && (view === "full" || view === "upper" || view === "selfie")) {
+      drawPet3D(ctx, cx, cfg.petStyle, cfg.petColor || "#d49a6a", view);
+    }
+
+    ctx.restore();
+  }
+
+  function drawPet3D(ctx, cx, petStyle, petHex, view) {
+    ctx.save();
+    const dark = shadeHex(petHex, -0.26);
+    const light = shadeHex(petHex, 0.24);
+    if (petStyle === "parrot") {
+      // Papagei sitzt elegant auf der linken Schulter (auch im Oberkoerper/Selfie sichtbar!)
+      const px = cx - 72;
+      const py = 198;
+      // Koerper
+      ctx.fillStyle = makeCylinderGrad(ctx, px - 18, px + 18, petHex, 0.24, 0.24);
+      ctx.beginPath();
+      ctx.ellipse(px, py, 16, 24, -0.18, 0, Math.PI * 2);
+      ctx.fill();
+      // Fluegel
+      ctx.fillStyle = shadeHex(petHex, -0.18);
+      ctx.beginPath();
+      ctx.ellipse(px - 6, py + 4, 10, 18, 0.15, 0, Math.PI * 2);
+      ctx.fill();
+      // Kopf & Schnabel
+      ctx.fillStyle = light;
+      ctx.beginPath();
+      ctx.arc(px + 2, py - 24, 13, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#f59e0b";
+      ctx.beginPath();
+      ctx.moveTo(px + 13, py - 26);
+      ctx.quadraticCurveTo(px + 24, py - 22, px + 16, py - 15);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath();
+      ctx.arc(px + 6, py - 26, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(px + 5.2, py - 27, 1.0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
+
+    if (view !== "full") {
+      ctx.restore();
+      return;
+    }
+
+    // Einheitliche Bodenposition rechts neben der Figur (Community-Karte bleibt 100 % einheitlich gross)
+    const px = cx + 114;
+    const py = 436;
+    // Bodenschatten Haustier
+    const sh = ctx.createRadialGradient(px, py + 26, 4, px, py + 26, 40);
+    sh.addColorStop(0, "rgba(0,0,0,0.42)");
+    sh.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = sh;
+    ctx.beginPath();
+    ctx.ellipse(px, py + 26, 38, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Schwanz
+    ctx.strokeStyle = dark;
+    ctx.lineWidth = 7;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    if (petStyle === "cat") {
+      ctx.moveTo(px + 22, py + 8);
+      ctx.bezierCurveTo(px + 44, py - 4, px + 40, py - 32, px + 28, py - 36);
+    } else if (petStyle === "bunny") {
+      ctx.fillStyle = light;
+      ctx.arc(px + 24, py + 12, 8, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.moveTo(px + 20, py + 8);
+      ctx.quadraticCurveTo(px + 38, py - 8, px + 34, py - 22);
+    }
+    if (petStyle !== "bunny") ctx.stroke();
+
+    // 3D-Koerper
+    ctx.fillStyle = makeCylinderGrad(ctx, px - 26, px + 26, petHex, 0.22, 0.24);
+    ctx.beginPath();
+    ctx.ellipse(px, py + 4, 26, 22, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Heller Bauchfleck
+    ctx.fillStyle = rgba(light, 0.72);
+    ctx.beginPath();
+    ctx.ellipse(px - 2, py + 8, 13, 14, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Pfoten
+    ctx.fillStyle = dark;
+    ctx.beginPath();
+    ctx.ellipse(px - 12, py + 22, 8, 5, 0, 0, Math.PI * 2);
+    ctx.ellipse(px + 10, py + 22, 8, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // FK-Halsband-Akzent
+    if (petStyle === "dog_puppy" || petStyle === "shiba" || petStyle === "cat") {
+      ctx.strokeStyle = "#cc1818";
+      ctx.lineWidth = 4.2;
+      ctx.beginPath();
+      ctx.moveTo(px - 15, py - 14);
+      ctx.quadraticCurveTo(px, py - 8, px + 15, py - 14);
+      ctx.stroke();
+      ctx.fillStyle = "#f59e0b";
+      ctx.beginPath();
+      ctx.arc(px, py - 9, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 3D-Kopf & Ohren
+    const hx = px - 2;
+    const hy = py - 30;
+    ctx.fillStyle = dark;
+    if (petStyle === "bunny") {
+      ctx.beginPath();
+      ctx.ellipse(hx - 10, hy - 28, 7, 20, -0.15, 0, Math.PI * 2);
+      ctx.ellipse(hx + 10, hy - 28, 7, 20, 0.15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#fda4af";
+      ctx.beginPath();
+      ctx.ellipse(hx - 10, hy - 27, 3.5, 13, -0.15, 0, Math.PI * 2);
+      ctx.ellipse(hx + 10, hy - 27, 3.5, 13, 0.15, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (petStyle === "cat" || petStyle === "shiba") {
+      ctx.beginPath();
+      ctx.moveTo(hx - 20, hy - 6); ctx.lineTo(hx - 16, hy - 28); ctx.lineTo(hx - 4, hy - 14); ctx.closePath();
+      ctx.moveTo(hx + 20, hy - 6); ctx.lineTo(hx + 16, hy - 28); ctx.lineTo(hx + 4, hy - 14); ctx.closePath();
+      ctx.fill();
+    } else {
+      // Schlappohren Welpe
+      ctx.beginPath();
+      ctx.ellipse(hx - 21, hy + 2, 7, 15, 0.25, 0, Math.PI * 2);
+      ctx.ellipse(hx + 21, hy + 2, 7, 15, -0.25, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const headG = ctx.createRadialGradient(hx - 6, hy - 6, 4, hx, hy, 26);
+    headG.addColorStop(0, light);
+    headG.addColorStop(0.65, petHex);
+    headG.addColorStop(1, dark);
+    ctx.fillStyle = headG;
+    ctx.beginPath();
+    ctx.ellipse(hx, hy, 22, 19, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Schnauze, Augen, Glanzpunkte
+    ctx.fillStyle = rgba("#ffffff", 0.72);
+    ctx.beginPath();
+    ctx.ellipse(hx, hy + 6, 9, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#111827";
+    ctx.beginPath();
+    ctx.arc(hx - 8, hy - 2, 3.3, 0, Math.PI * 2);
+    ctx.arc(hx + 8, hy - 2, 3.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(hx - 9, hy - 3.2, 1.2, 0, Math.PI * 2);
+    ctx.arc(hx + 7, hy - 3.2, 1.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = petStyle === "bunny" || petStyle === "cat" ? "#f472b6" : "#0f172a";
+    ctx.beginPath();
+    ctx.ellipse(hx, hy + 4, 3.4, 2.4, 0, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   }
 
@@ -1231,6 +1691,12 @@
     const waveDelta = frameIndex ? Math.sin((frameIndex / 6) * Math.PI * 2) * 14 : 0;
     const lSh = { x: cx - shHalf + 4, y: torsoTopY + 18 };
     const rSh = { x: cx + shHalf - 4, y: torsoTopY + 18 };
+    if (pose === "sit") {
+      return {
+        left: { sh: lSh, el: { x: lSh.x - 16, y: lSh.y + 46 }, wr: { x: cx - 34, y: torsoTopY + 114 } },
+        right: { sh: rSh, el: { x: rSh.x + 16, y: rSh.y + 46 }, wr: { x: cx + 34, y: torsoTopY + 114 } }
+      };
+    }
     if (pose === "wave") {
       return {
         left: { sh: lSh, el: { x: lSh.x - 14, y: lSh.y + 52 }, wr: { x: lSh.x - 10, y: lSh.y + 102 } },
@@ -2134,6 +2600,9 @@
     fashion: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a2 2 0 0 1 2 2c0 1.2-2 1.8-2 3l8 5a2 2 0 0 1-1 3.7H5a2 2 0 0 1-1-3.7l8-5"/></svg>',
     wardrobe: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l4-3h8l4 3-3 4-1-1v10H8V10l-1 1-3-4z"/></svg>',
     avatar: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>',
+    selfie: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>',
+    pet: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="9" r="2"/><circle cx="17" cy="9" r="2"/><circle cx="10.5" cy="6" r="2"/><circle cx="13.5" cy="6" r="2"/><path d="M12 11c-3.5 0-6 2.5-6 5.5 0 1.8 1.5 3 3.3 2.5l2.7-.7 2.7.7c1.8.5 3.3-.7 3.3-2.5 0-3-2.5-5.5-6-5.5z"/></svg>',
+    scene: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 15l-5-5L5 20"/></svg>',
     render: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg>',
     undo: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>',
     redo: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/></svg>',
@@ -2156,22 +2625,22 @@
     st.id = "fkBitMeV3Styles";
     st.textContent = `
       .fkb-root{display:flex;flex-direction:column;gap:0;background:#11141c;color:#f1f5f9;border-radius:16px;overflow:hidden;border:1px solid rgba(255,255,255,0.10);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:100%;}
-      .fkb-stage{position:relative;width:100%;height:340px;background:#0b111c;display:flex;align-items:center;justify-content:center;overflow:hidden;border-bottom:1px solid rgba(255,255,255,0.08);}
+      .fkb-stage{position:relative;width:100%;height:360px;background:#0b111c;display:flex;align-items:center;justify-content:center;overflow:hidden;border-bottom:1px solid rgba(255,255,255,0.08);}
       .fkb-stage canvas{width:100%;height:100%;object-fit:contain;display:block;}
       .fkb-topbar{position:absolute;top:10px;left:12px;right:12px;display:flex;align-items:center;justify-content:space-between;gap:8px;z-index:3;pointer-events:none;}
       .fkb-topbar>*{pointer-events:auto;}
-      .fkb-zoom-bar{display:flex;gap:4px;background:rgba(15,23,42,0.72);backdrop-filter:blur(8px);padding:4px;border-radius:999px;border:1px solid rgba(255,255,255,0.12);}
-      .fkb-zoom-btn{border:none;background:transparent;color:#cbd5e1;font-size:11.5px;font-weight:700;padding:5px 10px;border-radius:999px;cursor:pointer;}
+      .fkb-zoom-bar{display:flex;gap:3px;background:rgba(15,23,42,0.78);backdrop-filter:blur(8px);padding:3px;border-radius:999px;border:1px solid rgba(255,255,255,0.14);}
+      .fkb-zoom-btn{border:none;background:transparent;color:#cbd5e1;font-size:11px;font-weight:700;padding:4px 9px;border-radius:999px;cursor:pointer;}
       .fkb-zoom-btn.on{background:#e50914;color:#fff;}
-      .fkb-pill-btn{border:1px solid rgba(255,255,255,0.18);background:rgba(15,23,42,0.76);backdrop-filter:blur(8px);color:#f8fafc;font-size:12.5px;font-weight:700;padding:7px 14px;border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;}
+      .fkb-pill-btn{border:1px solid rgba(255,255,255,0.18);background:rgba(15,23,42,0.78);backdrop-filter:blur(8px);color:#f8fafc;font-size:12px;font-weight:700;padding:6px 13px;border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;}
       .fkb-pill-btn.primary{background:#e50914;border-color:#ff4d58;color:#fff;box-shadow:0 4px 14px rgba(229,9,20,0.42);}
       .fkb-pill-btn:disabled{opacity:0.5;cursor:not-allowed;}
-      .fkb-stage-bottom{position:absolute;bottom:10px;left:12px;right:12px;display:flex;align-items:center;justify-content:space-between;gap:8px;z-index:3;pointer-events:none;}
-      .fkb-stage-bottom>*{pointer-events:auto;display:flex;gap:6px;align-items:center;}
-      .fkb-icon-round{width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,0.18);background:rgba(15,23,42,0.78);color:#f8fafc;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;}
+      .fkb-stage-bottom{position:absolute;bottom:10px;left:12px;right:12px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;z-index:3;pointer-events:none;}
+      .fkb-stage-bottom>*{pointer-events:auto;display:flex;gap:5px;align-items:center;}
+      .fkb-icon-round{width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,0.18);background:rgba(15,23,42,0.80);color:#f8fafc;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;}
       .fkb-icon-round:disabled{opacity:0.35;cursor:not-allowed;}
-      .fkb-main-tabs{display:flex;background:#161a24;border-bottom:1px solid rgba(255,255,255,0.08);}
-      .fkb-main-tab{flex:1;border:none;background:transparent;color:#94a3b8;padding:12px 8px;font-size:13px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;border-bottom:3px solid transparent;}
+      .fkb-main-tabs{display:flex;overflow-x:auto;background:#161a24;border-bottom:1px solid rgba(255,255,255,0.08);scrollbar-width:thin;}
+      .fkb-main-tab{flex:1 0 auto;min-width:86px;border:none;background:transparent;color:#94a3b8;padding:10px 8px;font-size:12px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap;}
       .fkb-main-tab.on{color:#ffffff;border-bottom-color:#e50914;background:rgba(229,9,20,0.08);}
       .fkb-subcats{display:flex;gap:6px;overflow-x:auto;padding:10px 12px;background:#131720;border-bottom:1px solid rgba(255,255,255,0.06);scrollbar-width:thin;}
       .fkb-subcat{flex:0 0 auto;border:1px solid rgba(255,255,255,0.10);background:#1b202d;color:#cbd5e1;border-radius:10px;padding:7px 11px;font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap;}
@@ -2225,10 +2694,12 @@
     let savedSnapshot = JSON.stringify(cfg);
     let undoStack = [];
     let redoStack = [];
-    let mainTab = "fashion"; // fashion | wardrobe | avatar | render
-    let fashionFilter = "all"; // all | sport | street | casual | saved
+    let mainTab = "fashion"; // fashion | wardrobe | avatar | selfie | pet | scene | render
+    let fashionFilter = "all"; // all | sport | street | casual | saved | cloud
     let wardrobeCat = "top"; // top | jacket | bottom | dress | shoes | sport | glasses | headwear | watch | backpack | jewelry
-    let avatarCat = "archetype"; // archetype | skin | hair | eyes | brows_nose | mouth | beard | details | poses | scenes
+    let avatarCat = "face_cam"; // face_cam | hair | beard_piercing | skin_ears | eyes_brows | nose_mouth | body
+    let selfieCat = "poses"; // poses | framing | bg
+    let sceneCat = "places"; // places | gradients | poses
     let templatesList = Array.isArray(opts.templates) ? opts.templates.slice() : [];
     let aiCfg = Object.assign({ provider: "none", endpointUrl: "", modelName: "", maskedKey: "" }, opts.aiProviderCfg || {});
     let dirty = false;
@@ -2238,7 +2709,6 @@
         <div class="fkb-stage">
           <div class="fkb-topbar">
             <button type="button" class="fkb-pill-btn" id="fkbBtnCancel">Abbrechen</button>
-            <div class="fkb-zoom-bar" id="fkbZoomBar"></div>
             <button type="button" class="fkb-pill-btn primary" id="fkbBtnSave">Speichern</button>
           </div>
           <canvas id="fkbMainCanvas" width="512" height="512"></canvas>
@@ -2247,6 +2717,7 @@
               <button type="button" class="fkb-icon-round" id="fkbBtnUndo" title="Rueckgaengig" aria-label="Rueckgaengig">${ICONS.undo}</button>
               <button type="button" class="fkb-icon-round" id="fkbBtnRedo" title="Wiederholen" aria-label="Wiederholen">${ICONS.redo}</button>
             </div>
+            <div class="fkb-zoom-bar" id="fkbZoomBar"></div>
             <div>
               <button type="button" class="fkb-pill-btn" id="fkbBtnRandom">Zufall</button>
               <button type="button" class="fkb-pill-btn" id="fkbBtnReset">Standard</button>
@@ -2326,7 +2797,10 @@
       const tabs = [
         { id: "fashion", label: "Fashion", icon: ICONS.fashion },
         { id: "wardrobe", label: "Kleiderschrank", icon: ICONS.wardrobe },
-        { id: "avatar", label: "Avatar", icon: ICONS.avatar }
+        { id: "avatar", label: "Avatar", icon: ICONS.avatar },
+        { id: "selfie", label: "Selfie", icon: ICONS.selfie },
+        { id: "pet", label: "Haustier", icon: ICONS.pet },
+        { id: "scene", label: "Szenerie", icon: ICONS.scene }
       ];
       if (mode === "studio") {
         tabs.push({ id: "render", label: "Rendersystem", icon: ICONS.render });
@@ -2337,9 +2811,10 @@
       tabsEl.querySelectorAll("[data-tab]").forEach(b => {
         b.onclick = () => {
           mainTab = b.dataset.tab;
-          // Auto-Zoom-Komfort wie im Referenzvideo (Avatar-Kopf zoomt sanft ran, Fashion zeigt Ganzkoerper)
-          if (mainTab === "fashion") cfg.cameraView = "full";
-          else if (mainTab === "avatar" && (avatarCat === "hair" || avatarCat === "eyes" || avatarCat === "brows_nose" || avatarCat === "mouth" || avatarCat === "beard" || avatarCat === "details" || avatarCat === "skin")) cfg.cameraView = "face";
+          // Auto-Zoom-Komfort wie im Detail-Referenzvideo
+          if (mainTab === "fashion" || mainTab === "pet" || mainTab === "scene") cfg.cameraView = "full";
+          else if (mainTab === "selfie") cfg.cameraView = "selfie";
+          else if (mainTab === "avatar") cfg.cameraView = avatarCat === "body" ? "full" : "face";
           renderZoomBar();
           renderMainTabs();
           renderSubcatsAndPanel();
@@ -2358,7 +2833,7 @@
       const previewCfg = Object.assign(cloneConfig(cfg), previewPatch || {});
       drawBitMe(cv, previewCfg, {
         cameraView: previewCamera || "full",
-        overrideBg: (previewPatch && previewPatch.bgStyle) ? previewPatch.bgStyle : "gradient_slate"
+        overrideBg: (previewPatch && previewPatch.bgStyle) ? previewPatch.bgStyle : ((previewPatch && previewPatch.selfieBg && previewPatch.selfieBg !== "use_scene") ? previewPatch.selfieBg : "gradient_slate")
       });
       tile.appendChild(cv);
       const lbl = document.createElement("span");
@@ -2450,16 +2925,13 @@
 
       if (mainTab === "avatar") {
         const subs = [
-          { id: "archetype", label: "Figur m1-f6", cam: "full" },
-          { id: "skin", label: "Hautton", cam: "face" },
-          { id: "hair", label: "Haare", cam: "face" },
-          { id: "eyes", label: "Augen", cam: "face" },
-          { id: "brows_nose", label: "Brauen & Nase", cam: "face" },
-          { id: "mouth", label: "Mund", cam: "face" },
-          { id: "beard", label: "Bart", cam: "face" },
-          { id: "details", label: "Details", cam: "face" },
-          { id: "poses", label: "Posen & Selfie", cam: "full" },
-          { id: "scenes", label: "Szenerie", cam: "full" }
+          { id: "face_cam", label: "Kamera / Gesicht", cam: "face" },
+          { id: "hair", label: "Haare & Farben", cam: "face" },
+          { id: "beard_piercing", label: "Bart & Piercings", cam: "face" },
+          { id: "skin_ears", label: "Haut & Ohren", cam: "face" },
+          { id: "eyes_brows", label: "Augen & Brauen", cam: "face" },
+          { id: "nose_mouth", label: "Nase & Mund", cam: "face" },
+          { id: "body", label: "Koerperbau", cam: "full" }
         ];
         subcatsEl.innerHTML = subs.map(s =>
           `<button type="button" class="fkb-subcat ${avatarCat === s.id ? "on" : ""}" data-sub="${s.id}" data-cam="${s.cam}">${s.label}</button>`
@@ -2467,13 +2939,51 @@
         subcatsEl.querySelectorAll("[data-sub]").forEach(b => {
           b.onclick = () => {
             avatarCat = b.dataset.sub;
-            cfg.cameraView = b.dataset.cam || "full";
+            cfg.cameraView = b.dataset.cam || "face";
             renderZoomBar();
             redrawMain();
             renderSubcatsAndPanel();
           };
         });
         renderAvatarPanel();
+        return;
+      }
+
+      if (mainTab === "selfie") {
+        const subs = [
+          { id: "poses", label: "Selfie-Posen" },
+          { id: "framing", label: "Kamera-Ausschnitt" },
+          { id: "bg", label: "Selfie-Hintergruende" }
+        ];
+        subcatsEl.innerHTML = subs.map(s =>
+          `<button type="button" class="fkb-subcat ${selfieCat === s.id ? "on" : ""}" data-sub="${s.id}">${s.label}</button>`
+        ).join("");
+        subcatsEl.querySelectorAll("[data-sub]").forEach(b => {
+          b.onclick = () => { selfieCat = b.dataset.sub; renderSubcatsAndPanel(); };
+        });
+        renderSelfiePanel();
+        return;
+      }
+
+      if (mainTab === "pet") {
+        subcatsEl.innerHTML = `<span class="fkb-subcat on">${ICONS.pet}<span>Haustier neben deiner Figur (einheitliche Groesse)</span></span>`;
+        renderPetPanel();
+        return;
+      }
+
+      if (mainTab === "scene") {
+        const subs = [
+          { id: "places", label: "Szenerien & Orte" },
+          { id: "gradients", label: "Farbverlaeufe" },
+          { id: "poses", label: "Posen (Stand / Sitz / Sport)" }
+        ];
+        subcatsEl.innerHTML = subs.map(s =>
+          `<button type="button" class="fkb-subcat ${sceneCat === s.id ? "on" : ""}" data-sub="${s.id}">${s.label}</button>`
+        ).join("");
+        subcatsEl.querySelectorAll("[data-sub]").forEach(b => {
+          b.onclick = () => { sceneCat = b.dataset.sub; renderSubcatsAndPanel(); };
+        });
+        renderScenePosePanel();
         return;
       }
 
@@ -2764,56 +3274,26 @@
       const grid = document.createElement("div");
       grid.className = "fkb-grid";
 
-      if (avatarCat === "archetype") {
+      if (avatarCat === "face_cam") {
+        // Gesichtsform (5 Formen als echte Kacheln)
+        FACE_SHAPES.forEach(fs => {
+          grid.appendChild(makeTileElement("Gesicht: " + fs.label, cfg.faceShape === fs.id, { faceShape: fs.id, glassesStyle: "none" }, "face", true, () => {
+            commitChange(c => { c.faceShape = fs.id; });
+            renderSubcatsAndPanel();
+          }));
+        });
+        // 12 Basis-Archetypen m1-m6 / f1-f6
         ARCHETYPES.forEach(a => {
           grid.appendChild(makeTileElement(a.label, cfg.archetype === a.id, {
             archetype: a.id, gender: a.gender, bodyShape: a.bodyShape, heightScale: a.heightScale,
             skinTone: a.skinTone, hairStyle: a.hairStyle, hairColor: a.hairColor, eyebrowStyle: a.eyebrowStyle,
             mouthStyle: a.mouthStyle, beardStyle: a.beardStyle
-          }, "full", false, () => {
+          }, "face", false, () => {
             commitChange(c => {
               c.archetype = a.id; c.gender = a.gender; c.bodyShape = a.bodyShape; c.heightScale = a.heightScale;
               c.skinTone = a.skinTone; c.hairStyle = a.hairStyle; c.hairColor = a.hairColor;
               c.eyebrowStyle = a.eyebrowStyle; c.mouthStyle = a.mouthStyle; c.beardStyle = a.beardStyle;
             });
-            renderSubcatsAndPanel();
-          }));
-        });
-        panelEl.appendChild(grid);
-        const bodyBox = document.createElement("div");
-        bodyBox.className = "fkb-swatches-box";
-        bodyBox.innerHTML = `
-          <div class="fkb-swatches-title">Koerperform &amp; Groesse (Community-Karte bleibt einheitlich gross)</div>
-          <div class="fkb-toggle-row" id="fkbShapeRow"></div>
-          <div style="margin-top:10px;display:flex;align-items:center;gap:10px;font-size:12px;">
-            <span>Groesse:</span>
-            <input type="range" id="fkbHeightRange" min="92" max="108" value="${Math.round((cfg.heightScale || 1) * 100)}" style="flex:1;">
-            <strong id="fkbHeightVal">${Math.round((cfg.heightScale || 1) * 100)} %</strong>
-          </div>
-        `;
-        const sRow = bodyBox.querySelector("#fkbShapeRow");
-        BODY_SHAPES.forEach(bs => {
-          const b = document.createElement("button");
-          b.type = "button";
-          b.className = "fkb-chip" + (cfg.bodyShape === bs.id ? " on" : "");
-          b.textContent = bs.label;
-          b.onclick = () => { commitChange(c => { c.bodyShape = bs.id; }); renderSubcatsAndPanel(); };
-          sRow.appendChild(b);
-        });
-        const range = bodyBox.querySelector("#fkbHeightRange");
-        range.oninput = () => {
-          const val = Number(range.value) / 100;
-          bodyBox.querySelector("#fkbHeightVal").textContent = range.value + " %";
-          commitChange(c => { c.heightScale = val; });
-        };
-        panelEl.appendChild(bodyBox);
-        return;
-      }
-
-      if (avatarCat === "skin") {
-        SKIN_TONES.forEach(st => {
-          grid.appendChild(makeTileElement(st.label, cfg.skinTone.toLowerCase() === st.hex.toLowerCase(), { skinTone: st.hex }, "face", true, () => {
-            commitChange(c => { c.skinTone = st.hex; });
             renderSubcatsAndPanel();
           }));
         });
@@ -2840,53 +3320,28 @@
         return;
       }
 
-      if (avatarCat === "eyes") {
-        EYE_STYLES.forEach(es => {
-          grid.appendChild(makeTileElement(es.label, cfg.eyeStyle === es.id, { eyeStyle: es.id, glassesStyle: "none" }, "face", false, () => {
-            commitChange(c => { c.eyeStyle = es.id; });
-            renderSubcatsAndPanel();
-          }));
-        });
-        panelEl.appendChild(grid);
-        appendSwatchSection(panelEl, "Augenfarbe", EYE_COLORS, cfg.eyeColor, hex => {
-          commitChange(c => { c.eyeColor = hex; });
-          renderSubcatsAndPanel();
-        });
-        return;
-      }
-
-      if (avatarCat === "brows_nose") {
-        EYEBROW_STYLES.forEach(eb => {
-          grid.appendChild(makeTileElement("Braue: " + eb.label, cfg.eyebrowStyle === eb.id, { eyebrowStyle: eb.id, glassesStyle: "none" }, "face", false, () => {
-            commitChange(c => { c.eyebrowStyle = eb.id; });
-            renderSubcatsAndPanel();
-          }));
-        });
-        NOSE_STYLES.forEach(ns => {
-          grid.appendChild(makeTileElement("Nase: " + ns.label, cfg.noseStyle === ns.id, { noseStyle: ns.id }, "face", false, () => {
-            commitChange(c => { c.noseStyle = ns.id; });
-            renderSubcatsAndPanel();
-          }));
-        });
-        panelEl.appendChild(grid);
-        return;
-      }
-
-      if (avatarCat === "mouth") {
-        MOUTH_STYLES.forEach(ms => {
-          grid.appendChild(makeTileElement(ms.label, cfg.mouthStyle === ms.id, { mouthStyle: ms.id }, "face", false, () => {
-            commitChange(c => { c.mouthStyle = ms.id; });
-            renderSubcatsAndPanel();
-          }));
-        });
-        panelEl.appendChild(grid);
-        return;
-      }
-
-      if (avatarCat === "beard") {
+      if (avatarCat === "beard_piercing") {
         BEARD_STYLES.forEach(bs => {
           grid.appendChild(makeTileElement(bs.label, cfg.beardStyle === bs.id, { beardStyle: bs.id }, "face", false, () => {
             commitChange(c => { c.beardStyle = bs.id; });
+            renderSubcatsAndPanel();
+          }));
+        });
+        PIERCING_EAR_STYLES.forEach(pe => {
+          grid.appendChild(makeTileElement(pe.label, cfg.piercingEar === pe.id, { piercingEar: pe.id }, "face", false, () => {
+            commitChange(c => { c.piercingEar = pe.id; });
+            renderSubcatsAndPanel();
+          }));
+        });
+        PIERCING_NOSE_STYLES.forEach(pn => {
+          grid.appendChild(makeTileElement(pn.label, cfg.piercingNose === pn.id, { piercingNose: pn.id }, "face", false, () => {
+            commitChange(c => { c.piercingNose = pn.id; });
+            renderSubcatsAndPanel();
+          }));
+        });
+        PIERCING_BROW_STYLES.forEach(pb => {
+          grid.appendChild(makeTileElement(pb.label, cfg.piercingBrow === pb.id, { piercingBrow: pb.id, glassesStyle: "none" }, "face", false, () => {
+            commitChange(c => { c.piercingBrow = pb.id; });
             renderSubcatsAndPanel();
           }));
         });
@@ -2895,15 +3350,56 @@
           commitChange(c => { c.beardColor = hex; });
           renderSubcatsAndPanel();
         });
+        appendSwatchSection(panelEl, "Piercing-Farbe", PIERCING_COLORS, cfg.piercingColor, hex => {
+          commitChange(c => { c.piercingColor = hex; });
+          renderSubcatsAndPanel();
+        });
+        const brBox = document.createElement("div");
+        brBox.className = "fkb-swatches-box";
+        brBox.innerHTML = `<div class="fkb-swatches-title">Brille &amp; Toenung (Schnellwahl)</div><div class="fkb-toggle-row" id="fkbQuickGlassRow"></div>`;
+        const qRow = brBox.querySelector("#fkbQuickGlassRow");
+        GLASSES_STYLES.forEach(gs => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "fkb-chip" + (cfg.glassesStyle === gs.id ? " on" : "");
+          b.textContent = gs.label;
+          b.onclick = () => { commitChange(c => { c.glassesStyle = gs.id; }); renderSubcatsAndPanel(); };
+          qRow.appendChild(b);
+        });
+        const tBtn = document.createElement("button");
+        tBtn.type = "button";
+        tBtn.className = "fkb-chip" + (cfg.glassesTinted ? " on" : "");
+        tBtn.textContent = cfg.glassesTinted ? "Toenung: An" : "Toenung: Aus";
+        tBtn.onclick = () => { commitChange(c => { c.glassesTinted = !c.glassesTinted; if (c.glassesStyle === "none") c.glassesStyle = "wayfarer"; }); renderSubcatsAndPanel(); };
+        qRow.appendChild(tBtn);
+        panelEl.appendChild(brBox);
         return;
       }
 
-      if (avatarCat === "details") {
+      if (avatarCat === "skin_ears") {
+        SKIN_TONES.forEach(st => {
+          grid.appendChild(makeTileElement(st.label, cfg.skinTone.toLowerCase() === st.hex.toLowerCase(), { skinTone: st.hex }, "face", true, () => {
+            commitChange(c => { c.skinTone = st.hex; });
+            renderSubcatsAndPanel();
+          }));
+        });
+        EAR_STYLES.forEach(ea => {
+          grid.appendChild(makeTileElement("Ohren: " + ea.label, cfg.earStyle === ea.id, { earStyle: ea.id, headwear: "none" }, "face", false, () => {
+            commitChange(c => { c.earStyle = ea.id; });
+            renderSubcatsAndPanel();
+          }));
+        });
+        EAR_ACCESSORIES.forEach(ec => {
+          grid.appendChild(makeTileElement(ec.label, cfg.earAccessory === ec.id, { earAccessory: ec.id, headwear: "none" }, "face", false, () => {
+            commitChange(c => { c.earAccessory = ec.id; });
+            renderSubcatsAndPanel();
+          }));
+        });
+        panelEl.appendChild(grid);
         const detBox = document.createElement("div");
         detBox.className = "fkb-swatches-box";
-        detBox.style.marginTop = "0";
         detBox.innerHTML = `
-          <div class="fkb-swatches-title">Gesichts-Details (optional)</div>
+          <div class="fkb-swatches-title">Haut-Details (optional)</div>
           <div class="fkb-toggle-row">
             <button type="button" class="fkb-chip ${cfg.hasFreckles ? "on" : ""}" id="fkbBtnFreckles">Sommersprossen: ${cfg.hasFreckles ? "An" : "Aus"}</button>
             <button type="button" class="fkb-chip ${cfg.hasWrinkles ? "on" : ""}" id="fkbBtnWrinkles">Charakter-Falten: ${cfg.hasWrinkles ? "An" : "Aus"}</button>
@@ -2915,13 +3411,87 @@
         return;
       }
 
-      if (avatarCat === "poses") {
-        // Runde Selfie- & Posen-Kacheln wie im Referenzvideo!
-        POSES.forEach(ps => {
-          grid.appendChild(makeTileElement(ps.label, cfg.pose === ps.id, { pose: ps.id }, ps.id === "selfie" ? "selfie" : "full", ps.id === "selfie", () => {
+      if (avatarCat === "eyes_brows") {
+        EYE_STYLES.forEach(es => {
+          grid.appendChild(makeTileElement("Auge: " + es.label, cfg.eyeStyle === es.id, { eyeStyle: es.id, glassesStyle: "none" }, "face", false, () => {
+            commitChange(c => { c.eyeStyle = es.id; });
+            renderSubcatsAndPanel();
+          }));
+        });
+        EYEBROW_STYLES.forEach(eb => {
+          grid.appendChild(makeTileElement("Braue: " + eb.label, cfg.eyebrowStyle === eb.id, { eyebrowStyle: eb.id, glassesStyle: "none" }, "face", false, () => {
+            commitChange(c => { c.eyebrowStyle = eb.id; });
+            renderSubcatsAndPanel();
+          }));
+        });
+        panelEl.appendChild(grid);
+        appendSwatchSection(panelEl, "Augenfarbe", EYE_COLORS, cfg.eyeColor, hex => {
+          commitChange(c => { c.eyeColor = hex; });
+          renderSubcatsAndPanel();
+        });
+        return;
+      }
+
+      if (avatarCat === "nose_mouth") {
+        NOSE_STYLES.forEach(ns => {
+          grid.appendChild(makeTileElement("Nase: " + ns.label, cfg.noseStyle === ns.id, { noseStyle: ns.id }, "face", false, () => {
+            commitChange(c => { c.noseStyle = ns.id; });
+            renderSubcatsAndPanel();
+          }));
+        });
+        MOUTH_STYLES.forEach(ms => {
+          grid.appendChild(makeTileElement("Mund: " + ms.label, cfg.mouthStyle === ms.id, { mouthStyle: ms.id }, "face", false, () => {
+            commitChange(c => { c.mouthStyle = ms.id; });
+            renderSubcatsAndPanel();
+          }));
+        });
+        panelEl.appendChild(grid);
+        return;
+      }
+
+      if (avatarCat === "body") {
+        BODY_SHAPES.forEach(bs => {
+          grid.appendChild(makeTileElement(bs.label, cfg.bodyShape === bs.id, { bodyShape: bs.id }, "full", false, () => {
+            commitChange(c => { c.bodyShape = bs.id; });
+            renderSubcatsAndPanel();
+          }));
+        });
+        panelEl.appendChild(grid);
+        const bodyBox = document.createElement("div");
+        bodyBox.className = "fkb-swatches-box";
+        bodyBox.innerHTML = `
+          <div class="fkb-swatches-title">Koerpergroesse (Community-Karte bleibt immer einheitlich gross)</div>
+          <div style="margin-top:6px;display:flex;align-items:center;gap:10px;font-size:12px;">
+            <span>Groesse:</span>
+            <input type="range" id="fkbHeightRange" min="92" max="108" value="${Math.round((cfg.heightScale || 1) * 100)}" style="flex:1;">
+            <strong id="fkbHeightVal">${Math.round((cfg.heightScale || 1) * 100)} %</strong>
+          </div>
+        `;
+        const range = bodyBox.querySelector("#fkbHeightRange");
+        range.oninput = () => {
+          const val = Number(range.value) / 100;
+          bodyBox.querySelector("#fkbHeightVal").textContent = range.value + " %";
+          commitChange(c => { c.heightScale = val; });
+        };
+        panelEl.appendChild(bodyBox);
+      }
+    }
+
+    function renderSelfiePanel() {
+      const grid = document.createElement("div");
+      grid.className = "fkb-grid";
+
+      if (selfieCat === "poses") {
+        SELFIE_POSES.forEach(sp => {
+          grid.appendChild(makeTileElement(sp.label, cfg.selfiePose === sp.id, {
+            pose: sp.pose, mouthStyle: sp.mouth, eyeStyle: sp.eye, selfiePose: sp.id
+          }, "selfie", true, () => {
             commitChange(c => {
-              c.pose = ps.id;
-              if (ps.id === "selfie") c.cameraView = "selfie";
+              c.selfiePose = sp.id;
+              c.pose = sp.pose;
+              c.mouthStyle = sp.mouth;
+              c.eyeStyle = sp.eye;
+              c.cameraView = "selfie";
             });
             renderZoomBar();
             renderSubcatsAndPanel();
@@ -2931,15 +3501,85 @@
         return;
       }
 
-      if (avatarCat === "scenes") {
-        SCENES.forEach(sc => {
+      if (selfieCat === "framing") {
+        [
+          { id: "face", label: "Gesicht (Nahaufnahme)" },
+          { id: "upper", label: "Oberkoerper & Pose" }
+        ].forEach(fr => {
+          grid.appendChild(makeTileElement(fr.label, (cfg.selfieCamera || "face") === fr.id, { selfieCamera: fr.id }, "selfie", true, () => {
+            commitChange(c => { c.selfieCamera = fr.id; c.cameraView = "selfie"; });
+            renderZoomBar();
+            renderSubcatsAndPanel();
+          }));
+        });
+        panelEl.appendChild(grid);
+        return;
+      }
+
+      // Selfie-Hintergruende getrennt von der Haupt-Szenerie waehlbar
+      const bgList = [{ id: "use_scene", label: "Wie Szenerie" }].concat(SCENES);
+      bgList.forEach(sc => {
+        const effBg = sc.id === "use_scene" ? cfg.bgStyle : sc.id;
+        grid.appendChild(makeTileElement(sc.label, (cfg.selfieBg || "use_scene") === sc.id, { selfieBg: sc.id, bgStyle: effBg }, "selfie", true, () => {
+          commitChange(c => { c.selfieBg = sc.id; c.cameraView = "selfie"; });
+          renderZoomBar();
+          renderSubcatsAndPanel();
+        }));
+      });
+      panelEl.appendChild(grid);
+    }
+
+    function renderPetPanel() {
+      const grid = document.createElement("div");
+      grid.className = "fkb-grid";
+      PET_STYLES.forEach(ps => {
+        grid.appendChild(makeTileElement(ps.label, (cfg.petStyle || "none") === ps.id, { petStyle: ps.id }, "full", false, () => {
+          commitChange(c => { c.petStyle = ps.id; c.cameraView = "full"; });
+          renderZoomBar();
+          renderSubcatsAndPanel();
+        }));
+      });
+      panelEl.appendChild(grid);
+      appendSwatchSection(panelEl, "Haustier-Farbe", PET_COLORS, cfg.petColor, hex => {
+        commitChange(c => { c.petColor = hex; if (c.petStyle === "none") c.petStyle = "dog_puppy"; });
+        renderSubcatsAndPanel();
+      });
+    }
+
+    function renderScenePosePanel() {
+      const grid = document.createElement("div");
+      grid.className = "fkb-grid";
+
+      if (sceneCat === "places") {
+        SCENES.filter(s => s.group === "place").forEach(sc => {
           grid.appendChild(makeTileElement(sc.label, cfg.bgStyle === sc.id, { bgStyle: sc.id }, "full", false, () => {
             commitChange(c => { c.bgStyle = sc.id; });
             renderSubcatsAndPanel();
           }));
         });
         panelEl.appendChild(grid);
+        return;
       }
+
+      if (sceneCat === "gradients") {
+        SCENES.filter(s => s.group === "gradient").forEach(sc => {
+          grid.appendChild(makeTileElement(sc.label, cfg.bgStyle === sc.id, { bgStyle: sc.id }, "full", false, () => {
+            commitChange(c => { c.bgStyle = sc.id; });
+            renderSubcatsAndPanel();
+          }));
+        });
+        panelEl.appendChild(grid);
+        return;
+      }
+
+      // Posen getrennt vom Hintergrund waehlbar (inkl. Stand, Sitzen, Sport & Selfie)
+      POSES.forEach(ps => {
+        grid.appendChild(makeTileElement(ps.label, cfg.pose === ps.id, { pose: ps.id }, "full", false, () => {
+          commitChange(c => { c.pose = ps.id; });
+          renderSubcatsAndPanel();
+        }));
+      });
+      panelEl.appendChild(grid);
     }
 
     function renderStudioRenderPanel() {
