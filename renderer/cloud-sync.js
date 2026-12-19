@@ -1885,59 +1885,100 @@
       return { connected, status, lastError: lastError || "" };
     },
 
+    // ---- FIREBASE CUSTOM-TOKEN AUTH BRIDGE (erhaelt alle bestehenden Daten 1:1) ----
+    _getAuthBridgeBaseUrl() {
+      const cfg = (typeof global !== "undefined" && global.FITNESSKIND_CLOUD_CONFIG) ? global.FITNESSKIND_CLOUD_CONFIG : {};
+      const custom = String(cfg.authBridgeUrl || cfg.bitmeWorkerUrl || "").trim().replace(/\/+$/, "");
+      if (custom && /^https:\/\//i.test(custom)) return custom;
+      return "https://fitnesskind-bitme-3d-worker-528142173067.europe-west3.run.app";
+    },
+
+    async _signInWithCustomToken(customToken) {
+      if (!customToken) return false;
+      if (!init()) throw new Error(lastError || "Cloud nicht verfügbar");
+      const authApi = (global.firebase && typeof global.firebase.auth === "function") ? global.firebase.auth() : auth;
+      if (!authApi || typeof authApi.signInWithCustomToken !== "function") {
+        throw new Error("Firebase Auth SDK nicht geladen – bitte Seite mit Strg+F5 neu laden.");
+      }
+      try {
+        if (global.firebase && global.firebase.auth && global.firebase.auth.Auth && global.firebase.auth.Auth.Persistence) {
+          await authApi.setPersistence(global.firebase.auth.Auth.Persistence.LOCAL).catch(() => {});
+        }
+      } catch (_) {}
+      await authApi.signInWithCustomToken(String(customToken));
+      return true;
+    },
+
+    async _callAuthBridge(path, method, body) {
+      const base = this._getAuthBridgeBaseUrl();
+      const resp = await fetch(base + path, {
+        method: method || "GET",
+        headers: body ? { "Content-Type": "application/json", "Accept": "application/json" } : { "Accept": "application/json" },
+        body: body ? JSON.stringify(body) : undefined
+      });
+      let data = null;
+      try { data = await resp.json(); } catch (_) {}
+      return { httpStatus: resp.status, ok: resp.ok, data: data || {} };
+    },
+
+    async signOutFirebase() {
+      try {
+        const authApi = (global.firebase && typeof global.firebase.auth === "function") ? global.firebase.auth() : auth;
+        if (authApi && typeof authApi.signOut === "function") {
+          await authApi.signOut();
+        }
+      } catch (_) {}
+    },
+
+    async waitForFirebaseAuth(timeoutMs) {
+      try {
+        if (!init()) return null;
+        const authApi = (global.firebase && typeof global.firebase.auth === "function") ? global.firebase.auth() : auth;
+        if (!authApi) return null;
+        if (authApi.currentUser) return authApi.currentUser;
+        if (typeof authApi.onAuthStateChanged !== "function") return null;
+        return await new Promise((resolve) => {
+          let settled = false;
+          let unsub = null;
+          const finish = (u) => {
+            if (settled) return;
+            settled = true;
+            try { if (typeof unsub === "function") unsub(); } catch (_) {}
+            resolve(u || null);
+          };
+          const timer = setTimeout(() => finish(authApi.currentUser || null), Number(timeoutMs) || 2500);
+          unsub = authApi.onAuthStateChanged((u) => {
+            clearTimeout(timer);
+            finish(u || null);
+          });
+        });
+      } catch (_) {
+        return null;
+      }
+    },
+
     // ---- AUTH & USER PROFILE ----
     async loginUser(rawUsername, rawPassword) {
       if (!init()) throw new Error(lastError || "Cloud nicht verfügbar");
       const rawUserTrim = String(rawUsername || "").trim();
-      const normalized = rawUserTrim.replace(/\s+/g, "").toLowerCase();
       const pwRaw = String(rawPassword == null ? "" : rawPassword);
-      const pwTrim = pwRaw.trim();
-      const hashedRaw = (await hashPassword(pwRaw)).toLowerCase();
-      const hashedTrim = pwTrim !== pwRaw ? (await hashPassword(pwTrim)).toLowerCase() : hashedRaw;
+      if (!rawUserTrim || !pwRaw) return { ok: false, reason: "not_found" };
 
-      const candidateDocs = [];
-      const seenIds = new Set();
-      const addDocs = (snap) => {
-        if (!snap || snap.empty) return;
-        snap.docs.forEach(d => {
-          if (!seenIds.has(d.id)) {
-            seenIds.add(d.id);
-            candidateDocs.push(d);
-          }
-        });
-      };
-
-      addDocs(await db.collection("users").where("save_username", "==", normalized).limit(10).get());
-      if (candidateDocs.length === 0) {
-        addDocs(await db.collection("users").where("view_username", "==", rawUserTrim).limit(10).get());
-      }
-      if (candidateDocs.length === 0) return { ok: false, reason: "not_found" };
-
-      let matchedDoc = null;
-      for (const doc of candidateDocs) {
-        const data = doc.data() || {};
-        const storedPw = String(data.password || "").trim();
-        const storedLower = storedPw.toLowerCase();
-        const pwMatches =
-          (storedPw.length > 0 && (
-            storedLower === hashedRaw ||
-            storedLower === hashedTrim ||
-            storedPw === pwRaw ||
-            storedPw === pwTrim
-          ));
-        if (pwMatches) {
-          matchedDoc = doc;
-          break;
+      const bridge = await this._callAuthBridge("/api/auth/login-user", "POST", {
+        username: rawUserTrim,
+        password: pwRaw,
+        isAlreadyHashed: false
+      });
+      const res = bridge.data || {};
+      if (!bridge.ok || !res.ok) {
+        if (res.reason === "not_found" || res.reason === "wrong_password" || res.reason === "blocked") {
+          return { ok: false, reason: res.reason, errorGerman: res.errorGerman || "" };
         }
+        throw new Error(res.errorGerman || `Anmeldung fehlgeschlagen (HTTP ${bridge.httpStatus}).`);
       }
-      if (!matchedDoc) return { ok: false, reason: "wrong_password" };
-      const matchedData = matchedDoc.data() || {};
-      if (matchedData.isBlocked) return { ok: false, reason: "blocked" };
 
-      const mapped = mapFirestoreUser(matchedDoc.id, matchedData);
-      try {
-        await db.collection("users").doc(matchedDoc.id).update({ isOnline: true });
-      } catch (_) {}
+      await this._signInWithCustomToken(res.customToken);
+      const mapped = mapFirestoreUser(res.docId || res.uid, res.user || {});
       return { ok: true, user: mapped };
     },
 
@@ -2130,6 +2171,12 @@
 
     async hasWebToolAdmin() {
       if (!init()) throw new Error(lastError || "Cloud nicht verfügbar");
+      try {
+        const bridge = await this._callAuthBridge("/api/auth/bootstrap-status", "GET", null);
+        if (bridge.ok && bridge.data && bridge.data.ok) {
+          return Boolean(bridge.data.hasWebToolAdmin);
+        }
+      } catch (_) {}
       const snap = await db.collection("webtool_admins").limit(1).get();
       return !snap.empty;
     },
@@ -2211,63 +2258,25 @@
     async loginWebToolAdmin(rawUsername, rawPassword) {
       if (!init()) throw new Error(lastError || "Cloud nicht verfügbar");
       const rawUserTrim = String(rawUsername || "").trim();
-      const normalized = rawUserTrim.replace(/\s+/g, "").toLowerCase();
-      if (!normalized) return { ok: false, reason: "not_found" };
       const pwRaw = String(rawPassword == null ? "" : rawPassword);
-      const pwTrim = pwRaw.trim();
-      const hashedRaw = (await hashPassword(pwRaw)).toLowerCase();
-      const hashedTrim = pwTrim !== pwRaw ? (await hashPassword(pwTrim)).toLowerCase() : hashedRaw;
+      if (!rawUserTrim || !pwRaw) return { ok: false, reason: "not_found" };
 
-      const candidateDocs = [];
-      const seenIds = new Set();
-      const addDocs = (snap) => {
-        if (!snap || snap.empty) return;
-        snap.docs.forEach(d => {
-          if (!seenIds.has(d.id)) {
-            seenIds.add(d.id);
-            candidateDocs.push(d);
-          }
-        });
-      };
-
-      addDocs(await db.collection("webtool_admins").where("save_username", "==", normalized).limit(10).get());
-      if (candidateDocs.length === 0) {
-        addDocs(await db.collection("webtool_admins").where("view_username", "==", rawUserTrim).limit(10).get());
-      }
-      if (candidateDocs.length === 0) {
-        addDocs(await db.collection("webtool_admins").where("email", "==", rawUserTrim).limit(10).get());
-      }
-      if (candidateDocs.length === 0) return { ok: false, reason: "not_found" };
-
-      let matchedDoc = null;
-      for (const doc of candidateDocs) {
-        const data = doc.data() || {};
-        const storedPw = String(data.password || "").trim();
-        const storedLower = storedPw.toLowerCase();
-        const pwMatches =
-          storedPw.length > 0 && (
-            storedLower === hashedRaw ||
-            storedLower === hashedTrim ||
-            storedPw === pwRaw ||
-            storedPw === pwTrim
-          );
-        if (pwMatches) {
-          matchedDoc = doc;
-          break;
+      const bridge = await this._callAuthBridge("/api/auth/login-admin", "POST", {
+        username: rawUserTrim,
+        password: pwRaw
+      });
+      const res = bridge.data || {};
+      if (!bridge.ok || !res.ok) {
+        if (res.reason === "not_found" || res.reason === "wrong_password" || res.reason === "blocked") {
+          return { ok: false, reason: res.reason, errorGerman: res.errorGerman || "" };
         }
+        throw new Error(res.errorGerman || `Admin-Anmeldung fehlgeschlagen (HTTP ${bridge.httpStatus}).`);
       }
-      if (!matchedDoc) return { ok: false, reason: "wrong_password" };
 
-      const d = matchedDoc.data() || {};
-      if (d.isBlocked) return { ok: false, reason: "blocked" };
-
-      try {
-        await db.collection("webtool_admins").doc(matchedDoc.id).update({ lastLoginAt: Date.now() });
-      } catch (_) {}
-
+      await this._signInWithCustomToken(res.customToken);
       return {
         ok: true,
-        user: mapWebToolAdminDoc(matchedDoc.id, Object.assign({}, d, { lastLoginAt: Date.now() }))
+        user: mapWebToolAdminDoc(res.uid, Object.assign({}, res.admin || {}, { lastLoginAt: Date.now() }))
       };
     },
 
@@ -4929,7 +4938,24 @@
 
     async registerUser({ firstName, lastName, email, displayName, password, isMember, contract, accountStatus, accountStatusUpdatedBy }) {
       if (!init()) throw new Error(lastError || "Cloud nicht verfügbar");
-      const saveUsername = displayName.replace(/\s+/g, "").toLowerCase();
+      const saveUsername = String(displayName || "").replace(/\s+/g, "").toLowerCase();
+      const authApi = (global.firebase && typeof global.firebase.auth === "function") ? global.firebase.auth() : auth;
+      if (!authApi || !authApi.currentUser) {
+        const bridge = await this._callAuthBridge("/api/auth/register-user", "POST", {
+          firstName,
+          lastName,
+          email,
+          view_username: displayName,
+          save_username: saveUsername,
+          password
+        });
+        const res = bridge.data || {};
+        if (!bridge.ok || !res.ok) {
+          throw new Error(res.errorGerman || "Registrierung fehlgeschlagen.");
+        }
+        await this._signInWithCustomToken(res.customToken);
+        return mapFirestoreUser(res.docId || res.uid, res.user || {});
+      }
       const dup = await db.collection("users").where("save_username", "==", saveUsername).limit(1).get();
       if (!dup.empty) throw new Error("Dieser Nutzername ist bereits vergeben.");
 

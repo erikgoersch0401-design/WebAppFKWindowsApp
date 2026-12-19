@@ -4274,7 +4274,7 @@ Hier findest du Informationen zu deinem Studio – also genau dem Standort, an d
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-storage-compat.js"></script>
 <script src="cloud-config.local.js"></script>
-<script src="cloud-sync.js?v=20261219l"></script>
+<script src="cloud-sync.js?v=20261219m"></script>
 <script src="bitme-engine.js?v=20261219l"></script>
 <script src="unified-bot.js?v=20261217x"></script>
 <script src="emoji-catalog.js?v=20261216a"></script>
@@ -12716,7 +12716,10 @@ function logoutToLogin(opts) {
   if (!skipOffline && cloudConnected && window.FKCloud && currentUser && currentUser.uid && !currentUser.isGuest) {
     window.FKCloud.setOffline(currentUser.uid);
   }
-  if (window.FKCloud) window.FKCloud.clearListeners();
+  if (window.FKCloud) {
+    window.FKCloud.clearListeners();
+    if (typeof window.FKCloud.signOutFirebase === "function") window.FKCloud.signOutFirebase();
+  }
   if (window.FKWebAppExperience && typeof window.FKWebAppExperience.stopSubscriptions === "function") {
     window.FKWebAppExperience.stopSubscriptions();
   }
@@ -14900,6 +14903,16 @@ window.addEventListener("message", ev => {
   if (stayUid) {
     const savedLocal = users.find(u => u.uid === stayUid && !u.isGuest && u.isStayLoggedIn);
     if (cloudConnected && window.FKCloud) {
+      const fbUser = (typeof window.FKCloud.waitForFirebaseAuth === "function")
+        ? await window.FKCloud.waitForFirebaseAuth(2500)
+        : null;
+      if (!fbUser) {
+        localStorage.removeItem("fk_webapp_stay_uid");
+        document.getElementById("loginScreen").classList.remove("hidden");
+        document.getElementById("appShell").classList.add("hidden");
+        showToast("Bitte einmalig neu anmelden, um die sichere Cloud-Sitzung zu aktivieren.");
+        return;
+      }
       if (typeof window.FKCloud.verifyUserExistsOnServer === "function") {
         const check = await window.FKCloud.verifyUserExistsOnServer(savedLocal || stayUid);
         if (check && check.exists === false) {
