@@ -2624,8 +2624,15 @@ html.light .exp-comm-role-badge.is-fr{color:#1d4ed8}
 
     <div class="wa-sys-box" style="margin-bottom:0">
       <h3>App-Updater</h3>
-      <div class="wa-sys-stat" id="waUpdaterVersionBox">Version wird ermittelt…</div>
-      <div class="wa-sys-note" id="waUpdaterStatusNote">Tippe auf „Nach Updates suchen“, um den aktuellen GitHub-Stand zu prüfen.</div>
+      <div class="wa-sys-stat" id="waUpdaterVersionBox">Installiert: Version wird ermittelt…</div>
+      <div class="wa-sys-note" id="waUpdaterLiveChecking" style="display:none;background:rgba(59,130,246,0.16);color:#93c5fd;padding:7px 10px;border-radius:8px;font-weight:700;margin-bottom:8px">Prüfe gerade …</div>
+      <div class="wa-sys-stat" id="waUpdaterLiveCard" style="font-size:12px;line-height:1.5;font-weight:400;margin-bottom:8px">
+        <div id="waUpdaterLastChecked"><strong>Zuletzt ausgelesen:</strong> noch keine erfolgreiche Prüfung durchgeführt</div>
+        <div id="waUpdaterLastUpdated" style="color:var(--mut)"><strong>Zuletzt geupdatet:</strong> noch kein Update über den Updater installiert</div>
+        <div id="waUpdaterNextAutoCheck" style="color:var(--mut)"><strong>Nächster automatischer Check:</strong> beim App-Start &amp; im Hintergrund-Takt (Desktop) bzw. live im Browser</div>
+        <div id="waUpdaterLatestRelease"><strong>Neuestes gefundenes Release:</strong> noch kein Release erfolgreich ausgelesen</div>
+      </div>
+      <div class="wa-sys-note" id="waUpdaterStatusNote">Tippe auf „Auf Updates prüfen“, um sofort ohne Cache nach dem neuesten Stand zu suchen.</div>
       <div class="wa-prog-wrap" id="waUpdaterProgressWrap" style="display:none" aria-live="polite" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
         <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;margin-bottom:4px">
           <span id="waUpdaterProgressPhase" style="color:var(--mut)">Update wird geladen…</span>
@@ -2637,9 +2644,10 @@ html.light .exp-comm-role-badge.is-fr{color:#1d4ed8}
         </div>
       </div>
       <div class="wa-sys-row">
-        <button type="button" class="wa-sys-btn-sec" id="btnWaCheckUpdates">Nach Updates suchen</button>
+        <button type="button" class="wa-sys-btn-sec" id="btnWaCheckUpdates">Auf Updates prüfen</button>
         <button type="button" class="btn-primary" id="btnWaInstallUpdate" style="display:none;flex:1 1 160px">Update installieren</button>
       </div>
+      <div style="font-size:11px;color:var(--mut);margin-top:6px;text-align:center">Manuelle Prüfung läuft immer sofort, ohne Cache und ohne Cooldown.</div>
       <div class="wa-sys-msg" id="waUpdaterMsg"></div>
     </div>
   </div>
@@ -5303,6 +5311,73 @@ function refreshWebAppUpdaterSheet() {
     refreshWaAppUpdateNotifStatus();
   })();
 
+  const WA_UPD_META_KEY = "fk_wa_updater_live_meta_v1";
+  function loadWaUpdaterLiveMeta() {
+    try { return JSON.parse(localStorage.getItem(WA_UPD_META_KEY) || "{}") || {}; } catch (_) { return {}; }
+  }
+  function saveWaUpdaterLiveMeta(patch) {
+    const next = Object.assign({}, loadWaUpdaterLiveMeta(), patch || {});
+    try { localStorage.setItem(WA_UPD_META_KEY, JSON.stringify(next)); } catch (_) {}
+    return next;
+  }
+  function formatWaBerlinTs(msOrIso, withSeconds) {
+    if (!msOrIso) return "";
+    try {
+      const d = new Date(msOrIso);
+      if (isNaN(d.getTime())) return "";
+      const opts = { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" };
+      if (withSeconds) opts.second = "2-digit";
+      return d.toLocaleString("de-DE", opts) + " Uhr (MEZ)";
+    } catch (_) { return ""; }
+  }
+  function renderWaUpdaterLiveCard(isCheckingNow, checkingStartMs) {
+    const meta = loadWaUpdaterLiveMeta();
+    const liveChkEl = document.getElementById("waUpdaterLiveChecking");
+    const lastChkEl = document.getElementById("waUpdaterLastChecked");
+    const lastUpdEl = document.getElementById("waUpdaterLastUpdated");
+    const nextAutoEl = document.getElementById("waUpdaterNextAutoCheck");
+    const latestRelEl = document.getElementById("waUpdaterLatestRelease");
+
+    if (liveChkEl) {
+      if (isCheckingNow) {
+        liveChkEl.textContent = "Prüfe gerade … (Start: " + formatWaBerlinTs(checkingStartMs || Date.now(), true) + " · manuell, ohne Cache & ohne Cooldown)";
+        liveChkEl.style.display = "";
+      } else {
+        liveChkEl.style.display = "none";
+      }
+    }
+    if (lastChkEl) {
+      const ts = formatWaBerlinTs(meta.lastCheckedAt, false);
+      const src = meta.lastCheckedSource ? (" · Quelle: " + meta.lastCheckedSource) : "";
+      lastChkEl.innerHTML = ts
+        ? ("<strong>Zuletzt ausgelesen:</strong> " + ts + src)
+        : "<strong>Zuletzt ausgelesen:</strong> noch keine erfolgreiche Prüfung durchgeführt";
+    }
+    if (lastUpdEl) {
+      const ts = formatWaBerlinTs(meta.lastUpdatedAt, false);
+      const ver = meta.lastUpdatedVersion ? (" (" + meta.lastUpdatedVersion + ")") : "";
+      lastUpdEl.innerHTML = ts
+        ? ("<strong>Zuletzt geupdatet:</strong> " + ts + ver + " · Quelle: App-Updater")
+        : "<strong>Zuletzt geupdatet:</strong> noch kein Update über den Updater installiert";
+    }
+    if (nextAutoEl) {
+      const bridge = window.FKAppDesktop || window.FKDesktop;
+      const isDesktop = Boolean(bridge && typeof bridge.checkForUpdates === "function");
+      nextAutoEl.innerHTML = isDesktop
+        ? "<strong>Nächster automatischer Check:</strong> beim App-Start &amp; periodisch im Hintergrund (Desktop-Takt); manuelle Prüfung jederzeit sofort"
+        : "<strong>Nächster automatischer Check:</strong> Browser lädt bei Seitenaufruf live; manuelle Prüfung jederzeit sofort";
+    }
+    if (latestRelEl) {
+      if (meta.latestReleaseLabel) {
+        const pubPart = meta.latestReleasePublished ? (" · veröffentlicht: " + meta.latestReleasePublished) : "";
+        const srcPart = meta.lastCheckedSource ? (" · Quelle: " + meta.lastCheckedSource) : "";
+        latestRelEl.innerHTML = "<strong>Neuestes gefundenes Release:</strong> " + meta.latestReleaseLabel + pubPart + srcPart;
+      } else {
+        latestRelEl.innerHTML = "<strong>Neuestes gefundenes Release:</strong> noch kein Release erfolgreich ausgelesen";
+      }
+    }
+  }
+
   function applyWaUpdateBadge(res) {
     const badgeIds = ["waLoginMenuUpdateBadge", "waMainMenuUpdateBadge", "waLoginSheetUpdBadge", "waMenuHeaderUpdBadge"];
     const banner = document.getElementById("waUpdateBanner");
@@ -5311,9 +5386,23 @@ function refreshWebAppUpdaterSheet() {
     const noteEl = document.getElementById("waUpdaterStatusNote");
 
     const notifPrefs = loadWaNotifPrefs();
-    notifPrefs.lastCheckAt = Date.now();
-    saveWaNotifPrefs(notifPrefs);
-    refreshWaAppUpdateNotifStatus();
+    if (res && res.ok) {
+      const nowMs = Number(res.checkedAtMillis) || Date.now();
+      const remVer = res.remoteVersion || res.currentVersion || "1.0.0";
+      const remSha = res.remoteShortSha ? (" (" + res.remoteShortSha + ")") : "";
+      const src = res.source || "GitHub Releases & Compare API";
+      const pub = res.remoteDateBerlin || formatWaBerlinTs(res.remoteDate, false);
+      notifPrefs.lastCheckAt = nowMs;
+      saveWaNotifPrefs(notifPrefs);
+      saveWaUpdaterLiveMeta({
+        lastCheckedAt: nowMs,
+        lastCheckedSource: src,
+        latestReleaseLabel: "v" + remVer + remSha,
+        latestReleasePublished: pub || ""
+      });
+      renderWaUpdaterLiveCard(false, 0);
+      refreshWaAppUpdateNotifStatus();
+    }
 
     if (!res || !res.ok || !res.hasUpdate) {
       badgeIds.forEach(id => { const el = document.getElementById(id); if (el) el.style.display = "none"; });
@@ -5338,9 +5427,15 @@ function refreshWebAppUpdaterSheet() {
     }
     if (noteEl && res.remoteVersion) {
       const remSha = res.remoteShortSha ? (" (" + res.remoteShortSha + ")") : "";
-      noteEl.textContent = (count === 1 ? "1 neues Update" : (count + " neue Updates")) + " verfügbar: v" + res.remoteVersion + remSha;
+      const src = res.source || "GitHub Releases & Compare API";
+      const pub = res.remoteDateBerlin || formatWaBerlinTs(res.remoteDate, false);
+      const pubPart = pub ? (", veröffentlicht am " + pub) : "";
+      const ts = res.checkedAtBerlin || formatWaBerlinTs(Date.now(), false);
+      noteEl.textContent = "Neues Update gefunden: v" + res.remoteVersion + remSha + pubPart + " (" + (count === 1 ? "1 neuer Commit" : (count + " neue Commits")) + " · Quelle: " + src + ", geprüft am " + ts + ").";
     }
   }
+
+  renderWaUpdaterLiveCard(false, 0);
 
   const waBannerOpenBtn = document.getElementById("btnWaBannerOpenUpdater");
   const waBannerDismissBtn = document.getElementById("btnWaBannerDismiss");
@@ -5374,9 +5469,37 @@ function refreshWebAppUpdaterSheet() {
       const noteEl = document.getElementById("waUpdaterStatusNote");
       const msgEl = document.getElementById("waUpdaterMsg");
       if (msgEl) msgEl.textContent = "";
+      const startMs = Date.now();
+      renderWaUpdaterLiveCard(true, startMs);
       const bridge = window.FKAppDesktop || window.FKDesktop;
       if (!bridge || typeof bridge.checkForUpdates !== "function") {
-        if (noteEl) noteEl.textContent = "Im Browser ist stets die aktuell ausgelieferte WebApp aktiv.";
+        try {
+          const resp = await fetch("https://api.github.com/repos/erikgoersch0401-design/FitnessKindV6/releases/latest?_cb=" + startMs, {
+            cache: "no-store",
+            headers: { Accept: "application/vnd.github+json" }
+          });
+          if (resp.ok) {
+            const rel = await resp.json();
+            const tag = String(rel.tag_name || rel.name || "").trim();
+            const pub = formatWaBerlinTs(rel.published_at, false);
+            const chkTs = formatWaBerlinTs(Date.now(), false);
+            saveWaUpdaterLiveMeta({
+              lastCheckedAt: Date.now(),
+              lastCheckedSource: "GitHub Releases (Android-Release-Stand)",
+              latestReleaseLabel: tag || "v2.1",
+              latestReleasePublished: pub
+            });
+            if (noteEl) {
+              noteEl.textContent = "Kein Browser-Update nötig (WebApp läuft live); neuestes Android-Release ist " + (tag || "aktuell") + (pub ? (", veröffentlicht am " + pub) : "") + ", geprüft am " + chkTs + " (Quelle: GitHub Releases).";
+            }
+          } else {
+            if (noteEl) noteEl.textContent = "GitHub-Abruf fehlgeschlagen (HTTP " + resp.status + "). Ursache: Server oder API-Limit. Nächster Schritt: In einer Minute erneut auf „Auf Updates prüfen“ tippen. Letzter erfolgreicher Stand bleibt oben sichtbar.";
+          }
+        } catch (_) {
+          if (noteEl) noteEl.textContent = "Update-Prüfung im Browser fehlgeschlagen (keine Verbindung zu GitHub). Nächster Schritt: Internetverbindung prüfen und erneut tippen. Letzter erfolgreicher Stand bleibt oben sichtbar.";
+        } finally {
+          renderWaUpdaterLiveCard(false, 0);
+        }
         if (instBtn) {
           instBtn.textContent = "Seite neu laden";
           instBtn.style.display = "";
@@ -5385,11 +5508,11 @@ function refreshWebAppUpdaterSheet() {
         return;
       }
       checkBtn.disabled = true;
-      if (noteEl) noteEl.textContent = "Prüfe GitHub auf neue Versionen…";
+      if (noteEl) noteEl.textContent = "Prüfe GitHub auf neue Versionen (ohne Cache)…";
       try {
         const res = await bridge.checkForUpdates();
         if (!res || !res.ok) {
-          if (noteEl) noteEl.textContent = (res && res.error) ? res.error : "Update-Prüfung fehlgeschlagen.";
+          if (noteEl) noteEl.textContent = (res && res.error) ? (res.error + " (Letzter erfolgreicher Auslese-Stand bleibt oben sichtbar.)") : "Update-Prüfung fehlgeschlagen. Nächster Schritt: Internetverbindung prüfen und erneut auf „Auf Updates prüfen“ tippen.";
           return;
         }
         applyWaUpdateBadge(res);
@@ -5397,25 +5520,28 @@ function refreshWebAppUpdaterSheet() {
         const remVer = res.remoteVersion || curVer;
         const remSha = res.remoteShortSha ? (" (" + res.remoteShortSha + ")") : "";
         const msgPart = res.remoteMessage ? (" · " + res.remoteMessage) : "";
-        const src = res.source || "GitHub Compare API";
-        const ts = res.checkedAtBerlin || (new Date().toLocaleString("de-DE", { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) + " Uhr (MEZ)");
+        const src = res.source || "GitHub Releases & Compare API";
+        const pub = res.remoteDateBerlin || formatWaBerlinTs(res.remoteDate, false);
+        const pubPart = pub ? (", veröffentlicht am " + pub) : "";
+        const ts = res.checkedAtBerlin || formatWaBerlinTs(Date.now(), false);
         if (res.hasUpdate) {
           const count = Math.max(1, Number(res.updateCount) || 1);
-          if (noteEl) noteEl.textContent = (count === 1 ? "1 neuer Commit" : (count + " neue Commits")) + " verfügbar: v" + remVer + remSha + msgPart + " · Quelle: " + src + " · Stand: " + ts;
+          if (noteEl) noteEl.textContent = "Neues Update gefunden: v" + remVer + remSha + pubPart + msgPart + " (" + (count === 1 ? "1 neuer Commit" : (count + " neue Commits")) + " · Quelle: " + src + ", geprüft am " + ts + ").";
           if (instBtn) {
             instBtn.textContent = res.canAutoUpdate ? "Update jetzt installieren" : "Auf GitHub öffnen";
             instBtn.style.display = "";
           }
         } else {
-          if (noteEl) noteEl.textContent = "Aktuellster Stand installiert (v" + curVer + remSha + msgPart + ") · Quelle: " + src + " · Stand: " + ts;
+          if (noteEl) noteEl.textContent = "Kein neueres Update: neuestes Release ist v" + curVer + remSha + pubPart + ", geprüft am " + ts + " (Quelle: " + src + ").";
           if (instBtn) {
             instBtn.style.display = res.canAutoUpdate ? "" : "none";
             instBtn.textContent = "Setup / Sync erneut ausführen";
           }
         }
       } catch (err) {
-        if (noteEl) noteEl.textContent = "Fehler bei Update-Prüfung: " + (err && err.message ? err.message : String(err));
+        if (noteEl) noteEl.textContent = "Fehler bei Update-Prüfung: " + (err && err.message ? err.message : String(err)) + " · Nächster Schritt: Internetverbindung prüfen und erneut tippen.";
       } finally {
+        renderWaUpdaterLiveCard(false, 0);
         checkBtn.disabled = false;
       }
     };
@@ -5432,8 +5558,10 @@ function refreshWebAppUpdaterSheet() {
       try {
         const res = await bridge.installAppUpdate();
         if (res && res.ok) {
+          saveWaUpdaterLiveMeta({ lastUpdatedAt: Date.now(), lastUpdatedVersion: res.version || "" });
+          renderWaUpdaterLiveCard(false, 0);
           applyWaUpdateProgress({ percent: 100, active: false, done: true });
-          if (msgEl) { msgEl.style.color = "#4caf50"; msgEl.textContent = res.message || "✓ Setup-Installer wurde gestartet."; }
+          if (msgEl) { msgEl.style.color = "#4caf50"; msgEl.textContent = res.message || "Setup-Installer wurde gestartet."; }
         } else if (res && res.fallbackUrl) {
           applyWaUpdateProgress(null);
           if (msgEl) { msgEl.style.color = "#f59e0b"; msgEl.textContent = res.error || "GitHub-Seite wird geöffnet…"; }

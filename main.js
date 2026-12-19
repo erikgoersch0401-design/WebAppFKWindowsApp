@@ -487,9 +487,11 @@ async function checkForUpdates() {
     if (!hasUpdate) hasUpdate = codeChanged;
   }
   const updateCount = hasUpdate ? Math.max(1, codeCommitCount || 1) : 0;
+  const checkedAtMillis = Date.now();
   let checkedAtBerlin = "";
+  let remoteDateBerlin = "";
   try {
-    checkedAtBerlin = new Date().toLocaleString("de-DE", {
+    checkedAtBerlin = new Date(checkedAtMillis).toLocaleString("de-DE", {
       timeZone: "Europe/Berlin",
       day: "2-digit",
       month: "2-digit",
@@ -498,7 +500,22 @@ async function checkForUpdates() {
       minute: "2-digit"
     }) + " Uhr (MEZ)";
   } catch (_) {
-    checkedAtBerlin = new Date().toISOString();
+    checkedAtBerlin = new Date(checkedAtMillis).toISOString();
+  }
+  if (remoteDate) {
+    try {
+      const rd = new Date(remoteDate);
+      if (!isNaN(rd.getTime())) {
+        remoteDateBerlin = rd.toLocaleString("de-DE", {
+          timeZone: "Europe/Berlin",
+          day: "2-digit",
+          month: "2-digit",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit"
+        }) + " Uhr (MEZ)";
+      }
+    } catch (_) {}
   }
 
   return {
@@ -511,10 +528,12 @@ async function checkForUpdates() {
     remoteCommit,
     remoteShortSha: remoteCommit.slice(0, 7),
     remoteDate,
+    remoteDateBerlin,
     remoteMessage,
     hasUpdate,
     updateCount,
     source: ghExe ? "GitHub Releases & Compare API" : "Git Remote",
+    checkedAtMillis,
     checkedAtBerlin,
     hasReleaseExe,
     releaseTag,
