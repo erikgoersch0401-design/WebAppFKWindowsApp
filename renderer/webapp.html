@@ -7929,7 +7929,15 @@ function openBitMe() {
     mode: "member",
     initialConfig: currentUser.bitMeProfile || currentUser.bitme || null,
     templates: cachedBitMeTemplates,
-    sourceLabel: "Cloud (users / Storage bitme_renders)",
+    sourceLabel: "Cloud Live (Firestore bitme_templates + Firebase Storage)",
+    onRefreshTemplates: async () => {
+      if (!window.FKCloud || typeof window.FKCloud.fetchBitMeTemplatesFresh !== "function") {
+        throw new Error("Cloud-Sync aktuell nicht verbunden.");
+      }
+      const res = await window.FKCloud.fetchBitMeTemplatesFresh();
+      cachedBitMeTemplates = res.list || [];
+      return res;
+    },
     onCancel: () => {
       document.getElementById("p-bitme")?.classList.remove("on");
     },
@@ -7997,12 +8005,19 @@ function openBitMe() {
     }).catch(() => {});
   }
   if (!unsubWebAppBitMeTemplates && window.FKCloud && typeof window.FKCloud.subscribeBitMeTemplates === "function") {
-    unsubWebAppBitMeTemplates = window.FKCloud.subscribeBitMeTemplates(list => {
-      cachedBitMeTemplates = list || [];
-      if (activeWebAppBitMeEditor && typeof activeWebAppBitMeEditor.setTemplates === "function") {
-        activeWebAppBitMeEditor.setTemplates(cachedBitMeTemplates);
+    unsubWebAppBitMeTemplates = window.FKCloud.subscribeBitMeTemplates(
+      (list, meta) => {
+        cachedBitMeTemplates = list || [];
+        if (activeWebAppBitMeEditor && typeof activeWebAppBitMeEditor.setTemplates === "function") {
+          activeWebAppBitMeEditor.setTemplates(cachedBitMeTemplates, meta);
+        }
+      },
+      err => {
+        if (activeWebAppBitMeEditor && typeof activeWebAppBitMeEditor.setTemplatesError === "function") {
+          activeWebAppBitMeEditor.setTemplatesError("Cloud-Sprites konnten nicht geladen werden (" + (err && err.message ? err.message : "Verbindungsfehler") + "). Nächster Schritt: Internetverbindung prüfen und auf „Cloud neu laden“ klicken.");
+        }
       }
-    });
+    );
   }
 }
 

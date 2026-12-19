@@ -537,11 +537,17 @@
     if (raw.layer && typeof raw.layer === "object") Object.assign(flat, raw.layer);
     if (raw.acc && typeof raw.acc === "object") Object.assign(flat, raw.acc);
     if (raw.selfie && typeof raw.selfie === "object") Object.assign(flat, raw.selfie);
+    const rawCloudModel = (raw.cloudModel && typeof raw.cloudModel === "object") ? Object.assign({}, raw.cloudModel) : null;
     delete flat.face;
     delete flat.layer;
     delete flat.acc;
     delete flat.selfie;
     const out = Object.assign({}, d, flat);
+    if (rawCloudModel && (rawCloudModel.spriteFullUrl || rawCloudModel.modelId)) {
+      out.cloudModel = rawCloudModel;
+    } else if (!out.cloudModel || (!out.cloudModel.spriteFullUrl && !out.cloudModel.modelId)) {
+      out.cloudModel = null;
+    }
     // Abwaertskompatibilitaet fuer v2-Eintraege: flach-rotes Standard-Shirt auf neuen 3D-Look anheben,
     // wenn Nutzer noch kein v3-Profil gespeichert hatte (Version < 3 und default rot ohne Jacke).
     const rawVer = Number(flat.version || 0);
@@ -570,10 +576,10 @@
     return out;
   }
 
-  // Kompaktes Cloud-Schema mit exakt 27 Top-Level-Keys (Firestore Rules <= 35 Keys, 100 % verlustfrei Android/Web/Windows)
+  // Kompaktes Cloud-Schema (27-28 Top-Level-Keys, Firestore Rules <= 35 Keys, 100 % verlustfrei Android/Web/Windows)
   function toCloudProfile(raw) {
     const c = normalizeConfig(raw);
-    return {
+    const payload = {
       version: Math.max(3, Number(c.version) || 3),
       engineVersion: ENGINE_VERSION,
       license: "FitnessKind Eigenentwicklung (lizenzfrei)",
@@ -639,6 +645,17 @@
         selfieBg: c.selfieBg || "use_scene"
       }
     };
+    if (c.cloudModel && (c.cloudModel.spriteFullUrl || c.cloudModel.modelId)) {
+      payload.cloudModel = {
+        modelId: String(c.cloudModel.modelId || ""),
+        title: String(c.cloudModel.title || ""),
+        spriteFullUrl: String(c.cloudModel.spriteFullUrl || ""),
+        spriteHeadUrl: String(c.cloudModel.spriteHeadUrl || ""),
+        catalogVersion: String(c.cloudModel.catalogVersion || ""),
+        syncedAtBerlin: String(c.cloudModel.syncedAtBerlin || "")
+      };
+    }
+    return payload;
   }
 
   function cloneConfig(cfg) {
@@ -915,6 +932,92 @@
     ctx.restore();
   }
 
+  // ---------------------------------------------------------------------------
+  // CLOUD-SPRITE 2D CACHE & COMPOSITING (kein GLB/STL im Client, kein 3D)
+  // ---------------------------------------------------------------------------
+  const cloudSpriteImgCache = new Map();
+
+  function selectCloudSpriteUrl(cfg, view) {
+    const cm = cfg && cfg.cloudModel && typeof cfg.cloudModel === "object" ? cfg.cloudModel : null;
+    if (!cm) return "";
+    const full = String(cm.spriteFullUrl || "").trim();
+    const head = String(cm.spriteHeadUrl || "").trim();
+    if (!full && !head) return "";
+    if (view === "face" || view === "head" || view === "selfie") return head || full;
+    return full || head;
+  }
+
+  function loadCloudSpriteImage(url) {
+    const clean = String(url || "").trim();
+    if (!clean || !clean.startsWith("https://")) return Promise.resolve(null);
+    const cached = cloudSpriteImgCache.get(clean);
+    if (cached && cached.status === "ok" && cached.img) return Promise.resolve(cached.img);
+    if (cached && cached.promise) return cached.promise;
+    const entry = { status: "loading", img: null, promise: null };
+    entry.promise = new Promise(resolve => {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => {
+        entry.status = "ok";
+        entry.img = img;
+        resolve(img);
+      };
+      img.onerror = () => {
+        entry.status = "err";
+        entry.img = null;
+        resolve(null);
+      };
+      img.src = clean;
+    });
+    cloudSpriteImgCache.set(clean, entry);
+    return entry.promise;
+  }
+
+  function getCachedCloudSpriteImage(url) {
+    const clean = String(url || "").trim();
+    const entry = clean ? cloudSpriteImgCache.get(clean) : null;
+    return (entry && entry.status === "ok" && entry.img) ? entry.img : null;
+  }
+
+  function drawCloudSpriteOnCanvas(ctx, img, S, H, view, activeBg) {
+    const sw = img.naturalWidth || img.width || 512;
+    const sh = img.naturalHeight || img.height || 512;
+    if (sw <= 0 || sh <= 0) return;
+
+    if (view === "full" && activeBg !== "transparent") {
+      ctx.save();
+      ctx.translate(S * 0.50, H * 0.90);
+      ctx.scale(1, 0.30);
+      const rg = ctx.createRadialGradient(0, 0, 2, 0, 0, S * 0.24);
+      rg.addColorStop(0, "rgba(0,0,0,0.38)");
+      rg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.arc(0, 0, S * 0.24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    let sx = 0, sy = 0, sW = sw, sH = sh;
+    if (view === "upper") {
+      sx = Math.round(sw * 0.14); sy = Math.round(sh * 0.02);
+      sW = Math.round(sw * 0.72); sH = Math.round(sh * 0.60);
+    } else if (view === "lower") {
+      sx = Math.round(sw * 0.16); sy = Math.round(sh * 0.44);
+      sW = Math.round(sw * 0.68); sH = Math.round(sh * 0.54);
+    } else if (view === "shoes") {
+      sx = Math.round(sw * 0.22); sy = Math.round(sh * 0.72);
+      sW = Math.round(sw * 0.56); sH = Math.round(sh * 0.28);
+    }
+    const padX = (view === "face" || view === "head" || view === "selfie") ? S * 0.05 : S * 0.06;
+    const padY = H * 0.06;
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(img, sx, sy, sW, sH, padX, padY, S - padX * 2, H - padY * 2);
+    ctx.restore();
+  }
+
   function drawBitMe(canvas, rawConfig, options) {
     const cfg = normalizeConfig(rawConfig);
     const opts = options || {};
@@ -928,6 +1031,24 @@
     // 1. Hintergrund / Szenerie (im Selfie-Modus optional getrennter Selfie-Hintergrund)
     const activeBg = opts.overrideBg || (view === "selfie" && cfg.selfieBg && cfg.selfieBg !== "use_scene" ? cfg.selfieBg : cfg.bgStyle);
     drawSceneBackground(ctx, activeBg, Math.max(S, H));
+
+    // 1b. Cloud-Sprite Rendering (einheitliche 512x512 2D-PNG-Sprites direkt aus Firebase Storage)
+    const spriteUrl = selectCloudSpriteUrl(cfg, view);
+    if (spriteUrl) {
+      const spriteImg = opts.cloudSpriteImg || getCachedCloudSpriteImage(spriteUrl);
+      if (spriteImg) {
+        drawCloudSpriteOnCanvas(ctx, spriteImg, S, H, view, activeBg);
+        return;
+      }
+      // Asynchron nachladen & Canvas automatisch neu zeichnen (kein leeres/schwarzes Bild)
+      loadCloudSpriteImage(spriteUrl).then(loaded => {
+        if (loaded && typeof opts.onSpriteReady === "function") {
+          opts.onSpriteReady(loaded);
+        } else if (loaded && canvas && canvas.getContext) {
+          drawBitMe(canvas, cfg, Object.assign({}, opts, { cloudSpriteImg: loaded }));
+        }
+      });
+    }
 
     // 2. Einheitliche Kamera-Transformation (Zoom: full / upper / face / selfie)
     // Wichtig: Fuer Cloud-Speicherung (opts.forceUniformMap) immer 100 % einheitlicher Massstab!
@@ -2526,10 +2647,14 @@
   }
 
   function renderToPngBlob(config) {
-    return new Promise((resolve, reject) => {
+    const view = (config && config.cameraView === "selfie") ? "selfie" : "full";
+    const spriteUrl = selectCloudSpriteUrl(config, view);
+    const spritePromise = spriteUrl ? loadCloudSpriteImage(spriteUrl) : Promise.resolve(null);
+    return spritePromise.then(cloudSpriteImg => new Promise((resolve, reject) => {
       const c = renderToCanvas(config, CANVAS_SIZE, {
-        cameraView: config.cameraView === "selfie" ? "selfie" : "full",
-        forceUniformMap: true
+        cameraView: view,
+        forceUniformMap: true,
+        cloudSpriteImg: cloudSpriteImg || undefined
       });
       const dataUrl = c.toDataURL("image/png");
       if (c.toBlob) {
@@ -2543,7 +2668,7 @@
         for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
         resolve({ blob: new Blob([arr], { type: "image/png" }), ext: "png", dataUrl });
       }
-    });
+    }));
   }
 
   // Kompakter Pure-JS GIF89a Encoder (6 Frames, 256x256, 6x6x6 Web-Palette + Transparenz)
@@ -2768,13 +2893,17 @@
     let savedSnapshot = JSON.stringify(cfg);
     let undoStack = [];
     let redoStack = [];
-    let mainTab = "fashion"; // fashion | wardrobe | avatar | selfie | pet | scene | render
+    let mainTab = "fashion"; // cloud_models | fashion | wardrobe | avatar | selfie | pet | scene | render
+    let cloudCategoryFilter = "all";
     let fashionFilter = "all"; // all | sport | street | casual | saved | cloud
     let wardrobeCat = "top"; // top | jacket | bottom | dress | shoes | sport | glasses | headwear | watch | backpack | jewelry
     let avatarCat = "face_cam"; // face_cam | hair | beard_piercing | skin_ears | eyes_brows | nose_mouth | body
     let selfieCat = "poses"; // poses | framing | bg
     let sceneCat = "places"; // places | gradients | poses
     let templatesList = Array.isArray(opts.templates) ? opts.templates.slice() : [];
+    let templatesMeta = { source: opts.sourceLabel || "Cloud Firestore (bitme_templates) + Firebase Storage", syncedAt: 0 };
+    let templatesError = "";
+    let cloudRefreshing = false;
     let aiCfg = Object.assign({ provider: "none", endpointUrl: "", modelName: "", maskedKey: "" }, opts.aiProviderCfg || {});
     let dirty = false;
 
@@ -2867,8 +2996,22 @@
       });
     }
 
+    function getSortedCloudModels() {
+      return (templatesList || [])
+        .filter(t => t && ((t.config && t.config.cloudModel && t.config.cloudModel.spriteFullUrl) || t.imageUrl))
+        .slice()
+        .sort((a, b) => {
+          const ia = Number((a.config && a.config.cloudModel && a.config.cloudModel.index) || 999);
+          const ib = Number((b.config && b.config.cloudModel && b.config.cloudModel.index) || 999);
+          if (ia !== ib) return ia - ib;
+          return Number(b.updatedAt || 0) - Number(a.updatedAt || 0);
+        });
+    }
+
     function renderMainTabs() {
+      const cloudCount = getSortedCloudModels().length;
       const tabs = [
+        { id: "cloud_models", label: cloudCount > 0 ? `Cloud-Sprites (${cloudCount})` : "Cloud-Sprites", icon: ICONS.spark },
         { id: "fashion", label: "Fashion", icon: ICONS.fashion },
         { id: "wardrobe", label: "Kleiderschrank", icon: ICONS.wardrobe },
         { id: "avatar", label: "Avatar", icon: ICONS.avatar },
@@ -2886,7 +3029,7 @@
         b.onclick = () => {
           mainTab = b.dataset.tab;
           // Auto-Zoom-Komfort wie im Detail-Referenzvideo
-          if (mainTab === "fashion" || mainTab === "pet" || mainTab === "scene") cfg.cameraView = "full";
+          if (mainTab === "cloud_models" || mainTab === "fashion" || mainTab === "pet" || mainTab === "scene") cfg.cameraView = "full";
           else if (mainTab === "selfie") cfg.cameraView = "selfie";
           else if (mainTab === "avatar") cfg.cameraView = avatarCat === "body" ? "full" : "face";
           renderZoomBar();
@@ -2944,8 +3087,280 @@
       return box;
     }
 
+    function renderCloudModelsPanel() {
+      const allModels = getSortedCloudModels();
+      let latestVersion = "";
+      let latestBerlin = "";
+      let latestMs = 0;
+      allModels.forEach(t => {
+        const cm = (t.config && t.config.cloudModel) || {};
+        const ms = Number(cm.syncedAtMs || t.updatedAt || 0);
+        if (ms > latestMs) {
+          latestMs = ms;
+          if (cm.catalogVersion) latestVersion = cm.catalogVersion;
+          if (cm.syncedAtBerlin) latestBerlin = cm.syncedAtBerlin;
+        }
+      });
+      if (!latestBerlin && latestMs > 0) {
+        try {
+          latestBerlin = new Date(latestMs).toLocaleString("de-DE", {
+            timeZone: "Europe/Berlin",
+            day: "2-digit", month: "2-digit", year: "numeric",
+            hour: "2-digit", minute: "2-digit"
+          }) + " Uhr (MEZ)";
+        } catch (_) {}
+      }
+      const fetchedBerlin = templatesMeta.syncedAt
+        ? (new Date(templatesMeta.syncedAt).toLocaleString("de-DE", {
+            timeZone: "Europe/Berlin",
+            day: "2-digit", month: "2-digit", year: "numeric",
+            hour: "2-digit", minute: "2-digit"
+          }) + " Uhr (MEZ)")
+        : formatBerlinNow();
+
+      const headerCard = document.createElement("div");
+      headerCard.className = "fkb-swatches-box";
+      headerCard.style.marginTop = "0";
+      headerCard.style.marginBottom = "12px";
+      headerCard.innerHTML = `
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;">
+          <div>
+            <div style="font-size:13px;font-weight:800;color:#fff;">
+              Cloud-Sprites: ${allModels.length} Modelle live aus der Cloud (512x512 PNG, kein 3D/GLB im Client)
+            </div>
+            <div style="font-size:11.5px;color:#94a3b8;margin-top:4px;line-height:1.45;">
+              <strong>Quelle:</strong> ${(templatesMeta.source || "Cloud Firestore (bitme_templates) + Firebase Storage").replace(/</g, "&lt;")}
+              ${latestVersion ? ` · <strong>Version:</strong> ${String(latestVersion).replace(/</g, "&lt;")}` : ""}<br>
+              <strong>Stand Cloud-Sync:</strong> ${latestBerlin ? String(latestBerlin).replace(/</g, "&lt;") : "Wird geladen"} · <strong>Abgerufen:</strong> ${fetchedBerlin}<br>
+              ${mode === "studio"
+                ? "<strong>Admin-Modus (Studio Manager):</strong> Du kannst Cloud-Sprites versioniert ersetzen (neue Version ersetzt Alt-Stand ohne Cache-Falle) oder loeschen."
+                : "<strong>Member-Ansicht:</strong> Nur Anzeige &amp; Auswahl. Modelle austauschen duerfen ausschliesslich Admins im Studio Manager."}
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="fkb-pill-btn primary" id="fkbBtnRefreshCloud" ${cloudRefreshing ? "disabled" : ""}>${cloudRefreshing ? "Laedt…" : "Cloud neu laden"}</button>
+            ${cfg.cloudModel && cfg.cloudModel.spriteFullUrl ? `<button type="button" class="fkb-pill-btn" id="fkbBtnClearCloudSprite">Zurueck zu 2D-BitMe</button>` : ""}
+          </div>
+        </div>
+      `;
+      panelEl.appendChild(headerCard);
+
+      const btnRef = headerCard.querySelector("#fkbBtnRefreshCloud");
+      if (btnRef) {
+        btnRef.onclick = async () => {
+          if (typeof opts.onRefreshTemplates !== "function") {
+            setStatus("Live-Sync ist aktiv (Firestore onSnapshot).", false);
+            return;
+          }
+          cloudRefreshing = true;
+          renderSubcatsAndPanel();
+          try {
+            const res = await opts.onRefreshTemplates();
+            if (res && Array.isArray(res.list)) {
+              templatesList = res.list.slice();
+              if (res.meta) templatesMeta = res.meta;
+              templatesError = "";
+              setStatus(`${getSortedCloudModels().length} Cloud-Sprites frisch vom Server geladen (${formatBerlinNow()}).`, false);
+            }
+          } catch (err) {
+            templatesError = "Cloud-Sprites konnten nicht frisch abgerufen werden (" + (err && err.message ? err.message : "Verbindungsfehler") + "). Nächster Schritt: Internetverbindung prüfen und erneut auf „Cloud neu laden“ klicken.";
+            setStatus(templatesError, true);
+          } finally {
+            cloudRefreshing = false;
+            renderMainTabs();
+            renderSubcatsAndPanel();
+          }
+        };
+      }
+      const btnClr = headerCard.querySelector("#fkbBtnClearCloudSprite");
+      if (btnClr) {
+        btnClr.onclick = () => {
+          commitChange(c => { c.cloudModel = null; });
+          setStatus("Eigener 2D-BitMe wieder aktiv.", false);
+          renderSubcatsAndPanel();
+        };
+      }
+
+      if (templatesError) {
+        const errBox = document.createElement("div");
+        errBox.setAttribute("role", "alert");
+        errBox.style.cssText = "padding:12px 14px;border-radius:12px;border:1px solid #dc2626;background:#2a1318;color:#fecaca;font-size:12.5px;margin-bottom:12px;line-height:1.45;";
+        errBox.textContent = templatesError;
+        panelEl.appendChild(errBox);
+      }
+
+      if (!allModels.length) {
+        const empty = document.createElement("div");
+        empty.style.cssText = "padding:14px;color:#94a3b8;font-size:13px;";
+        empty.textContent = templatesError
+          ? "Keine Cloud-Sprites geladen. Dein eigener 2D-BitMe bleibt ohne Einschränkung nutzbar."
+          : "Lade Cloud-Sprites aus Firestore (bitme_templates) & Firebase Storage…";
+        panelEl.appendChild(empty);
+        return;
+      }
+
+      const filtered = allModels.filter(t => {
+        const cm = (t.config && t.config.cloudModel) || {};
+        const cat = String(cm.category || "");
+        const g = String((t.config && t.config.gender) || "");
+        if (cloudCategoryFilter === "female") return cat.startsWith("female") || g === "f";
+        if (cloudCategoryFilter === "male") return cat.startsWith("male");
+        if (cloudCategoryFilter === "coach") return cat === "coach" || cat === "personal";
+        if (cloudCategoryFilter === "anatomie") return cat === "anatomie";
+        return true;
+      });
+
+      const grid = document.createElement("div");
+      grid.className = "fkb-grid";
+      if (mode === "studio") {
+        grid.style.gridTemplateColumns = "repeat(auto-fill, minmax(156px, 1fr))";
+      }
+
+      filtered.forEach(tpl => {
+        const cm = (tpl.config && tpl.config.cloudModel) || {};
+        const spriteUrl = String(cm.spriteFullUrl || tpl.imageUrl || "");
+        const headUrl = String(cm.spriteHeadUrl || spriteUrl);
+        const modelId = String(cm.modelId || tpl.id || "");
+        const title = String(cm.title || tpl.name || "Cloud-Sprite");
+        const isSel = Boolean(cfg.cloudModel && cfg.cloudModel.modelId && cfg.cloudModel.modelId === modelId);
+
+        const card = document.createElement("div");
+        card.className = "fkb-tile" + (isSel ? " on" : "");
+        card.style.cssText = "display:flex;flex-direction:column;align-items:center;gap:5px;padding:8px;cursor:pointer;position:relative;text-align:center;";
+
+        const imgWrap = document.createElement("div");
+        imgWrap.style.cssText = "width:104px;height:104px;border-radius:10px;background:radial-gradient(circle at 50% 35%,#1e293b,#0f172a);display:flex;align-items:center;justify-content:center;overflow:hidden;";
+        const img = document.createElement("img");
+        img.crossOrigin = "anonymous";
+        img.alt = title;
+        img.loading = "lazy";
+        img.style.cssText = "width:100%;height:100%;object-fit:contain;display:block;";
+        img.src = spriteUrl;
+        img.onerror = () => {
+          imgWrap.innerHTML = `<div style="font-size:10px;color:#fca5a5;padding:6px;">Sprite Ladefehler – erneut versuchen</div>`;
+        };
+        imgWrap.appendChild(img);
+        card.appendChild(imgWrap);
+
+        const lbl = document.createElement("span");
+        lbl.className = "fkb-tile-lbl";
+        lbl.textContent = cm.index ? `#${String(cm.index).padStart(2, "0")} ${title}` : title;
+        card.appendChild(lbl);
+
+        const sub = document.createElement("span");
+        sub.style.cssText = "font-size:10px;color:#94a3b8;";
+        const subParts = [];
+        if (cm.meshyDate) subParts.push(cm.meshyDate);
+        if (cm.hasStlReference) subParts.push("STL-Ref");
+        if (cm.glbSizeBytes) subParts.push((Number(cm.glbSizeBytes) / (1024 * 1024)).toFixed(1) + " MB GLB");
+        sub.textContent = subParts.join(" · ") || "Cloud-Sprite";
+        card.appendChild(sub);
+
+        if (isSel) {
+          const badge = document.createElement("span");
+          badge.className = "fkb-tile-badge";
+          badge.textContent = "OK";
+          badge.style.fontSize = "9px";
+          card.appendChild(badge);
+        }
+
+        card.onclick = () => {
+          const tCfg = normalizeConfig(tpl.config || {});
+          commitChange(c => {
+            Object.assign(c, tCfg, {
+              bgStyle: c.bgStyle,
+              selfieBg: c.selfieBg,
+              cameraView: c.cameraView,
+              savedOutfits: c.savedOutfits,
+              cloudModel: {
+                modelId,
+                title,
+                spriteFullUrl: spriteUrl,
+                spriteHeadUrl: headUrl,
+                catalogVersion: String(cm.catalogVersion || ""),
+                syncedAtBerlin: String(cm.syncedAtBerlin || "")
+              }
+            });
+          });
+          loadCloudSpriteImage(spriteUrl).then(() => redrawMain());
+          loadCloudSpriteImage(headUrl);
+          setStatus(`Cloud-Sprite „${title}“ ausgewählt (einheitlich 512x512 PNG).`, false);
+          renderSubcatsAndPanel();
+        };
+
+        // Nur Admins im Studio Manager duerfen Modelle/Sprites austauschen oder loeschen
+        if (mode === "studio") {
+          const adminRow = document.createElement("div");
+          adminRow.style.cssText = "display:flex;gap:4px;flex-wrap:wrap;justify-content:center;margin-top:4px;width:100%;";
+          if (typeof opts.onReplaceCloudSprite === "function") {
+            const repBtn = document.createElement("button");
+            repBtn.type = "button";
+            repBtn.className = "fkb-pill-btn";
+            repBtn.style.cssText = "font-size:10px;padding:3px 7px;";
+            repBtn.textContent = "Sprite ersetzen";
+            repBtn.onclick = ev => {
+              ev.stopPropagation();
+              const inp = document.createElement("input");
+              inp.type = "file";
+              inp.accept = "image/png,image/webp";
+              inp.onchange = async () => {
+                const file = inp.files && inp.files[0];
+                if (!file) return;
+                try {
+                  setStatus(`Lade neues Sprite für „${title}“ hoch…`, false);
+                  const updated = await opts.onReplaceCloudSprite(tpl.id, file, tpl);
+                  if (updated) {
+                    templatesList = templatesList.map(x => x.id === tpl.id ? updated : x);
+                    setStatus(`Cloud-Sprite „${title}“ auf Version ${updated.version} aktualisiert (sofort ohne Cache-Falle aktiv).`, false);
+                    renderSubcatsAndPanel();
+                  }
+                } catch (err) {
+                  setStatus("Sprite-Austausch fehlgeschlagen: " + (err && err.message ? err.message : String(err)), true);
+                }
+              };
+              inp.click();
+            };
+            adminRow.appendChild(repBtn);
+          }
+          if (cm.glbDownloadUrl) {
+            const glbA = document.createElement("a");
+            glbA.href = cm.glbDownloadUrl;
+            glbA.target = "_blank";
+            glbA.rel = "noopener noreferrer";
+            glbA.className = "fkb-pill-btn";
+            glbA.style.cssText = "font-size:10px;padding:3px 7px;text-decoration:none;";
+            glbA.textContent = "GLB (Cloud)";
+            glbA.onclick = ev => ev.stopPropagation();
+            adminRow.appendChild(glbA);
+          }
+          if (adminRow.childNodes.length) card.appendChild(adminRow);
+        }
+
+        grid.appendChild(card);
+      });
+      panelEl.appendChild(grid);
+    }
+
     function renderSubcatsAndPanel() {
       panelEl.innerHTML = "";
+      if (mainTab === "cloud_models") {
+        const subs = [
+          { id: "all", label: "Alle Cloud-Modelle" },
+          { id: "female", label: "Damen" },
+          { id: "male", label: "Herren" },
+          { id: "coach", label: "Coach & Personal" },
+          { id: "anatomie", label: "Anatomie" }
+        ];
+        subcatsEl.innerHTML = subs.map(s =>
+          `<button type="button" class="fkb-subcat ${cloudCategoryFilter === s.id ? "on" : ""}" data-sub="${s.id}">${s.label}</button>`
+        ).join("");
+        subcatsEl.querySelectorAll("[data-sub]").forEach(b => {
+          b.onclick = () => { cloudCategoryFilter = b.dataset.sub; renderSubcatsAndPanel(); };
+        });
+        renderCloudModelsPanel();
+        return;
+      }
+
       if (mainTab === "fashion") {
         const subs = [
           { id: "all", label: "Alle Styles" },
@@ -3837,9 +4252,17 @@
         redrawMain();
         updateHistoryButtons();
       },
-      setTemplates: nextList => {
+      setTemplates: (nextList, meta) => {
         templatesList = Array.isArray(nextList) ? nextList.slice() : [];
-        if (mainTab === "fashion") renderSubcatsAndPanel();
+        if (meta && typeof meta === "object") templatesMeta = Object.assign({}, templatesMeta, meta);
+        templatesError = "";
+        renderMainTabs();
+        if (mainTab === "cloud_models" || mainTab === "fashion") renderSubcatsAndPanel();
+      },
+      setTemplatesError: msg => {
+        templatesError = String(msg || "Cloud-Sprites konnten nicht geladen werden. Nächster Schritt: Verbindung prüfen und auf „Cloud neu laden“ klicken.");
+        renderMainTabs();
+        if (mainTab === "cloud_models") renderSubcatsAndPanel();
       }
     };
   }

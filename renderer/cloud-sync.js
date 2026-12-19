@@ -11925,17 +11925,91 @@
 
     subscribeBitMeTemplates(onUpdate, onError) {
       if (!init()) {
-        if (typeof onError === "function") onError(new Error("Cloud nicht initialisiert"));
+        if (typeof onError === "function") onError(new Error("Cloud nicht initialisiert – bitte Verbindung prüfen."));
         return () => {};
       }
       const unsub = db.collection("bitme_templates").orderBy("updatedAt", "desc").limit(80).onSnapshot(
         snap => {
           const list = snap.docs.map(doc => Object.assign({ id: doc.id }, doc.data() || {}));
-          onUpdate(list, { source: "Cloud (bitme_templates)", syncedAt: Date.now() });
+          const fromCache = Boolean(snap.metadata && snap.metadata.fromCache);
+          onUpdate(list, {
+            source: fromCache
+              ? "Cloud Cache (Firestore bitme_templates · Firebase Storage)"
+              : "Cloud Live (Firestore bitme_templates + Firebase Storage)",
+            syncedAt: Date.now(),
+            fromCache
+          });
         },
         err => { if (typeof onError === "function") onError(err); }
       );
       return trackUnsub(unsub);
+    },
+
+    async fetchBitMeTemplatesFresh() {
+      if (!init()) throw new Error("Cloud nicht initialisiert.");
+      const snap = await db.collection("bitme_templates").orderBy("updatedAt", "desc").limit(80).get({ source: "server" });
+      const list = snap.docs.map(doc => Object.assign({ id: doc.id }, doc.data() || {}));
+      return {
+        list,
+        meta: {
+          source: "Cloud Live Server (Firestore bitme_templates + Firebase Storage, ohne Cache)",
+          syncedAt: Date.now(),
+          fromCache: false
+        }
+      };
+    },
+
+    async replaceBitMeCloudSprite(docId, fileBlob, actor, existingDoc) {
+      if (!init() || !docId || !fileBlob) throw new Error("Vorlagen-ID oder Sprite-Datei fehlt.");
+      if (!storage) throw new Error("Firebase Storage nicht initialisiert.");
+      const nowMs = Date.now();
+      const nowBerlin = new Date(nowMs).toLocaleString("de-DE", {
+        timeZone: "Europe/Berlin",
+        day: "2-digit", month: "2-digit", year: "numeric",
+        hour: "2-digit", minute: "2-digit"
+      }) + " Uhr (MEZ)";
+      const nextVersion = Math.max(1, Number((existingDoc && existingDoc.version) || 1) + 1);
+      const safeId = String(docId).replace(/[^a-zA-Z0-9_-]/g, "_");
+      const storagePath = `bitme_templates/${safeId}_v${nextVersion}_${nowMs}.png`;
+      const ref = storage.ref(storagePath);
+      await ref.put(fileBlob, {
+        contentType: "image/png",
+        cacheControl: "public, max-age=300, must-revalidate"
+      });
+      const url = await ref.getDownloadURL();
+      const actorName = String((actor && (actor.view_username || actor.firstName)) || "Studio Admin");
+      const prevCfg = (existingDoc && existingDoc.config && typeof existingDoc.config === "object")
+        ? JSON.parse(JSON.stringify(existingDoc.config))
+        : {};
+      const prevCm = (prevCfg.cloudModel && typeof prevCfg.cloudModel === "object") ? prevCfg.cloudModel : {};
+      const nextCatalogVer = `v${nextVersion}.${new Date(nowMs).toISOString().slice(0, 10).replace(/-/g, "")}`;
+      prevCfg.updatedAt = nowMs;
+      prevCfg.cloudModel = Object.assign({}, prevCm, {
+        modelId: prevCm.modelId || safeId,
+        title: prevCm.title || (existingDoc && existingDoc.name) || safeId,
+        spriteFullUrl: url,
+        spriteHeadUrl: url,
+        spriteFullPath: storagePath,
+        spriteHeadPath: storagePath,
+        catalogVersion: nextCatalogVer,
+        syncedAtMs: nowMs,
+        syncedAtBerlin: nowBerlin,
+        storageBackend: "Firebase Storage (fitnessapp-c2e81.firebasestorage.app)"
+      });
+      const payload = {
+        name: String((existingDoc && existingDoc.name) || safeId).slice(0, 120),
+        promptUsed: String((existingDoc && existingDoc.promptUsed) || "Cloud-Sprite (Admin-Update)").slice(0, 600),
+        imageUrl: url,
+        storagePath,
+        ext: "png",
+        version: nextVersion,
+        license: String((existingDoc && existingDoc.license) || "Meshy AI (fk.erik23, Seite 1) · FitnessKind Cloud-Sprite").slice(0, 200),
+        config: prevCfg,
+        updatedAt: nowMs,
+        updatedBy: actorName
+      };
+      await db.collection("bitme_templates").doc(String(docId)).set(payload, { merge: true });
+      return Object.assign({ id: String(docId) }, payload);
     },
 
     async saveBitMeTemplate(tpl, actor) {
