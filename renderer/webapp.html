@@ -2611,61 +2611,18 @@ html.light .exp-comm-role-badge.is-fr{color:#1d4ed8}
   <div class="sheet-body"></div>
 </div>
 
-<!-- Hilfe & Informationen PopUp -->
-<div class="sheet" id="s-help" aria-label="Hilfe & Informationen" role="dialog" aria-modal="true">
-  <div class="ph c"><h2>Hilfe &amp; Informationen</h2><button class="x" data-close aria-label="Schließen"><svg viewBox="0 0 24 24"><use href="#i-x"/></svg></button></div>
+<!-- Hilfe & Informationen / Rechtliches PopUp (100% live aus Cloud admin_config/legal_texts — kein Hardcoding!) -->
+<div class="sheet" id="s-help" aria-label="Hilfe & Rechtliches" role="dialog" aria-modal="true">
+  <div class="ph c"><h2>Hilfe &amp; Rechtliches</h2><button class="x" data-close aria-label="Schließen"><svg viewBox="0 0 24 24"><use href="#i-x"/></svg></button></div>
   <div class="sheet-body">
-  <details class="dt" id="dt-agb"><summary>Allgemeine Geschäftsbedingungen<em>+</em></summary><div class="dtxt">1 Geltungsbereich
-
-Die folgenden Bestimmungen gelten für die Verträge der FitnessKing GmbH (FitnessKing) mit den Personen, die aufgrund abgeschlossener Mitgliedsverträge in den FitnessKing Clubs (Fitnessstudios) trainieren (Mitglieder).
-
-2 Rechte und Pflichten des Mitglieds
-
-2.1 Das Mitglied muss den Anweisungen des Studiopersonals, den im Studio ausgehängten Trainingsverhaltensregeln und der im Studio ausgehängten Hausordnung Folge leisten.
-
-2.5 Die personalisierte Mitgliedskarte ist bei jedem Studiobesuch mitzubringen und zum eigenständigen Check-in zu verwenden.
-
-3 Zahlungsweise
-
-3.1 Die Mitgliedsbeiträge sind monatlich, jeweils zum Monatsersten per Bankeinzug im Voraus zur Zahlung fällig.
-
-5 Vertragsdauer, Kündigung
-
-5.1 Die Laufzeit des Vertrages beginnt mit dem Vertragsbeginn. Der Vertrag verlängert sich auf unbestimmte Zeit und kann mit einer Frist von 1 Monat gekündigt werden.
-
-9 Widerrufsrecht (nur für Online-Verträge)
-
-Das Mitglied hat das Recht, seine Vertragserklärung innerhalb von 14 Tagen ohne Angaben von Gründen zu widerrufen.</div></details>
-
-  <details class="dt" id="dt-privacy"><summary>Datenschutz<em>+</em></summary><div class="dtxt">Datenschutzerklärung
-
-Die Verarbeitung personenbezogener Daten erfolgt stets im Einklang mit der Datenschutz-Grundverordnung (DS-GVO).
-
-Verantwortlicher:
-FitnessKing GmbH, Carl-Zeiss-Straße 10, 56070 Koblenz, Deutschland
-E-Mail: service@fitnessking.de
-
-Rechte der betroffenen Person:
-Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch.</div></details>
-
-  <details class="dt"><summary>Hausordnung<em>+</em></summary><div class="dtxt">1. Saubere Sportschuhe sind Pflicht.
-2. Die Geräte sind nach Benutzung zu desinfizieren.
-3. Ein Handtuch als Unterlage ist obligatorisch.
-4. Gewichte sind nach Gebrauch zurückzuräumen.</div></details>
-
-  <details class="dt"><summary>Impressum<em>+</em></summary><div class="dtxt">FitnessKing GmbH
-Am Berg 3, 56070 Koblenz
-E-Mail: service@fitnessking.de
-
-Herausgeber: FitnessKing GmbH
-Geschäftsführer: Christoph Hermann
-Handelsregister: AG Koblenz HRB 6791; St-Nr: 22/651/2396/4</div></details>
-
-  <details class="dt" style="border:0"><summary>Kontakt<em>+</em></summary><div style="padding:4px 4px 12px">
-    <a class="contact-link" data-ext="E-Mail" href="mailto:service@fitnessking.de?subject=Support%20Anfrage%20-%20FitnessKind%20App">E-Mail: service@fitnessking.de</a>
-    <a class="contact-link" data-ext="Webseite" href="https://www.fitnessking.de" target="_blank" rel="noopener">Web: www.fitnessking.de</a>
-    <div class="studio-scroll" id="studioContactCards"></div>
-  </div></details>
+    <div id="waLegalSyncMeta" style="font-size:11.5px;color:var(--mut);margin-bottom:8px;">Rechtstexte werden aus der Cloud geladen…</div>
+    <div id="waLegalDocsList"></div>
+    <details class="dt" style="border:0"><summary>Kontakt<em>+</em></summary><div style="padding:4px 4px 12px">
+      <a class="contact-link" data-ext="E-Mail" id="waBrandContactEmail" href="#" style="display:none">E-Mail</a>
+      <a class="contact-link" data-ext="Webseite" id="waBrandContactWeb" href="#" target="_blank" rel="noopener" style="display:none">Webseite</a>
+      <div id="waBrandContactAddr" style="font-size:12px;color:var(--mut);margin:4px 0 8px;"></div>
+      <div class="studio-scroll" id="studioContactCards"></div>
+    </div></details>
   </div>
 </div>
 
@@ -4207,12 +4164,12 @@ Hier findest du Informationen zu deinem Studio – also genau dem Standort, an d
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-storage-compat.js"></script>
 <script src="cloud-config.local.js"></script>
-<script src="cloud-sync.js?v=20261219g"></script>
+<script src="cloud-sync.js?v=20261219h"></script>
 <script src="bitme-engine.js?v=20261219f"></script>
 <script src="unified-bot.js?v=20261217x"></script>
 <script src="emoji-catalog.js?v=20261216a"></script>
 <script src="webapp-experience.js?v=20261217u"></script>
-<script src="webapp-studios-map.js?v=20261219g"></script>
+<script src="webapp-studios-map.js?v=20261219h"></script>
 
 <script>
 // ================= STAMMDATEN (Live aus Firestore "studios" — keine hart einprogrammierten Alt-Studios) =================
@@ -4664,11 +4621,14 @@ function applyLiveBrandProfile(data) {
   if (!data || typeof data !== "object") return;
   const shortName = String(data.shortName || data.companyName || "FitnessKind").trim() || "FitnessKind";
   const companyName = String(data.companyName || shortName).trim() || shortName;
-  const legalForm = String(data.legalForm || "").trim();
+  const legalForm = String(data.legalForm === "sonstige" ? (data.legalFormCustom || "") : (data.legalForm || "")).trim();
   const fullLegalName = String(data.fullLegalName || [companyName, legalForm].filter(Boolean).join(" ")).trim() || shortName;
-  const mediaList = Array.isArray(data.media) ? data.media : [];
-  const primary = mediaList.find(m => m && m.isPrimary && m.url) || mediaList.find(m => m && m.url) || null;
+  const mediaList = Array.isArray(data.mediaItems) ? data.mediaItems : (Array.isArray(data.media) ? data.media : []);
+  const primary = mediaList.find(m => m && (m.id === data.primaryMediaId || m.isPrimary) && m.url) || mediaList.find(m => m && m.url) || null;
   const primaryMediaUrl = String(data.primaryMediaUrl || (primary && primary.url) || "").trim();
+  const stLine = [data.street, data.houseNumber].filter(Boolean).join(" ").trim();
+  const ctLine = [data.zipCode, data.city].filter(Boolean).join(" ").trim();
+  const composedAddress = [stLine, ctLine].filter(Boolean).join(", ").trim() || String(data.address || "").trim();
 
   LIVE_BRAND_PROFILE = {
     shortName,
@@ -4676,9 +4636,16 @@ function applyLiveBrandProfile(data) {
     legalForm,
     fullLegalName,
     primaryMediaUrl,
-    address: String(data.address || "").trim(),
+    mediaItems: mediaList,
+    primaryMediaId: String(data.primaryMediaId || ""),
+    street: String(data.street || "").trim(),
+    houseNumber: String(data.houseNumber || "").trim(),
+    zipCode: String(data.zipCode || "").trim(),
+    city: String(data.city || "").trim(),
+    address: composedAddress,
     phone: String(data.phone || "").trim(),
     email: String(data.email || "").trim(),
+    website: String(data.website || "").trim(),
     openingHours: String(data.openingHours || "").trim(),
     syncedAt: Date.now()
   };
@@ -4695,20 +4662,122 @@ function applyLiveBrandProfile(data) {
   }
   const legalHint = document.getElementById("waLiveLegalBrandName");
   if (legalHint) legalHint.textContent = fullLegalName;
-  if (LIVE_BRAND_PROFILE.email) {
-    const mailLink = document.querySelector('a.contact-link[data-ext="E-Mail"]');
-    if (mailLink) {
+
+  const mailLink = document.getElementById("waBrandContactEmail");
+  if (mailLink) {
+    if (LIVE_BRAND_PROFILE.email) {
+      mailLink.style.display = "block";
       mailLink.href = "mailto:" + LIVE_BRAND_PROFILE.email + "?subject=" + encodeURIComponent("Support Anfrage - " + shortName + " App");
       mailLink.textContent = "E-Mail: " + LIVE_BRAND_PROFILE.email;
+    } else {
+      mailLink.style.display = "none";
     }
+  }
+  const webLink = document.getElementById("waBrandContactWeb");
+  if (webLink) {
+    if (LIVE_BRAND_PROFILE.website) {
+      webLink.style.display = "block";
+      webLink.href = LIVE_BRAND_PROFILE.website;
+      webLink.textContent = "Webseite: " + LIVE_BRAND_PROFILE.website;
+    } else {
+      webLink.style.display = "none";
+    }
+  }
+  const addrEl = document.getElementById("waBrandContactAddr");
+  if (addrEl) {
+    addrEl.textContent = [fullLegalName, composedAddress, LIVE_BRAND_PROFILE.phone].filter(Boolean).join(" · ");
+  }
+  if (window.FKUnifiedMap && typeof window.FKUnifiedMap.refresh === "function") {
+    try { window.FKUnifiedMap.refresh(); } catch (_) {}
   }
 }
 
+// ================= LIVE RECHTSTEXTE AUS CLOUD (admin_config/legal_texts — 0 HARDCODING!) =================
+const LEGAL_DOC_ORDER = [
+  { key: "datenschutz", id: "dt-privacy", title: "Datenschutzerklärung" },
+  { key: "agb", id: "dt-agb", title: "Allgemeine Geschäftsbedingungen (AGB)" },
+  { key: "impressum", id: "dt-impressum", title: "Impressum" },
+  { key: "widerruf", id: "dt-widerruf", title: "Widerrufsbelehrung" },
+  { key: "hausordnung", id: "dt-hausordnung", title: "Hausordnung" },
+  { key: "teilnahmebedingungen", id: "dt-teilnahme", title: "Teilnahmebedingungen" },
+  { key: "preisliste_hinweise", id: "dt-preisliste", title: "Preisliste & Vertragshinweise" }
+];
+const LEGAL_CACHE_KEY = "fk_webapp_legal_texts_cache_v1";
+let LIVE_LEGAL_TEXTS = {};
+let LIVE_LEGAL_META = { source: "Noch nicht geladen", syncedAt: 0, offline: false };
+let _unsubLegalTexts = null;
+
+try {
+  const cached = JSON.parse(localStorage.getItem(LEGAL_CACHE_KEY) || "null");
+  if (cached && cached.texts && typeof cached.texts === "object") {
+    LIVE_LEGAL_TEXTS = cached.texts;
+    LIVE_LEGAL_META = { source: "Offline-Zwischenspeicher (zuletzt geladen)", syncedAt: Number(cached.syncedAt || 0), offline: true };
+  }
+} catch (_) {}
+
+function getLiveLegalDoc(key) {
+  const def = LEGAL_DOC_ORDER.find(d => d.key === key) || { key, title: key };
+  const item = LIVE_LEGAL_TEXTS && LIVE_LEGAL_TEXTS[key];
+  const active = item && item.active !== false;
+  const content = item ? String(item.content || "").trim() : "";
+  const title = (item && item.title) ? String(item.title).trim() : def.title;
+  const versionDate = (item && item.versionDate) ? String(item.versionDate).trim() : "";
+  const webUrl = (item && item.webUrl) ? String(item.webUrl).trim() : "";
+  if (!active || !content) {
+    return {
+      available: false,
+      title,
+      versionDate,
+      webUrl,
+      text: `${title} liegt noch nicht vor – bitte an das Studio wenden.`
+    };
+  }
+  return { available: true, title, versionDate, webUrl, text: content };
+}
+
+function renderLegalDocsHelpSheet() {
+  const listEl = document.getElementById("waLegalDocsList");
+  const metaEl = document.getElementById("waLegalSyncMeta");
+  if (metaEl) {
+    const tStr = LIVE_LEGAL_META.syncedAt
+      ? new Date(LIVE_LEGAL_META.syncedAt).toLocaleString("de-DE", { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) + " Uhr"
+      : "Noch nicht geladen";
+    metaEl.textContent = `Quelle: ${LIVE_LEGAL_META.source} · Stand: ${tStr}${LIVE_LEGAL_META.offline ? " (Offline-Stand – aktuelle Änderungen erscheinen sobald wieder online)" : ""}`;
+  }
+  if (!listEl) return;
+  listEl.innerHTML = LEGAL_DOC_ORDER.map(def => {
+    const doc = getLiveLegalDoc(def.key);
+    const standHtml = doc.available && doc.versionDate ? `<div style="font-size:11px;color:var(--mut);margin-bottom:6px;">Stand: ${escHtml(doc.versionDate)}</div>` : "";
+    const urlHtml = doc.available && doc.webUrl ? `<div style="margin-top:8px;"><a class="contact-link" href="${escHtml(doc.webUrl)}" target="_blank" rel="noopener">Auf Webseite öffnen</a></div>` : "";
+    return `
+      <details class="dt" id="${escHtml(def.id)}">
+        <summary>${escHtml(doc.title)}<em>+</em></summary>
+        <div class="dtxt">${standHtml}${escHtml(doc.text)}${urlHtml}</div>
+      </details>`;
+  }).join("");
+}
+
 function startLiveBrandProfileSync() {
-  if (_unsubBrandProfile || !window.FKCloud || typeof window.FKCloud.subscribeBrandProfile !== "function") return;
-  _unsubBrandProfile = window.FKCloud.subscribeBrandProfile(data => {
-    if (data) applyLiveBrandProfile(data);
-  });
+  renderLegalDocsHelpSheet();
+  if (!_unsubBrandProfile && window.FKCloud && typeof window.FKCloud.subscribeBrandProfile === "function") {
+    _unsubBrandProfile = window.FKCloud.subscribeBrandProfile(data => {
+      if (data) applyLiveBrandProfile(data);
+    });
+  }
+  if (!_unsubLegalTexts && window.FKCloud && typeof window.FKCloud.subscribeLegalTexts === "function") {
+    _unsubLegalTexts = window.FKCloud.subscribeLegalTexts(
+      (doc, meta) => {
+        LIVE_LEGAL_TEXTS = (doc && doc.texts && typeof doc.texts === "object") ? doc.texts : {};
+        LIVE_LEGAL_META = { source: (meta && meta.source) || "Cloud (admin_config/legal_texts)", syncedAt: (meta && meta.syncedAt) || Date.now(), offline: false };
+        try { localStorage.setItem(LEGAL_CACHE_KEY, JSON.stringify({ texts: LIVE_LEGAL_TEXTS, syncedAt: LIVE_LEGAL_META.syncedAt })); } catch (_) {}
+        renderLegalDocsHelpSheet();
+      },
+      err => {
+        LIVE_LEGAL_META = Object.assign({}, LIVE_LEGAL_META, { source: "Offline / Fehler: " + String((err && err.message) || err), offline: true });
+        renderLegalDocsHelpSheet();
+      }
+    );
+  }
 }
 setTimeout(() => { try { startLiveBrandProfileSync(); } catch (_) {} }, 600);
 
@@ -6037,17 +6106,33 @@ function openJoinDocumentViewer(docName) {
   dlBtn.classList.add("hidden");
   dlBtn.onclick = null;
 
+  const brandLong = (LIVE_BRAND_PROFILE && LIVE_BRAND_PROFILE.fullLegalName) || (LIVE_BRAND_PROFILE && LIVE_BRAND_PROFILE.shortName) || "Studio";
+  const brandShort = (LIVE_BRAND_PROFILE && LIVE_BRAND_PROFILE.shortName) || brandLong;
+  const brandAddr = (LIVE_BRAND_PROFILE && LIVE_BRAND_PROFILE.address) || "";
+  const formatLiveLegal = (key, fallbackTitle) => {
+    const info = typeof getLiveLegalDoc === "function" ? getLiveLegalDoc(key) : null;
+    if (!info || info.missing) {
+      return (info && info.title ? info.title : fallbackTitle) + " liegt noch nicht vor – bitte an das Studio wenden.";
+    }
+    const headerParts = [info.title];
+    if (info.versionDate) headerParts.push("Stand: " + info.versionDate);
+    if (info.webUrl) headerParts.push("Web: " + info.webUrl);
+    return headerParts.join(" · ") + "\n\n" + info.content;
+  };
+
   if (docName === "AGB") {
-    const agbEl = document.querySelector("#dt-agb .dtxt");
-    contentEl.textContent = agbEl ? agbEl.textContent.trim() : "Allgemeine Geschäftsbedingungen der FitnessKing GmbH.";
+    contentEl.textContent = formatLiveLegal("agb", "Allgemeine Geschäftsbedingungen (AGB)");
   } else if (docName === "Datenschutz") {
-    const privEl = document.querySelector("#dt-privacy .dtxt");
-    contentEl.textContent = privEl ? privEl.textContent.trim() : "Datenschutzerklärung der FitnessKing GmbH.";
+    contentEl.textContent = formatLiveLegal("datenschutz", "Datenschutzerklärung");
+  } else if (docName === "Impressum") {
+    contentEl.textContent = formatLiveLegal("impressum", "Impressum");
+  } else if (docName === "Widerrufsbelehrung") {
+    contentEl.textContent = formatLiveLegal("widerruf", "Widerrufsbelehrung");
   } else if (docName === "Mitgliedschaftsvertrag") {
     const p = buildJoinProfilePreview();
     const lines = [
       "MITGLIEDSCHAFTSVERTRAG",
-      "FitnessKing GmbH & Co. KG · Musterstraße 123, 12345 Musterstadt",
+      brandLong + (brandAddr ? (" · " + brandAddr) : ""),
       "",
       "MITGLIEDSDATEN:",
       "Name: " + p.firstName + " " + p.lastName,
@@ -6071,7 +6156,7 @@ function openJoinDocumentViewer(docName) {
       "IBAN: " + p.iban,
       ...(p.bic ? ["BIC: " + p.bic] : []),
       "",
-      "Mit Abschluss dieses Vertrages erkennt das Mitglied die AGB und die Hausordnung an. Der Beitrag wird monatlich im Voraus per Lastschrift eingezogen.",
+      "Mit Abschluss dieses Vertrages erkennt das Mitglied die aktuellen AGB und die Hausordnung des Studios an. Der Beitrag wird monatlich im Voraus per Lastschrift eingezogen.",
       "Dieses Dokument wurde digital erstellt und ist ohne Unterschrift gültig."
     ];
     contentEl.textContent = lines.join("\n");
@@ -6082,7 +6167,7 @@ function openJoinDocumentViewer(docName) {
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = "Vertrag_" + (joinState.technicalUsername || "FitnessKind") + ".pdf";
+        a.download = "Vertrag_" + (joinState.technicalUsername || brandShort.replace(/\s+/g, "_")) + ".pdf";
         document.body.appendChild(a);
         a.click();
         a.remove();
@@ -6090,25 +6175,17 @@ function openJoinDocumentViewer(docName) {
       };
     }
   } else if (docName === "Hausordnung") {
-    contentEl.textContent =
-      "Hausordnung der FitnessKing Studios:\n\n" +
-      "1. Beim Training ist stets ein Handtuch als Unterlage zu verwenden und saubere Trainingskleidung sowie Hallenschuhe zu tragen.\n" +
-      "2. Gewichte, Hanteln und Zubehör sind nach Benutzung wieder ordentlich zurückzulegen.\n" +
-      "3. Die personalisierte Mitgliedskarte bzw. der App-Check-In ist bei jedem Besuch vorzuweisen.\n" +
-      "4. Den Anweisungen des Studiopersonals ist Folge zu leisten.";
+    contentEl.textContent = formatLiveLegal("hausordnung", "Hausordnung");
   } else if (docName === "Einverständniserklärung Erziehungsberechtigter") {
     contentEl.textContent =
       "Einverständniserklärung für minderjährige Mitglieder:\n\n" +
       "Hiermit erkläre ich als gesetzliche/r Vertreter/in (" +
       document.getElementById("joinGuardianFirst").value.trim() + " " + document.getElementById("joinGuardianLast").value.trim() +
-      ") mein ausdrückliches Einverständnis zum Abschluss des FitnessKing-Mitgliedschaftsvertrages für " +
+      ") mein ausdrückliches Einverständnis zum Abschluss des Mitgliedschaftsvertrages bei " + brandLong + " für " +
       document.getElementById("joinFirstName").value.trim() + " " + document.getElementById("joinLastName").value.trim() +
       " sowie zur Teilnahme am regulären Studiobetrieb.";
   } else {
-    contentEl.textContent =
-      "Zusatzvereinbarung Minderjährige:\n\n" +
-      "Für Mitglieder unter 18 Jahren gelten die Jugendschutzbestimmungen des Studios. " +
-      "Der/die Erziehungsberechtigte haftet gesamtschuldnerisch für die vertraglichen Verpflichtungen bis zur Vollendung des 18. Lebensjahres.";
+    contentEl.textContent = formatLiveLegal("teilnahme", docName || "Teilnahmebedingungen");
   }
   openOverlay(document.getElementById("s-join-doc-viewer"));
 }
@@ -13734,6 +13811,7 @@ window.addEventListener("message", ev => {
   }
   if (window.FKUnifiedMap && typeof window.FKUnifiedMap.init === "function") {
     window.FKUnifiedMap.init({
+      getBrandProfile: () => LIVE_BRAND_PROFILE,
       getStudiosData: () => STUDIOS_DATA,
       getCurrentUser: () => currentUser,
       isCloudConnected: () => !!cloudConnected,

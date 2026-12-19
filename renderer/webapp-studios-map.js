@@ -296,9 +296,35 @@
     return Array.isArray(list) ? list : [];
   }
 
+  function getBrandFallback() {
+    const b = (bridge && typeof bridge.getBrandProfile === "function" ? bridge.getBrandProfile() : null)
+      || (global.FKBrandHub && typeof global.FKBrandHub.getBrandDisplay === "function" ? global.FKBrandHub.getBrandDisplay() : null)
+      || {};
+    const media = Array.isArray(b.mediaItems) ? b.mediaItems : [];
+    const prim = media.find(m => m && m.id === b.primaryMediaId) || media[0] || null;
+    const primaryUrl = String(b.primaryMediaUrl || b.primaryUrl || (prim && prim.url) || "").trim();
+    const shortName = String(b.shortName || b.companyName || "FitnessKind").trim();
+    const stLine = [b.street, b.houseNumber].filter(Boolean).join(" ").trim();
+    const ctLine = [b.zipCode, b.city].filter(Boolean).join(" ").trim();
+    const brandAddr = [stLine, ctLine].filter(Boolean).join(", ").trim() || String(b.address || "").trim();
+    return { primaryUrl, shortName, brandAddr };
+  }
+
+  function composeStudioAddress(s, brandAddr) {
+    const st = String(s.street || "").trim();
+    const hn = String(s.houseNumber || "").trim();
+    const zp = String(s.zipCode || s.zip || "").trim();
+    const ct = String(s.city || "").trim();
+    const line1 = [st, hn].filter(Boolean).join(" ").trim();
+    const line2 = [zp, ct].filter(Boolean).join(" ").trim();
+    const joined = [line1, line2].filter(Boolean).join(", ").trim();
+    return joined || String(s.address || "").trim() || brandAddr || "";
+  }
+
   function getAllStudios() {
     const raw = (bridge && typeof bridge.getStudiosData === "function" ? bridge.getStudiosData() : []) || [];
     const user = getCurrentUser();
+    const brand = getBrandFallback();
     const favKey = normalizeKey((user && (user.favStudio || user.favoriteStudio)) || "");
     const savedRaw = Array.isArray(user && user.studios) ? user.studios : [];
     const savedKeys = new Set(savedRaw.map(normalizeKey).filter(Boolean));
@@ -312,19 +338,22 @@
       const distKm = (hasCoords && ownLocation)
         ? haversineKm(ownLocation.lat, ownLocation.lng, lat, lng)
         : null;
+      const composedAddress = composeStudioAddress(s, brand.brandAddr);
+      const effectiveBanner = String(s.bannerImageUrl || "").trim() || brand.primaryUrl;
       return {
         key,
         docId: s.docId || s.id || key,
         name: s.name,
         displayName: s.name,
-        address: s.address || "",
+        brandShortName: brand.shortName,
+        address: composedAddress,
         phone: s.phone || "",
         occupancy: s.occupancy || "gut besucht",
         occupancyUpdatedAt: Number(s.occupancyUpdatedAt || s.updatedAt || studiosMeta.syncedAt || Date.now()),
         openingHours: s.openingHours || "Mo-So: 06:00 - 23:00",
-        bannerImageUrl: s.bannerImageUrl || "",
+        bannerImageUrl: effectiveBanner,
         googleMapsUrl: s.googleMapsUrl || "",
-        reviewUrl: s.reviewUrl || s.googleMapsUrl || ("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(s.address || s.name)),
+        reviewUrl: s.reviewUrl || s.googleMapsUrl || ("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(composedAddress || s.name)),
         lat,
         lng,
         hasCoords,
@@ -2629,8 +2658,10 @@
       .fk-map-top-row{display:flex;align-items:center;gap:8px;pointer-events:none}
       .fk-map-top-row > *{pointer-events:auto}
       .fk-map-circle{width:44px;height:44px;border-radius:50%;background:rgba(9,12,20,.92);border:2px solid rgba(255,255,255,.22);color:#fff;display:grid;place-items:center;box-shadow:0 4px 14px rgba(0,0,0,.55);cursor:pointer;flex:none;transition:transform .12s ease,border-color .15s ease}
+      .fk-map-circle.fk-map-labeled-btn{width:54px;height:auto;min-height:44px;border-radius:14px;padding:5px 4px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+      .fk-map-btn-lbl{font-size:9px;font-weight:800;letter-spacing:.01em;line-height:1.05;color:#f1f5f9;white-space:nowrap}
       .fk-map-circle:hover{transform:scale(1.05)}
-      .fk-map-circle svg{width:20px;height:20px}
+      .fk-map-circle svg{width:18px;height:18px}
       .fk-map-circle.is-green{border-color:#22c55e}
       .fk-map-circle.is-red{border-color:#dc2626}
 
@@ -2827,14 +2858,14 @@
           <div class="fk-map-layers-pop" id="fkMapLayersPop"></div>
 
           <div class="fk-map-right-bar" id="fkMapRightBar">
-            <button type="button" class="fk-map-circle" id="fkMapBtnLoc" title="Mein Standort" aria-label="Mein Standort">${SVG.loc}</button>
-            <button type="button" class="fk-map-circle" id="fkMapBtnBuilding" title="Mein Studio / Studios" aria-label="Studios">${SVG.building}</button>
-            <button type="button" class="fk-map-circle" id="fkMapBtnGlobe" title="Erde als Globus" aria-label="Globus">${SVG.globe}</button>
-            <button type="button" class="fk-map-circle" id="fkMapBtnLayers" title="Ebenen (Wetter, Heatmap, Studios, Freunde)" aria-label="Ebenen">${SVG.layers}</button>
-            <button type="button" class="fk-map-circle" id="fkMapBtnGhost" title="Geist-Modus (Freigabe pausieren)" aria-label="Geist-Modus">${SVG.ghost}</button>
-            <button type="button" class="fk-map-circle" id="fkMapBtnRoute" title="Routenplaner" aria-label="Routenplaner">${SVG.route}</button>
-            <button type="button" class="fk-map-circle is-red" id="fkMapBtnCheckIn" title="Check-in" aria-label="Check-in">${SVG.checkin}</button>
-            <button type="button" class="fk-map-circle" id="fkMapBtnBitMe" title="BitMe Editor" aria-label="BitMe Editor">${SVG.bitme}</button>
+            <button type="button" class="fk-map-circle fk-map-labeled-btn" id="fkMapBtnLoc" title="Mein Standort" aria-label="Mein Standort">${SVG.loc}<span class="fk-map-btn-lbl">Standort</span></button>
+            <button type="button" class="fk-map-circle fk-map-labeled-btn" id="fkMapBtnBuilding" title="Mein Studio / Studios" aria-label="Studios">${SVG.building}<span class="fk-map-btn-lbl">Studio</span></button>
+            <button type="button" class="fk-map-circle fk-map-labeled-btn" id="fkMapBtnGlobe" title="Erde als Globus" aria-label="Globus">${SVG.globe}<span class="fk-map-btn-lbl">Globus</span></button>
+            <button type="button" class="fk-map-circle fk-map-labeled-btn" id="fkMapBtnLayers" title="Ebenen (Wetter, Heatmap, Studios, Freunde)" aria-label="Ebenen">${SVG.layers}<span class="fk-map-btn-lbl">Ebenen</span></button>
+            <button type="button" class="fk-map-circle fk-map-labeled-btn" id="fkMapBtnGhost" title="Geist-Modus (Freigabe pausieren)" aria-label="Geist-Modus">${SVG.ghost}<span class="fk-map-btn-lbl">Geist</span></button>
+            <button type="button" class="fk-map-circle fk-map-labeled-btn" id="fkMapBtnRoute" title="Routenplaner" aria-label="Routenplaner">${SVG.route}<span class="fk-map-btn-lbl">Route</span></button>
+            <button type="button" class="fk-map-circle fk-map-labeled-btn is-red" id="fkMapBtnCheckIn" title="Check-in" aria-label="Check-in">${SVG.checkin}<span class="fk-map-btn-lbl">Check-in</span></button>
+            <button type="button" class="fk-map-circle fk-map-labeled-btn" id="fkMapBtnBitMe" title="BitMe Editor" aria-label="BitMe Editor">${SVG.bitme}<span class="fk-map-btn-lbl">BitMe</span></button>
           </div>
 
           <div class="fk-map-route-bar" id="fkMapRouteBar" style="display:none;">
@@ -2856,7 +2887,7 @@
           <div class="fk-map-divider"></div>
 
           <div class="fk-map-bottom-bar">
-            <button type="button" class="fk-map-menu-btn" id="fkMapBtnMenu" aria-label="C.Map-Einstellungen" title="C.Map-Einstellungen">${SVG.settings}</button>
+            <button type="button" class="fk-map-menu-btn" id="fkMapBtnMenu" aria-label="C.Map-Einstellungen" title="C.Map-Einstellungen" style="width:auto;padding:0 10px;gap:6px;display:inline-flex;align-items:center;">${SVG.settings}<span style="font-size:11.5px;font-weight:800;white-space:nowrap;">C.Map-Menü</span></button>
             <div class="fk-map-friends-bar" id="fkMapFriendsBar" style="display:none;"></div>
             <div class="fk-map-studios-taskbar" id="fkMapStudiosTaskbar"></div>
           </div>

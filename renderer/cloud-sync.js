@@ -11628,6 +11628,24 @@
       const effectiveLegalForm = legalForm === "sonstige" ? legalFormCustom : legalForm;
       const fullLegalName = [companyName, effectiveLegalForm].filter(Boolean).join(" ").trim() || companyName;
       const shortName = String((profile && profile.shortName) || "").trim() || companyName || "FitnessKind";
+
+      // Getrennte Adressfelder (wie im Rest der Software: street, houseNumber, zipCode, city)
+      const street = String((profile && profile.street) || "").trim();
+      const houseNumber = String((profile && profile.houseNumber) || "").trim();
+      const zipCode = String((profile && profile.zipCode) || "").trim();
+      const city = String((profile && profile.city) || "").trim();
+      const streetLine = [street, houseNumber].filter(Boolean).join(" ").trim();
+      const cityLine = [zipCode, city].filter(Boolean).join(" ").trim();
+      const composedAddress = [streetLine, cityLine].filter(Boolean).join(", ").trim()
+        || String((profile && profile.address) || "").trim();
+
+      // Hauptbild-URL & Typ immer durchgaengig mitschreiben (Android-Fix + Heilung alter Dokumente)
+      const mediaItems = Array.isArray(profile && profile.mediaItems) ? profile.mediaItems : [];
+      const primaryMediaId = String((profile && profile.primaryMediaId) || "");
+      const primaryItem = mediaItems.find(m => m && m.id === primaryMediaId) || mediaItems[0] || null;
+      const primaryMediaUrl = primaryItem && primaryItem.url ? String(primaryItem.url).trim() : "";
+      const primaryMediaType = primaryItem && primaryItem.type ? String(primaryItem.type).trim() : "";
+
       const payload = {
         companyName,
         legalForm,
@@ -11635,33 +11653,52 @@
         effectiveLegalForm,
         fullLegalName,
         shortName,
-        address: String((profile && profile.address) || "").trim(),
+        street,
+        houseNumber,
+        zipCode,
+        city,
+        address: composedAddress,
         phone: String((profile && profile.phone) || "").trim(),
         email: String((profile && profile.email) || "").trim(),
         website: String((profile && profile.website) || "").trim(),
+        managingDirector: String((profile && profile.managingDirector) || "").trim(),
+        commercialRegister: String((profile && profile.commercialRegister) || "").trim(),
+        vatId: String((profile && profile.vatId) || "").trim(),
         openingHours: String((profile && profile.openingHours) || "").trim(),
         socialInstagram: String((profile && profile.socialInstagram) || "").trim(),
         socialTiktok: String((profile && profile.socialTiktok) || "").trim(),
         socialFacebook: String((profile && profile.socialFacebook) || "").trim(),
         socialYoutube: String((profile && profile.socialYoutube) || "").trim(),
         syncToBriefkopf: profile && profile.syncToBriefkopf !== false,
-        mediaItems: Array.isArray(profile && profile.mediaItems) ? profile.mediaItems : [],
-        primaryMediaId: String((profile && profile.primaryMediaId) || ""),
+        mediaItems,
+        primaryMediaId: primaryItem ? String(primaryItem.id || primaryMediaId) : "",
+        primaryMediaUrl,
+        primaryMediaType,
         updatedAt: nowMs,
         updatedBy: actorName
       };
       await db.collection("admin_config").doc("brand_profile").set(payload, { merge: true });
       if (payload.syncToBriefkopf && payload.fullLegalName) {
         try {
-          await db.collection("webtool_config").doc("briefkopf").set({
+          const briefkopfPayload = {
             companyName: payload.fullLegalName,
-            address: payload.address || undefined,
+            street: streetLine || undefined,
+            streetName: street || undefined,
+            houseNumber: houseNumber || undefined,
+            zipCode: zipCode || undefined,
+            city: city || undefined,
+            address: composedAddress || undefined,
             phone: payload.phone || undefined,
             email: payload.email || undefined,
             website: payload.website || undefined,
+            managingDirector: payload.managingDirector || undefined,
+            commercialRegister: payload.commercialRegister || undefined,
+            vatId: payload.vatId || undefined,
             updatedAt: nowMs,
             updatedBy: actorName
-          }, { merge: true });
+          };
+          Object.keys(briefkopfPayload).forEach(k => { if (briefkopfPayload[k] === undefined) delete briefkopfPayload[k]; });
+          await db.collection("webtool_config").doc("briefkopf").set(briefkopfPayload, { merge: true });
         } catch (_) {}
       }
       await db.collection("brand_audit_log").add({
@@ -11669,7 +11706,62 @@
         action: "brand_profile_saved",
         actorUid: getCurrentAuthUid(),
         actorName,
-        details: `Langname: ${payload.fullLegalName || "—"} · Kurzname: ${payload.shortName} · Medien: ${payload.mediaItems.length}`
+        details: `Langname: ${payload.fullLegalName || "—"} · Kurzname: ${payload.shortName} · Adresse: ${composedAddress || "—"} · Medien: ${payload.mediaItems.length} · Hauptbild: ${primaryMediaUrl ? "gesetzt" : "keins"}`
+      });
+      return payload;
+    },
+
+    subscribeLegalTexts(onUpdate, onError) {
+      if (!init()) {
+        if (typeof onError === "function") onError(new Error("Cloud nicht initialisiert"));
+        return () => {};
+      }
+      const unsub = db.collection("admin_config").doc("legal_texts").onSnapshot(
+        snap => {
+          const data = snap.exists ? (snap.data() || {}) : {};
+          onUpdate(data, { source: "Cloud (admin_config/legal_texts)", syncedAt: Date.now() });
+        },
+        err => { if (typeof onError === "function") onError(err); }
+      );
+      return trackUnsub(unsub);
+    },
+
+    async saveLegalTexts(textsMap, actor) {
+      if (!init()) throw new Error("Cloud nicht initialisiert");
+      const cu = actor || {};
+      if (cu.role === "staff" && !(cu.permissions && cu.permissions.admin)) {
+        throw new Error("Zugriff verweigert: Nur Admins dürfen Rechtstexte ändern.");
+      }
+      const nowMs = Date.now();
+      const actorName = String(cu.view_username || cu.firstName || "Admin");
+      const cleanTexts = {};
+      const src = textsMap && typeof textsMap === "object" ? textsMap : {};
+      Object.keys(src).slice(0, 15).forEach(key => {
+        const item = src[key] || {};
+        cleanTexts[key] = {
+          key: String(key),
+          title: String(item.title || key).trim().slice(0, 120),
+          content: String(item.content || "").trim().slice(0, 40000),
+          versionDate: String(item.versionDate || "").trim().slice(0, 40),
+          active: item.active !== false,
+          webUrl: String(item.webUrl || "").trim().slice(0, 500),
+          updatedAt: Number(item.updatedAt || nowMs) || nowMs,
+          updatedBy: String(item.updatedBy || actorName).slice(0, 120)
+        };
+      });
+      const payload = {
+        texts: cleanTexts,
+        updatedAt: nowMs,
+        updatedBy: actorName
+      };
+      await db.collection("admin_config").doc("legal_texts").set(payload, { merge: true });
+      const activeCount = Object.values(cleanTexts).filter(t => t.active && t.content).length;
+      await db.collection("brand_audit_log").add({
+        timestamp: nowMs,
+        action: "legal_texts_saved",
+        actorUid: getCurrentAuthUid(),
+        actorName,
+        details: `Rechtstexte gespeichert · Aktiv & befüllt: ${activeCount} von ${Object.keys(cleanTexts).length}`
       });
       return payload;
     },
